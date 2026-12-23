@@ -4,6 +4,22 @@
 
 ---
 
+## [v0.1.1] — 2026-12-23
+
+### 介面與實機手感調校（對應 `docs/feedback.md` `FB-001` ～ `FB-005`）
+- **iOS PWA 滿版與動態島背景延伸（`FB-001`）**：
+  - 新增 `manifest.json`（`display: "standalone"`）、蒸氣龐克煉金圖示 `icon.svg`，以及 `index.html` iOS PWA `black-translucent` meta 設定。
+  - 將 `env(safe-area-inset-top)` 併入 `.top-hud` 自身，讓一般關卡頂部底色漸層與尾關 Boss Phase 3 全幅橫幅無縫延伸至動態島區域，所有 HUD 資訊固定於 `.hud-inner` 原位不動。
+- **消除底部黑邊空隙（`FB-002`）**：
+  - 移除外框 `padding-bottom`，由底部整合區與購買階段固定貨幣條直接延伸貼齊螢幕底緣（內側僅留薄緩衝避開小白條），並修正商店抽屜高度計算，確保「預覽盤面 ↔ 返回商店」按鈕與底部貨幣條零重疊。
+- **盤面左右貼滿＋修長卡槽比例（`FB-003`）**：
+  - 物理座標維持 `400 × 560` 不變，新增 `BOARD_VIEW`（`x: 8..390`, `y: 12..552`）視窗投影並同步對齊底部五行化合槽與右側拉桿，實機在 iPhone 17（`402×874`）達到左右 100% 貼滿。
+  - 底部卡槽高度調整為修長比例（約 `75 × 104～109 px`，比例 `1 : 1.39～1.46`），改善先前偏短胖的視覺比例；同步更新 `docs/ui_layout.md`。
+- **預覽盤面提示條避讓（`FB-004`）**：將 `.target-banner` 上移至 `bottom: 78px`，不再遮擋底部化合槽槽分。
+- **跨平台震動回饋模組（`FB-005`）**：新增 `src/ui/haptics.js`，Android 採用 `navigator.vibrate()`，iOS 17.4+ 導入隱藏原生 `<input type="checkbox" switch>` 觸發 Taptic Engine 系統輕震，並於右上 `☰` 選單加入震動開關。
+
+---
+
 ## [v0.1.0] — 2026-12-23
 
 ### 新增（單局 15 關可玩原型）

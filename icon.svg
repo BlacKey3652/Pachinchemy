@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="45%" r="60%">
+      <stop offset="0%" stop-color="#38281b"/>
+      <stop offset="100%" stop-color="#14100d"/>
+    </radialGradient>
+    <radialGradient id="core" cx="45%" cy="40%" r="55%">
+      <stop offset="0%" stop-color="#fff0a8"/>
+      <stop offset="35%" stop-color="#ff9929"/>
+      <stop offset="78%" stop-color="#b82418"/>
+      <stop offset="100%" stop-color="#2b0907"/>
+    </radialGradient>
+    <linearGradient id="brass" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#ffe19c"/>
+      <stop offset="50%" stop-color="#d4a454"/>
+      <stop offset="100%" stop-color="#7c5520"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+  <circle cx="256" cy="256" r="196" fill="none" stroke="url(#brass)" stroke-width="18"/>
+  <circle cx="256" cy="256" r="160" fill="none" stroke="#8c6b32" stroke-width="6" stroke-dasharray="18 14"/>
+  <circle cx="256" cy="256" r="108" fill="#170a07" stroke="url(#brass)" stroke-width="14"/>
+  <circle cx="256" cy="256" r="82" fill="url(#core)"/>
+  <circle cx="256" cy="112" r="18" fill="#e8eef6" stroke="#3b3228" stroke-width="5"/>
+  <circle cx="132" cy="336" r="18" fill="#f5c84c" stroke="#5e3f08" stroke-width="5"/>
+  <circle cx="380" cy="336" r="18" fill="#e34a5f" stroke="#5e1020" stroke-width="5"/>
+</svg>

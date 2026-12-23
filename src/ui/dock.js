@@ -3,6 +3,7 @@
  * + 1:1 finger-tracking vertical cabinet drawer drag with anti-stick guards and auto-pause threshold.
  */
 import { TUNING } from '../rules/tuning.js';
+import { BOARD_VIEW } from '../render/board-painter.js';
 
 export function createDockController({
   run,
@@ -39,14 +40,13 @@ export function createDockController({
     const h = boardCanvasBox.clientHeight;
     if (!w || !h) return;
 
-    const scale = Math.min(w / 400, h / 560);
-    const renderedW = 400 * scale;
-    const offsetX = (w - renderedW) / 2;
+    const scale = Math.min(w / BOARD_VIEW.w, h / BOARD_VIEW.h);
+    const ox = (w - BOARD_VIEW.w * scale) / 2 - BOARD_VIEW.x * scale;
 
     const dockPadLeft = parseFloat(getComputedStyle(bottomDock).paddingLeft) || 6;
-    const pLeft = offsetX + 12 * scale - dockPadLeft;
+    const pLeft = ox + 12 * scale - dockPadLeft;
     const pWidth = (355 - 12) * scale;
-    const cLeft = offsetX + 355 * scale - dockPadLeft + 2;
+    const cLeft = ox + 355 * scale - dockPadLeft + 2;
     const cWidth = Math.max(18, (386 - 355) * scale - 2);
 
     rowElements.style.setProperty('--pockets-left', `${pLeft.toFixed(1)}px`);
@@ -54,9 +54,9 @@ export function createDockController({
     rowElements.style.setProperty('--chute-left', `${cLeft.toFixed(1)}px`);
     rowElements.style.setProperty('--chute-width', `${cWidth.toFixed(1)}px`);
 
-    const laneCenterX = offsetX + 370.5 * scale;
+    const laneCenterX = ox + 370.5 * scale;
     const laneW = Math.max(28, (386 - 355) * scale + 6);
-    const ballTopFromBottom = (560 - 468) * scale;
+    const ballTopFromBottom = (BOARD_VIEW.y + BOARD_VIEW.h - 468) * scale;
     plungerHitZone.style.left = `${(laneCenterX - laneW / 2).toFixed(1)}px`;
     plungerHitZone.style.width = `${laneW.toFixed(1)}px`;
     plungerHitZone.style.height = `${Math.max(64, ballTopFromBottom).toFixed(1)}px`;

@@ -8,6 +8,7 @@
 export function createLaunchControl({
   isP0Active,
   getPhoneScale,
+  haptics,
   onPullStart,
   onFire,
   onRatchetTick
@@ -40,12 +41,6 @@ export function createLaunchControl({
     knob.style.transform = state.pullPx > 0 ? `translate3d(0, ${state.pullPx.toFixed(1)}px, 0)` : '';
   }
 
-  function vibrate(ms) {
-    if (navigator.vibrate) {
-      try { navigator.vibrate(ms); } catch {}
-    }
-  }
-
   function bindSurface(el) {
     let active = false;
     let restKnobY = 0;
@@ -63,6 +58,7 @@ export function createLaunchControl({
 
       if (firedPower >= 5) {
         state.dragLockUntil = performance.now() + 350;
+        haptics?.launch();
         onFire?.(firedPower / 100);
       }
     }
@@ -108,7 +104,7 @@ export function createLaunchControl({
         state.lastDetent = detent;
         if (detent > 0) {
           onRatchetTick?.(power);
-          vibrate(pullPx > ROD_MAX_PX ? 16 : 7);
+          haptics?.ratchet(pullPx > ROD_MAX_PX);
         }
       }
 

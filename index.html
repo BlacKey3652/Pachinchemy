@@ -3,6 +3,14 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Pachinchemy" />
+  <meta name="theme-color" content="#1f1914" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+  <link rel="apple-touch-icon" href="./icon.svg" />
   <title>Pachinchemy — 原質機台原型 (15關)</title>
   <link rel="stylesheet" href="./src/styles.css" />
 </head>
@@ -11,14 +19,14 @@
     <div class="phone-shell" id="phoneShell">
       <div class="phone-screen text-minimal phase-buy drawer-open" id="phoneScreen">
 
-        <!-- 1. TOP HUD (Combat <-> Arc Map <-> Boss Phase 3 Banner) -->
+        <!-- 1. TOP HUD (Background & Boss Banner extend into iPhone Dynamic Island; .hud-inner stays below safe-top!) -->
         <header class="top-hud hud-map-mode" id="topHud">
           <div class="boss-banner-bg" id="bossBannerBg" aria-hidden="true">
-            <svg viewBox="0 0 390 70" preserveAspectRatio="xMidYMid slice">
+            <svg viewBox="0 0 390 120" preserveAspectRatio="xMidYMid slice">
               <defs>
-                <radialGradient id="bbAura" cx="50%" cy="46%" r="55%">
-                  <stop offset="0%" stop-color="#ff6a33" stop-opacity="0.72"/>
-                  <stop offset="45%" stop-color="#a8172b" stop-opacity="0.58"/>
+                <radialGradient id="bbAura" cx="50%" cy="62%" r="62%">
+                  <stop offset="0%" stop-color="#ff6a33" stop-opacity="0.74"/>
+                  <stop offset="45%" stop-color="#a8172b" stop-opacity="0.62"/>
                   <stop offset="100%" stop-color="#1c0609" stop-opacity="0.96"/>
                 </radialGradient>
                 <linearGradient id="bbArmor" x1="0" y1="0" x2="0" y2="1">
@@ -32,62 +40,64 @@
                   <stop offset="100%" stop-color="#5e3210"/>
                 </linearGradient>
               </defs>
-              <rect width="390" height="70" fill="url(#bbAura)"/>
-              <path d="M 62 70 L 94 22 L 138 14 L 160 28 L 230 28 L 252 14 L 296 22 L 328 70 Z" fill="url(#bbArmor)" stroke="#c75d42" stroke-width="1.4" opacity="0.88"/>
-              <path d="M 105 56 Q 124 30 156 32 M 285 56 Q 266 30 234 32" fill="none" stroke="url(#bbBrass)" stroke-width="3" opacity="0.72"/>
-              <polygon points="164,62 156,18 178,6 212,6 234,18 226,62" fill="#230b0e" stroke="url(#bbBrass)" stroke-width="2"/>
-              <path d="M 158 20 L 136 6 L 154 30 Z M 232 20 L 254 6 L 236 30 Z" fill="url(#bbBrass)" opacity="0.9"/>
-              <rect x="172" y="34" width="46" height="20" rx="5" fill="#470c12" stroke="#e36d42" stroke-width="1.2"/>
-              <line x1="181" y1="35" x2="181" y2="53" stroke="#ff9d47" stroke-width="1.5" opacity="0.75"/>
-              <line x1="195" y1="35" x2="195" y2="53" stroke="#ffcf6b" stroke-width="2" opacity="0.9"/>
-              <line x1="209" y1="35" x2="209" y2="53" stroke="#ff9d47" stroke-width="1.5" opacity="0.75"/>
-              <polygon points="170,22 188,26 174,30" fill="#ffdf6e"/>
-              <polygon points="220,22 202,26 216,30" fill="#ffdf6e"/>
+              <rect width="390" height="120" fill="url(#bbAura)"/>
+              <path d="M 52 120 L 92 52 L 138 38 L 160 56 L 230 56 L 252 38 L 298 52 L 338 120 Z" fill="url(#bbArmor)" stroke="#c75d42" stroke-width="1.5" opacity="0.9"/>
+              <path d="M 102 104 Q 124 68 156 70 M 288 104 Q 266 68 234 70" fill="none" stroke="url(#bbBrass)" stroke-width="3.2" opacity="0.72"/>
+              <polygon points="162,110 154,54 178,36 212,36 236,54 228,110" fill="#230b0e" stroke="url(#bbBrass)" stroke-width="2.2"/>
+              <path d="M 156 56 L 132 34 L 152 68 Z M 234 56 L 258 34 L 238 68 Z" fill="url(#bbBrass)" opacity="0.9"/>
+              <rect x="172" y="76" width="46" height="22" rx="5" fill="#470c12" stroke="#e36d42" stroke-width="1.2"/>
+              <line x1="181" y1="77" x2="181" y2="97" stroke="#ff9d47" stroke-width="1.6" opacity="0.75"/>
+              <line x1="195" y1="77" x2="195" y2="97" stroke="#ffcf6b" stroke-width="2.2" opacity="0.9"/>
+              <line x1="209" y1="77" x2="209" y2="97" stroke="#ff9d47" stroke-width="1.6" opacity="0.75"/>
+              <polygon points="169,62 188,66 173,71" fill="#ffdf6e"/>
+              <polygon points="221,62 202,66 217,71" fill="#ffdf6e"/>
             </svg>
             <div class="boss-banner-scrim"></div>
           </div>
 
-          <div class="hud-combat-layer">
-            <div class="combat-upper-band">
-              <span class="score-now" id="scoreNow">0</span>
-              <div class="boss-avatar-wrap" id="bossAvatar">
-                <svg viewBox="0 0 44 44">
-                  <defs>
-                    <linearGradient id="baBrass" x1="0" y1="0" x2="1" y2="1">
-                      <stop offset="0%" stop-color="#ffd585"/>
-                      <stop offset="100%" stop-color="#9e5c1f"/>
-                    </linearGradient>
-                  </defs>
-                  <path d="M 10 15 L 4 6 L 13 21 Z M 34 15 L 40 6 L 31 21 Z" fill="url(#baBrass)"/>
-                  <polygon points="12,38 9,15 17,8 27,8 35,15 32,38" fill="#2c0d12" stroke="url(#baBrass)" stroke-width="1.6"/>
-                  <polygon points="13,18 20,21 15,23" fill="#ffdf6e"/>
-                  <polygon points="31,18 24,21 29,23" fill="#ffdf6e"/>
-                  <rect x="15" y="26" width="14" height="8" rx="2.5" fill="#5e1018" stroke="#ff7c4d" stroke-width="1"/>
-                  <line x1="19" y1="27" x2="19" y2="33" stroke="#ffb85c" stroke-width="1.2"/>
-                  <line x1="22" y1="27" x2="22" y2="33" stroke="#ffe184" stroke-width="1.4"/>
-                  <line x1="25" y1="27" x2="25" y2="33" stroke="#ffb85c" stroke-width="1.2"/>
-                </svg>
+          <div class="hud-inner" id="hudInner">
+            <div class="hud-combat-layer">
+              <div class="combat-upper-band">
+                <span class="score-now" id="scoreNow">0</span>
+                <div class="boss-avatar-wrap" id="bossAvatar">
+                  <svg viewBox="0 0 44 44">
+                    <defs>
+                      <linearGradient id="baBrass" x1="0" y1="0" x2="1" y2="1">
+                        <stop offset="0%" stop-color="#ffd585"/>
+                        <stop offset="100%" stop-color="#9e5c1f"/>
+                      </linearGradient>
+                    </defs>
+                    <path d="M 10 15 L 4 6 L 13 21 Z M 34 15 L 40 6 L 31 21 Z" fill="url(#baBrass)"/>
+                    <polygon points="12,38 9,15 17,8 27,8 35,15 32,38" fill="#2c0d12" stroke="url(#baBrass)" stroke-width="1.6"/>
+                    <polygon points="13,18 20,21 15,23" fill="#ffdf6e"/>
+                    <polygon points="31,18 24,21 29,23" fill="#ffdf6e"/>
+                    <rect x="15" y="26" width="14" height="8" rx="2.5" fill="#5e1018" stroke="#ff7c4d" stroke-width="1"/>
+                    <line x1="19" y1="27" x2="19" y2="33" stroke="#ffb85c" stroke-width="1.2"/>
+                    <line x1="22" y1="27" x2="22" y2="33" stroke="#ffe184" stroke-width="1.4"/>
+                    <line x1="25" y1="27" x2="25" y2="33" stroke="#ffb85c" stroke-width="1.2"/>
+                  </svg>
+                </div>
+              </div>
+              <div class="hp-track" id="hpTrack">
+                <div class="hp-fill" id="hpFill"></div>
               </div>
             </div>
-            <div class="hp-track" id="hpTrack">
-              <div class="hp-fill" id="hpFill"></div>
+
+            <span class="combat-stage-code" id="anteText" title="點擊切換地圖">1-1</span>
+            <button class="hud-left-btn" id="btnHudLeft" type="button" title="返回／回到當前關卡">⌖</button>
+
+            <div class="hud-arc-stage" id="arcStage" title="左右滑動瀏覽關卡；長按關卡球查看干擾">
+              <div id="arcNodes"></div>
             </div>
-          </div>
 
-          <span class="combat-stage-code" id="anteText" title="點擊切換地圖">1-1</span>
-          <button class="hud-left-btn" id="btnHudLeft" type="button" title="返回／回到當前關卡">⌖</button>
+            <button class="hud-menu-btn" id="btnHudMenu" type="button" title="選單與測試除錯">
+              <span class="hud-menu-btn-vis">☰</span>
+            </button>
 
-          <div class="hud-arc-stage" id="arcStage" title="左右滑動瀏覽關卡；長按關卡球查看干擾">
-            <div id="arcNodes"></div>
-          </div>
-
-          <button class="hud-menu-btn" id="btnHudMenu" type="button" title="選單與測試除錯">
-            <span class="hud-menu-btn-vis">☰</span>
-          </button>
-
-          <div class="hud-right-col" id="hudRightCol">
-            <div class="right-target-val" id="rightTargetVal">
-              <span id="targetIcon" style="font-size:0.65em;opacity:0.78">🎯</span><span id="scoreTarget">120</span>
+            <div class="hud-right-col" id="hudRightCol">
+              <div class="right-target-val" id="rightTargetVal">
+                <span id="targetIcon" style="font-size:0.65em;opacity:0.78">🎯</span><span id="scoreTarget">120</span>
+              </div>
             </div>
           </div>
         </header>

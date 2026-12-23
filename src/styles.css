@@ -9,23 +9,26 @@
   --text: #ece7dc;
   --muted: #9398a6;
 
-  /* Locked canonical portrait proportions (docs/ui_layout.md v1.1) */
+  /* Locked canonical portrait proportions (iPhone 17 PWA core target + desktop 390x844 shell) */
   --phone-w: 390px;
   --phone-h: 844px;
   --phone-scale: 1;
+  --safe-top: 0px;
+  --safe-bottom: 0px;
+  --safe-bottom-pad: 0px;
   --hud-h: 70px;
   --board-bar-h: 28px;
   --shop-peek-h: 18px;
-  --dock-pct: 26%;
+  --dock-h: 210px;
   --r1-h: 22px;
-  --r2-h: 26px;
-  --r4-h: 28px;
+  --r2-h: 24px;
+  --r4-h: 26px;
   --card-gap: 4px;
   --card-font: 0.9;
   --dock-pad: 6px;
   --card-w: 72px;
-  --card-h: 102px;
-  --card-ratio: 0.7059;
+  --card-h: 104px;
+  --card-ratio: 0.6923;
 }
 
 * {
@@ -41,7 +44,7 @@ html, body {
   width: 100%;
   height: 100%;
   overflow: hidden;
-  background: var(--bg-app);
+  background: #141210;
   color: var(--text);
   font-family: "Segoe UI", "Noto Sans TC", "Microsoft JhengHei", system-ui, sans-serif;
 }
@@ -82,14 +85,22 @@ html, body {
   touch-action: manipulation;
 }
 
-/* Mobile fullscreen mode */
+/* Mobile fullscreen mode (iPhone 17 PWA Standalone core baseline: 402x874) */
 @media (max-width: 520px) {
+  :root {
+    --safe-top: env(safe-area-inset-top, 0px);
+    --safe-bottom: env(safe-area-inset-bottom, 0px);
+    --safe-bottom-pad: max(4px, calc(env(safe-area-inset-bottom, 0px) * 0.4));
+    --hud-h: 66px;
+    --board-bar-h: 26px;
+    --dock-h: clamp(174px, 24.4dvh, 214px);
+  }
   .phone-shell {
     transform: none !important;
     padding: 0;
     border-radius: 0;
     box-shadow: none;
-    background: transparent;
+    background: #141210;
     width: 100vw;
     height: 100dvh;
   }
@@ -98,21 +109,29 @@ html, body {
     height: 100dvh !important;
     border-radius: 0;
     border: none;
-    padding-top: env(safe-area-inset-top, 0px);
-    padding-bottom: env(safe-area-inset-bottom, 0px);
+    padding: 0;
   }
 }
 
 /* ==================== 1. TOP HUD ==================== */
 .top-hud {
-  height: var(--hud-h);
-  flex: 0 0 var(--hud-h);
+  height: calc(var(--hud-h) + var(--safe-top));
+  flex: 0 0 calc(var(--hud-h) + var(--safe-top));
   background: linear-gradient(180deg, #251e18, #1a1511);
   border-bottom: 1.5px solid #594326;
   position: relative;
   z-index: 30;
   overflow: hidden;
   transition: background 0.28s ease, border-color 0.28s ease;
+}
+
+.hud-inner {
+  position: absolute;
+  top: var(--safe-top);
+  left: 0;
+  right: 0;
+  height: var(--hud-h);
+  z-index: 4;
 }
 
 @keyframes hudShake {
@@ -592,10 +611,10 @@ html, body {
 
 .playfield-wrap {
   position: absolute;
-  top: var(--board-bar-h);
+  top: calc(var(--board-bar-h) - 8px);
   left: 0;
   right: 0;
-  height: calc(100% - var(--dock-pct) - var(--board-bar-h));
+  height: calc(100% - var(--dock-h) - var(--board-bar-h) + 8px);
   background: radial-gradient(ellipse at 50% 62%, #2b221a 0%, #16120f 75%, #0f0d0b 100%);
   overflow: hidden;
   display: flex;
@@ -961,7 +980,7 @@ html, body {
 
 .target-banner {
   position: absolute;
-  bottom: 12px;
+  bottom: 78px;
   left: 50%;
   transform: translateX(-50%);
   z-index: 22;
@@ -1050,10 +1069,10 @@ html, body {
   left: 0;
   right: 0;
   top: 100%;
-  height: calc(100% - var(--dock-pct) - var(--shop-peek-h));
+  height: calc(100% - var(--dock-h) - var(--shop-peek-h));
   background: linear-gradient(180deg, #1b1714 0%, #12100e 100%);
   z-index: 18;
-  padding: 12px 12px 14px;
+  padding: 12px 12px calc(14px + var(--safe-bottom-pad));
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -1061,14 +1080,15 @@ html, body {
 }
 .phone-screen.phase-buy .bottom-dock .dock-row-wallet { display: none; }
 .phone-screen.phase-buy .bottom-dock {
-  height: calc(var(--dock-pct) - var(--r4-h) - 4px);
+  height: calc(var(--dock-h) - var(--r4-h) - 4px - var(--safe-bottom-pad));
+  padding-bottom: 5px;
   border-bottom-color: transparent;
 }
 .phone-screen.phase-buy.drawer-open .bottom-dock { border-bottom-color: var(--brass); }
 .phone-screen.phase-buy .shop-layer {
-  top: calc(100% - var(--r4-h) - 4px);
-  height: calc(100% - var(--dock-pct) - var(--shop-peek-h) - 7px);
-  padding-bottom: 18px;
+  top: calc(100% - var(--r4-h) - 4px - var(--safe-bottom-pad));
+  height: calc(100% - var(--dock-h) - var(--shop-peek-h) - 6px);
+  padding-bottom: 12px;
 }
 
 .fixed-buy-wallet {
@@ -1076,11 +1096,11 @@ html, body {
   left: 0;
   right: 0;
   bottom: 0;
-  height: calc(var(--r4-h) + 11px);
-  padding: 4px var(--dock-pad) 7px;
+  height: calc(var(--r4-h) + 10px + var(--safe-bottom-pad));
+  padding: 4px var(--dock-pad) calc(5px + var(--safe-bottom-pad));
   background: #161310;
   border-top: 1px solid transparent;
-  border-bottom: 2px solid var(--brass-dim);
+  border-bottom: 1px solid #2b2319;
   z-index: 33;
   display: none;
   align-items: center;
@@ -1106,11 +1126,11 @@ html, body {
   background: linear-gradient(180deg, rgba(44, 34, 24, 0.9), rgba(24, 19, 14, 0.95));
   border: 1.5px solid #594326;
   border-radius: 14px;
-  padding: 16px 14px;
+  padding: 12px 12px;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   text-align: center;
 }
 .shop-stage-card.is-mid { border-color: #e69550; }
@@ -1236,15 +1256,15 @@ html, body {
   position: absolute;
   left: 0;
   right: 0;
-  top: calc(100% - var(--dock-pct));
-  height: var(--dock-pct);
+  top: calc(100% - var(--dock-h));
+  height: var(--dock-h);
   background: linear-gradient(180deg, #221c16 0%, #161310 100%);
   border-top: 2px solid var(--brass-dim);
-  border-bottom: 2px solid var(--brass-dim);
+  border-bottom: 1px solid #2b2319;
   z-index: 26;
   display: flex;
   flex-direction: column;
-  padding: 4px var(--dock-pad) 5px;
+  padding: 4px var(--dock-pad) calc(5px + var(--safe-bottom-pad));
   gap: 4px;
   touch-action: none;
   box-shadow: 0 -8px 24px rgba(0, 0, 0, 0.55), 0 8px 24px rgba(0, 0, 0, 0.55);

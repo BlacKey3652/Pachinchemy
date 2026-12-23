@@ -16,6 +16,7 @@ import { createDockController } from './ui/dock.js';
 import { createLaunchControl } from './ui/launch-control.js';
 import { createShopView } from './ui/shop-view.js';
 import { createOverlays } from './ui/overlays.js';
+import { createHaptics } from './ui/haptics.js';
 
 const phoneScreen = document.getElementById('phoneScreen');
 const phoneShell = document.getElementById('phoneShell');
@@ -30,6 +31,7 @@ let run = createRun({ cabinet: CLASSIC_CABINET });
 let board = createBoard(CLASSIC_CABINET);
 let world = new World(board, { seed: run.seed });
 const synth = createSynth();
+const haptics = createHaptics();
 
 let stage = null;
 let drawerOpen = true; // Buy phase defaults to Shop open
@@ -50,10 +52,12 @@ function getPhoneScale() {
 }
 
 function getPhoneDims() {
+  const hudInner = document.getElementById('hudInner');
+  const h = hudInner?.clientHeight || (window.innerWidth <= 520 ? 66 : 70);
   if (window.innerWidth <= 520) {
-    return { w: window.innerWidth, h: 70 };
+    return { w: window.innerWidth, h };
   }
-  return { w: 390, h: 70 };
+  return { w: 390, h };
 }
 
 function autoScalePhone() {
@@ -93,6 +97,7 @@ const effects = createEffects({
 const overlays = createOverlays({
   run,
   synth,
+  haptics,
   hookBus,
   onProceedNextShop: () => {
     const hasMore = run.advanceToNextShop();
@@ -157,16 +162,24 @@ const overlays = createOverlays({
 });
 
 const shopView = createShopView({
-  onEnterStage: () => enterPlayStage(),
-  onPreviewBoard: () => setDrawerOpen(false),
+  onEnterStage: () => {
+    haptics.tap();
+    enterPlayStage();
+  },
+  onPreviewBoard: () => {
+    haptics.tap();
+    setDrawerOpen(false);
+  },
   onInspectStage: (s) => overlays.openStageInspect(s)
 });
 
 const launchControl = createLaunchControl({
   isP0Active: () => run.macroMode === 'play' && stage?.state.phase === 'ready' && !drawerOpen,
   getPhoneScale,
+  haptics,
   onPullStart: () => {
     synth.unlock();
+    haptics.tap();
     if (hud.isMapOpen()) hud.setMapOpen(false);
   },
   onRatchetTick: (pct) => synth.tick(pct),
@@ -231,6 +244,7 @@ function handleVisualEvent(ev) {
       break;
     case 'armorBreak':
       synth.armorBreak();
+      haptics.heavy();
       showToast(ev.armor === 0 ? 'Boss 裝甲完全擊碎！' : `Boss 破甲！剩餘 ${ev.armor} 層`);
       hud.update();
       break;
@@ -240,10 +254,12 @@ function handleVisualEvent(ev) {
       break;
     case 'highFeverAwaken':
       synth.highFeverAwaken();
+      haptics.heavy();
       showToast('✨ 高級鍊成狂熱覺醒！');
       break;
     case 'burstHit':
       synth.burstHit();
+      haptics.heavy();
       effects.addBurstEffect(ev.x, ev.y);
       showToast('💥 命中爆爐口！');
       break;
@@ -478,6 +494,7 @@ enterBuyPhase();
 requestAnimationFrame(() => {
   painter.resize();
   dock.measureCardSize();
+  dock.syncDrawerPosition();
   hud.layoutArcMap(false);
 });
 requestAnimationFrame(frame);

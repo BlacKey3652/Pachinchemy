@@ -1,8 +1,16 @@
 /**
  * Offscreen-cached steampunk brass board renderer + dynamic frame painter.
  * Strictly read-only with respect to simulation & rules state.
- * Logical playfield space: 400 x 560, bottom-aligned (xMidYMax).
+ * Logical physics space remains 400 x 560; visual viewport crops outer void
+ * to x=[8..390], y=[12..552] so mobile screens (e.g. iPhone 17 PWA) achieve edge-to-edge fit.
  */
+export const BOARD_VIEW = Object.freeze({
+  x: 8,
+  y: 12,
+  w: 382,
+  h: 540
+});
+
 export function createBoardPainter(canvas, board) {
   const logicalW = board.width;
   const logicalH = board.height;
@@ -27,7 +35,7 @@ export function createBoardPainter(canvas, board) {
       canvas.width = backingW;
       canvas.height = backingH;
     }
-    renderScale = Math.min(w / logicalW, h / logicalH);
+    renderScale = Math.min(w / BOARD_VIEW.w, h / BOARD_VIEW.h);
     rebuildStaticLayer();
   }
 
@@ -83,19 +91,19 @@ export function createBoardPainter(canvas, board) {
       c.restore();
     }
 
-    // Top reservoir throats
+    // Top reservoir throats (tucked cleanly inside y >= 12.5)
     const res = board.reservoir;
     c.save();
     c.fillStyle = '#241a12';
     c.strokeStyle = '#9e7535';
     c.lineWidth = 1.6;
     c.beginPath();
-    c.roundRect(res.x - res.width / 2, res.y - res.height / 2, res.width, res.height, 6);
+    c.roundRect(res.x - res.width / 2, 13, res.width, 15, 5);
     c.fill();
     c.stroke();
     for (const o of res.outlets) {
       c.beginPath();
-      c.arc(o.x, o.y + 4, 4.5, 0, Math.PI * 2);
+      c.arc(o.x, 22, 4.2, 0, Math.PI * 2);
       c.fillStyle = '#0f0a07';
       c.fill();
       c.strokeStyle = '#735425';
@@ -307,7 +315,7 @@ export function createBoardPainter(canvas, board) {
   function drawSlotsAndDividers(c, stageState) {
     const slotsDef = board.slots;
     const pTop = slotsDef.pocketVisualTop;
-    const pBot = slotsDef.pocketVisualBottom;
+    const pBot = Math.min(slotsDef.pocketVisualBottom, BOARD_VIEW.y + BOARD_VIEW.h - 2);
     const pH = pBot - pTop;
     const edges = slotsDef.edges;
     const slotData = stageState?.slots;
@@ -576,9 +584,9 @@ export function createBoardPainter(canvas, board) {
 
     const cssW = canvas.width / dpr;
     const cssH = canvas.height / dpr;
-    const scale = Math.min(cssW / logicalW, cssH / logicalH);
-    const ox = (cssW - logicalW * scale) / 2;
-    const oy = cssH - logicalH * scale; // bottom-aligned xMidYMax!
+    const scale = Math.min(cssW / BOARD_VIEW.w, cssH / BOARD_VIEW.h);
+    const ox = (cssW - BOARD_VIEW.w * scale) / 2 - BOARD_VIEW.x * scale;
+    const oy = cssH - BOARD_VIEW.h * scale - BOARD_VIEW.y * scale; // bottom-aligned xMidYMax!
 
     const shake = effects?.getShakeOffset?.() ?? { x: 0, y: 0 };
 

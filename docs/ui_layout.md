@@ -8,8 +8,12 @@
 
 ## 1. 平台規格與鎖定基準比例
 
-- **目標平台**：手機直式網頁優先（Mobile-First Portrait，9:16 比例，支援 `100dvh` 與安全區域 `safe-area-inset-top` / `safe-area-inset-bottom`）。
-- **參考基準尺寸**：`390 × 844`（CSS 邏輯像素），實作須同時相容 `360 × 800` 窄螢幕與 `412 × 915` 大螢幕。
+- **目標平台**：手機直式網頁優先（Mobile-First Portrait，以 **iPhone 17「加入主畫面」PWA Standalone（`402 × 874` 邏輯像素，含動態島 `safe-area-inset-top` 與底部 Home Indicator `safe-area-inset-bottom`）** 為核心實機基準；一般帶網址列手機瀏覽器與 `360 × 800`／`412 × 915` 螢幕採自適應縮放保底不破版）。
+- **PWA 頂部延伸與底部滿版規範**：
+  - 透過 `manifest.json`（`display: "standalone"`）與 iOS `apple-mobile-web-app-status-bar-style="black-translucent"` 啟用全螢幕延伸。
+  - **頂部動態島區域**：允許將頂部 HUD 的背景漸層與 Boss Phase 3 全幅橫幅立繪（`.boss-banner-bg`）無縫向上延伸填滿 `env(safe-area-inset-top)`，但所有 HUD 互動資訊（分數、關卡球、圓弧地圖、選單鈕、目標分數與血條）皆鎖定於動態島下方（`.hud-inner`）不位移、不被遮擋。
+  - **底部 Home Indicator 區域**：移除外框純黑 `padding-bottom`，改由底部整合區／購買階段固定貨幣條直接延伸至螢幕最底緣，僅於最內緣留薄緩衝避開小白條，杜絕底部黑色斷層。
+- **盤面渲染視窗與修長卡槽比例**：物理座標維持 `400 × 560` 不變，Canvas 渲染視窗裁除外牆外側純黑邊（投影 `x = 8..390`, `y = 12..552`），讓實機盤面在 iPhone 17 上達到近乎左右貼滿，同時保持底部卡槽修長比例（約 `75 × 104 px`，約 `1 : 1.38～1.42`）。
 
 | 區域 | 基準高度 / 佔比 (`390×844`) | 關鍵對齊與職責 |
 | :--- | :---: | :--- |

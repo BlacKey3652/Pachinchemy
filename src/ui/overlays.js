@@ -10,6 +10,7 @@ import { BOSS_HAZARDS, MID_MODIFIERS } from '../rules/modifiers.js';
 export function createOverlays({
   run,
   synth,
+  haptics,
   hookBus,
   onProceedNextShop,
   onRestartRun,
@@ -148,6 +149,9 @@ export function createOverlays({
         <button class="dbg-btn ${!synth.isMuted() ? 'active' : ''}" id="btnMuteToggle" type="button">
           ${synth.isMuted() ? '🔇 音效：關' : '🔊 音效：開'}
         </button>
+        <button class="dbg-btn ${haptics?.isEnabled() ? 'active' : ''}" id="btnHapticToggle" type="button">
+          ${haptics?.isEnabled() ? '📳 震動：開' : '📴 震動：關'}
+        </button>
         <button class="dbg-btn" id="btnSeedCopy" type="button">Seed: ${run.seed}</button>
       </div>
 
@@ -206,6 +210,13 @@ export function createOverlays({
     menuCard.querySelector('#btnMenuClose')?.addEventListener('click', closeMenu);
     menuCard.querySelector('#btnMuteToggle')?.addEventListener('click', () => {
       synth.setMuted(!synth.isMuted());
+      haptics?.tap();
+      openMenu();
+    });
+    menuCard.querySelector('#btnHapticToggle')?.addEventListener('click', () => {
+      if (!haptics) return;
+      haptics.setEnabled(!haptics.isEnabled());
+      if (haptics.isEnabled()) haptics.tap();
       openMenu();
     });
     menuCard.querySelector('#btnSeedCopy')?.addEventListener('click', () => {
