@@ -51,11 +51,20 @@ export function createShopView({ onEnterStage, onPreviewBoard, onInspectStage })
       <div class="shop-placeholder-note">
         <div style="font-size:20px;opacity:0.6;">⚒️</div>
         <div style="color:#d4a454;font-weight:800;">商店功能佔位（原型階段）</div>
-        <div>目前不載入任何煉金卡與干擾刷新。<br/>可直接預覽盤面或進入下一關測試物理與計分。</div>
+        <div>目前不載入任何煉金卡與干擾刷新。<br/>可直接預覽檯面或進入下一關測試物理與計分。</div>
       </div>
 
       <div class="shop-actions">
-        <button class="shop-act-btn" id="btnPreviewBoard" type="button">👁 盤面</button>
+        <button class="shop-act-btn" id="btnPreviewBoard" type="button">
+          <svg class="ico-cabinet-arch" viewBox="0 0 20 20" aria-hidden="true">
+            <path d="M3 18V9.5a7 7 0 0 1 14 0V18H3Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>
+            <circle cx="10" cy="10.5" r="2.2" fill="none" stroke="currentColor" stroke-width="1.5"/>
+            <line x1="6.5" y1="18" x2="6.5" y2="15" stroke="currentColor" stroke-width="1.4"/>
+            <line x1="10" y1="18" x2="10" y2="15" stroke="currentColor" stroke-width="1.4"/>
+            <line x1="13.5" y1="18" x2="13.5" y2="15" stroke="currentColor" stroke-width="1.4"/>
+          </svg>
+          <span>檯面</span>
+        </button>
         <button class="shop-act-btn primary" id="btnNextStage" type="button">▶ 進入下一關</button>
       </div>
     `;

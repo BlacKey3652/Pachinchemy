@@ -97,7 +97,7 @@ export function createStatusBarController({ getPhoneDims }) {
   function update({ stageState, drawerOpen, activeBallsCount }) {
     const p = stageState?.phase ?? 'ready';
     const isHigh = Boolean(stageState?.highFever && p === 'fever');
-    const basePhase = p === 'fever' ? 'p3' : p === 'catalyst' ? 'p2' : 'p1';
+    const basePhase = p === 'fever' ? 'p3' : p === 'catalyst' ? 'p2' : p === 'ready' ? 'p0' : 'p1';
     bar.className = `board-status-bar phase-${basePhase}${isHigh && !drawerOpen ? ' high-fever' : ''}`;
 
     const barW = getPhoneDims().w;

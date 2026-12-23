@@ -20,13 +20,14 @@ export function createElementController(options = {}) {
   }
 
   function activate(element, level = 1, furnaceOpen = true, onHook = null) {
-    if (!ELEMENTS.includes(element) || level <= 0) return { triggeredResonance: false };
+    if (!ELEMENTS.includes(element) || level <= 0) return { triggeredResonance: false, isNew: false };
     const lv = Math.min(durations.length - 1, Math.max(1, level | 0));
     const wasActive = timers[element] > 0;
+    const isNew = !wasActive;
     timers[element] = Math.max(timers[element], durations[lv]);
 
     if (onHook) {
-      onHook('onElementActivate', { element, level: lv, isNew: !wasActive, remaining: timers[element] });
+      onHook('onElementActivate', { element, level: lv, isNew, remaining: timers[element] });
     }
 
     if (resonanceRemaining <= 0 && ELEMENTS.every((el) => timers[el] > 0)) {
@@ -37,9 +38,9 @@ export function createElementController(options = {}) {
         for (const el of ELEMENTS) timers[el] = 0;
         if (onHook) onHook('onResonanceTrigger', { furnaceOpen: false, scale: 1.0, duration: 0 });
       }
-      return { triggeredResonance: true, furnaceOpen };
+      return { triggeredResonance: true, furnaceOpen, isNew };
     }
-    return { triggeredResonance: false };
+    return { triggeredResonance: false, isNew };
   }
 
   function tick(dt, hasActiveBalls, onHook = null) {

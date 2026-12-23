@@ -18,6 +18,7 @@ export function createHudController({
   const arcNodesEl = document.getElementById('arcNodes');
   const rightTargetVal = document.getElementById('rightTargetVal');
   const targetIcon = document.getElementById('targetIcon');
+  const bossHpRemEl = document.getElementById('bossHpRem');
   const scoreTargetEl = document.getElementById('scoreTarget');
 
   let hudMapOpen = false;
@@ -157,16 +158,17 @@ export function createHudController({
     const snap = getStageSnapshot?.();
     const isBossCombat = !showMap && s.type === 'boss';
 
-    if (isBossCombat && snap?.boss) {
-      const rem = visualBossHp !== null ? visualBossHp : snap.boss.hp;
-      const maxHp = visualBossMaxHp !== null ? visualBossMaxHp : snap.boss.maxHp;
-      targetIcon.style.display = 'none';
-      scoreTargetEl.innerHTML = `${Math.max(0, Math.round(rem)).toLocaleString()}<span class="hp-max-dim"> / ${maxHp.toLocaleString()}</span>`;
+    targetIcon.textContent = s.type === 'boss' ? '🩸' : '🎯';
+    if (s.type === 'boss') {
+      const maxHp = (isBossCombat && snap?.boss) ? (visualBossMaxHp !== null ? visualBossMaxHp : snap.boss.maxHp) : s.target;
+      const rem = (isBossCombat && snap?.boss) ? (visualBossHp !== null ? visualBossHp : snap.boss.hp) : maxHp;
+      if (bossHpRemEl) bossHpRemEl.textContent = Math.max(0, Math.round(rem)).toLocaleString();
+      scoreTargetEl.textContent = maxHp.toLocaleString();
     } else {
-      targetIcon.style.display = '';
       scoreTargetEl.textContent = s.target.toLocaleString();
     }
 
+    rightTargetVal.classList.toggle('show-boss-rem', isBossCombat && Boolean(snap?.boss));
     rightTargetVal.classList.toggle('is-boss', s.type === 'boss');
     rightTargetVal.classList.toggle('is-preview', showMap && focusedIdx !== currIdx);
 

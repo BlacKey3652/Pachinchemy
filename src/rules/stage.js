@@ -494,6 +494,9 @@ export function createStageController({ world, run, stageDef, hookBus, rng, onVi
           if (ev.element && ev.elementLevel > 0) {
             isElementActive = elements.timers[ev.element] > 0;
             const res = elements.activate(ev.element, ev.elementLevel, world.furnace.isOpen, (h, p) => emitHook(h, p));
+            if (res.isNew) {
+              emitVisual('elementLit', { element: ev.element, level: ev.elementLevel });
+            }
             if (res.triggeredResonance) {
               emitVisual('elementResonance', { furnaceOpen: res.furnaceOpen });
             }

@@ -240,28 +240,29 @@ export function createBoardPainter(canvas, board) {
   }
 
   function drawFurnace(c, furnace, pulse = 0) {
-    const { x, y, r, isOpen, scale } = furnace;
-    const outerR = (r + 5) * scale * (1 + pulse * 0.1);
-    const innerR = (r - 2) * scale;
+    const { x, y, r, captureR, isOpen, scale } = furnace;
+    const captureVisR = (captureR ?? r) * scale;
+    const innerR = captureVisR * 0.86;
     c.save();
 
     if (isOpen) {
-      // Soft ambient molten halo (no hard capture-radius ring)
-      const halo = c.createRadialGradient(x, y, innerR * 0.35, x, y, outerR * 1.45);
-      halo.addColorStop(0, 'rgba(255, 174, 66, 0.34)');
+      // Soft ambient molten halo expands gently on suction pulse
+      const haloR = captureVisR * (1.42 + pulse * 0.16);
+      const halo = c.createRadialGradient(x, y, innerR * 0.35, x, y, haloR);
+      halo.addColorStop(0, 'rgba(255, 174, 66, 0.36)');
       halo.addColorStop(1, 'rgba(255, 110, 30, 0)');
       c.fillStyle = halo;
       c.beginPath();
-      c.arc(x, y, outerR * 1.45, 0, Math.PI * 2);
+      c.arc(x, y, haloR, 0, Math.PI * 2);
       c.fill();
 
+      // Exact capture rim: matches world.js furnaceEntry (captureR * scale) with zero pulse inflation
       c.beginPath();
-      c.arc(x, y, outerR, 0, Math.PI * 2);
+      c.arc(x, y, captureVisR, 0, Math.PI * 2);
       c.fillStyle = '#140906';
       c.fill();
-      // Subtle hairline brass rim so true capture radius isn't overly telegraphed
-      c.lineWidth = 1.1;
-      c.strokeStyle = 'rgba(212, 164, 84, 0.55)';
+      c.lineWidth = 1.25;
+      c.strokeStyle = 'rgba(228, 178, 92, 0.72)';
       c.stroke();
 
       const fg = c.createRadialGradient(x, y, 2, x, y, innerR);
@@ -274,9 +275,9 @@ export function createBoardPainter(canvas, board) {
       c.fillStyle = fg;
       c.fill();
     } else {
-      // Closed iron cover during standard Phase 3
+      // Closed iron cover during standard Phase 3 (matches exact captureVisR)
       c.beginPath();
-      c.arc(x, y, outerR, 0, Math.PI * 2);
+      c.arc(x, y, captureVisR, 0, Math.PI * 2);
       c.fillStyle = '#2b241d';
       c.fill();
       c.lineWidth = 1.2;
@@ -284,14 +285,14 @@ export function createBoardPainter(canvas, board) {
       c.stroke();
 
       c.beginPath();
-      c.moveTo(x - outerR * 0.85, y);
-      c.lineTo(x + outerR * 0.85, y);
+      c.moveTo(x - captureVisR * 0.85, y);
+      c.lineTo(x + captureVisR * 0.85, y);
       c.strokeStyle = '#53422e';
       c.lineWidth = 2;
       c.stroke();
 
       c.beginPath();
-      c.arc(x, y, outerR * 0.36, 0, Math.PI * 2);
+      c.arc(x, y, captureVisR * 0.36, 0, Math.PI * 2);
       c.fillStyle = '#1a1510';
       c.fill();
       c.lineWidth = 1.2;

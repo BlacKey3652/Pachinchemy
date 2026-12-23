@@ -288,6 +288,9 @@ function handleVisualEvent(ev) {
       synth.furnaceEnter(ev.kind === 'gold', ev.chain || 0);
       effects.addFurnaceRipple(world.furnace.x, world.furnace.y);
       break;
+    case 'elementLit':
+      synth.elementLit(ev.element);
+      break;
     case 'elementResonance':
       synth.resonance();
       overlays.enqueueBanner({

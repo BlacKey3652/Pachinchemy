@@ -92,7 +92,9 @@
 
             <div class="hud-right-col" id="hudRightCol">
               <div class="right-target-val" id="rightTargetVal">
-                <span id="targetIcon" style="font-size:0.65em;opacity:0.78">🎯</span><span id="scoreTarget">120</span>
+                <span class="target-icon" id="targetIcon">🎯</span>
+                <span class="boss-hp-rem-wrap" id="bossHpRemWrap"><span class="boss-hp-rem" id="bossHpRem"></span><span class="boss-hp-slash">/</span></span>
+                <span class="target-main-num" id="scoreTarget">120</span>
               </div>
             </div>
           </div>
@@ -134,8 +136,20 @@
                 <button class="skip-btn" id="btnSkip" type="button">⏩ Skip</button>
                 <div class="plunger-hit-zone hidden" id="plungerHitZone"></div>
                 <!-- 未來進入盤面修改模式（如安裝零件）時此預覽覆蓋層會隱藏，改由修改確認完成後自動跳回商店 -->
-                <button class="preview-return-zone" id="previewReturnZone" type="button" aria-label="預覽盤面，點擊返回商店">
-                  <span class="preview-return-pill">👁 預覽盤面（原質機台）｜<strong>▲ 返回商店</strong></span>
+                <button class="preview-return-zone" id="previewReturnZone" type="button" aria-label="預覽檯面，點擊返回商店">
+                  <span class="preview-return-pill">
+                    <span class="preview-return-main">
+                      <svg class="ico-cabinet-arch" viewBox="0 0 20 20" aria-hidden="true">
+                        <path d="M3 18V9.5a7 7 0 0 1 14 0V18H3Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>
+                        <circle cx="10" cy="10.5" r="2.2" fill="none" stroke="currentColor" stroke-width="1.5"/>
+                        <line x1="6.5" y1="18" x2="6.5" y2="15" stroke="currentColor" stroke-width="1.4"/>
+                        <line x1="10" y1="18" x2="10" y2="15" stroke="currentColor" stroke-width="1.4"/>
+                        <line x1="13.5" y1="18" x2="13.5" y2="15" stroke="currentColor" stroke-width="1.4"/>
+                      </svg>
+                      <span>預覽檯面（原質機台）</span>
+                    </span>
+                    <span class="preview-return-sub">▲ 點擊此處返回商店</span>
+                  </span>
                 </button>
               </div>
             </div>
@@ -150,7 +164,7 @@
                   <div class="bp-empty-slot">空</div>
                   <div class="bp-empty-slot">空</div>
                 </div>
-                <button class="shop-act-btn primary" id="btnCloseBackpack" type="button" style="width:100%;">▼ 返回盤面</button>
+                <button class="shop-act-btn primary" id="btnCloseBackpack" type="button" style="width:100%;">▼ 返回檯面</button>
               </div>
             </div>
 

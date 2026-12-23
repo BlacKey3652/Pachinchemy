@@ -484,18 +484,21 @@ html.is-standalone {
   pointer-events: none;
 }
 .right-target-val {
-  font-size: 12px;
+  font-size: 19px;
   font-weight: 800;
   color: var(--brass);
   font-variant-numeric: tabular-nums;
   line-height: 1;
   display: inline-flex;
-  align-items: baseline;
+  align-items: center;
   gap: 3px;
-  transition: font-size 0.28s cubic-bezier(0.22, 1, 0.36, 1), color 0.2s ease, opacity 0.2s ease;
+  white-space: nowrap;
+  transform-origin: right center;
+  transform: scale(0.65);
+  transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1), color 0.22s ease, opacity 0.2s ease;
 }
 .top-hud.hud-map-mode .right-target-val {
-  font-size: 19px;
+  transform: scale(1);
   color: #fff3d1;
 }
 .top-hud.hud-map-mode .right-target-val.is-preview {
@@ -505,11 +508,36 @@ html.is-standalone {
 .right-target-val.is-boss { color: #ff8c9a; }
 .top-hud.is-boss-combat .right-target-val {
   color: #ffe3e7;
-  font-size: 12.5px;
   text-shadow: 0 1px 5px rgba(0, 0, 0, 0.92);
 }
-.hp-max-dim {
-  font-size: 0.84em;
+.target-icon {
+  font-size: 0.78em;
+  line-height: 1;
+  flex-shrink: 0;
+  opacity: 0.92;
+}
+.boss-hp-rem-wrap {
+  display: inline-flex;
+  align-items: baseline;
+  overflow: hidden;
+  max-width: 0;
+  opacity: 0;
+  transform: translateX(8px);
+  transition: max-width 0.32s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.24s ease, transform 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.boss-hp-slash {
+  margin: 0 2px;
+  color: rgba(255, 195, 205, 0.78);
+  font-size: 0.88em;
+  font-weight: 700;
+}
+.right-target-val.show-boss-rem .boss-hp-rem-wrap {
+  max-width: 160px;
+  opacity: 1;
+  transform: translateX(0);
+}
+.right-target-val.show-boss-rem .target-main-num {
+  font-size: 0.88em;
   font-weight: 700;
   color: rgba(255, 195, 205, 0.78);
 }
@@ -704,12 +732,12 @@ html.is-standalone {
 }
 .bsb-phase {
   position: relative;
-  top: 10px;
+  top: 17px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   min-width: 76px;
-  height: 44px;
+  height: 42px;
   padding: 0 12px;
   border-radius: 10px 10px 18px 10px;
   font-size: 16px;
@@ -764,6 +792,11 @@ html.is-standalone {
   opacity: 0;
   transform: translateY(-12px) scale(0.72);
   pointer-events: none;
+}
+.board-status-bar.phase-p0 .bsb-phase {
+  border-color: #9e8b6a;
+  background: linear-gradient(180deg, #2d251e, #1a1510);
+  color: #dfd3bc;
 }
 .board-status-bar.phase-p2 .bsb-phase {
   border-color: #d9465f;
@@ -1058,14 +1091,20 @@ html.is-standalone {
 }
 .pause-badge.show { display: inline-flex; }
 
-/* Preview-mode "Return to Shop" clickable zone over the entire bottom 5 Wuxing slots (x=12..355, y=503..548)
-   Visual pill sits slightly inset so slot borders peek around the edges; hidden during future board-editing mode. */
+/* Preview-mode "Return to Shop" clickable zone across nearly the full slot divider height (x=12..355, y=455..548)
+   Visual pill sits slightly inset so divider tips and slot borders peek around the edges; hidden during future board-editing mode. */
+.ico-cabinet-arch {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+  display: block;
+}
 .preview-return-zone {
   position: absolute;
   z-index: 22;
   background: transparent;
   border: none;
-  padding: 5px 10px;
+  padding: 6px 10px;
   display: none;
   align-items: center;
   justify-content: center;
@@ -1076,25 +1115,36 @@ html.is-standalone {
 .preview-return-pill {
   width: 100%;
   height: 100%;
-  border-radius: 9px;
-  background: rgba(16, 26, 36, 0.84);
-  border: 1.5px solid rgba(87, 199, 232, 0.82);
+  border-radius: 11px;
+  background: rgba(16, 26, 36, 0.86);
+  border: 1.5px solid rgba(87, 199, 232, 0.84);
   color: #dff6ff;
-  font-size: 12px;
-  font-weight: 700;
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 4px;
   white-space: nowrap;
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.65), inset 0 0 10px rgba(87, 199, 232, 0.16);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.68), inset 0 0 12px rgba(87, 199, 232, 0.16);
   backdrop-filter: blur(2px);
   transition: transform 0.12s ease, background 0.15s ease, border-color 0.15s ease;
 }
-.preview-return-pill strong { color: #ffe699; font-weight: 900; }
+.preview-return-main {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 13px;
+  font-weight: 800;
+  color: #eaf8ff;
+}
+.preview-return-sub {
+  font-size: 11px;
+  font-weight: 800;
+  color: #ffe699;
+}
 .preview-return-zone:active .preview-return-pill {
   transform: scale(0.97);
-  background: rgba(24, 42, 56, 0.92);
+  background: rgba(24, 42, 56, 0.94);
   border-color: #ffe285;
 }
 

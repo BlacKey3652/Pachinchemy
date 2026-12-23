@@ -142,6 +142,24 @@ export function createSynth() {
     goldDrop() {
       tone({ type: 'sine', freq: 980, endFreq: 1340, duration: 0.095, gain: 0.085 });
     },
+    elementLit(element) {
+      if (element === 'fire') {
+        noiseBurst({ duration: 0.08, gain: 0.075, cutoff: 1850 });
+        tone({ type: 'sawtooth', freq: 587.33, endFreq: 740, duration: 0.09, gain: 0.07 });
+        tone({ type: 'triangle', freq: 880, duration: 0.14, gain: 0.085, delay: 0.025 });
+      } else if (element === 'water') {
+        tone({ type: 'sine', freq: 587.33, endFreq: 987.77, duration: 0.11, gain: 0.1 });
+        tone({ type: 'sine', freq: 1318.5, duration: 0.12, gain: 0.055, delay: 0.03 });
+      } else if (element === 'air') {
+        noiseBurst({ duration: 0.12, gain: 0.045, cutoff: 3400 });
+        tone({ type: 'sine', freq: 659.25, duration: 0.09, gain: 0.07 });
+        tone({ type: 'sine', freq: 987.77, duration: 0.1, gain: 0.07, delay: 0.03 });
+        tone({ type: 'sine', freq: 1318.5, duration: 0.14, gain: 0.06, delay: 0.06 });
+      } else if (element === 'earth') {
+        tone({ type: 'triangle', freq: 196, endFreq: 146.83, duration: 0.16, gain: 0.13 });
+        tone({ type: 'triangle', freq: 392, endFreq: 329.63, duration: 0.09, gain: 0.07, delay: 0.015 });
+      }
+    },
     resonance() {
       [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((f, i) => {
         tone({ type: 'triangle', freq: f, duration: 0.28, gain: 0.1, delay: i * 0.045 });

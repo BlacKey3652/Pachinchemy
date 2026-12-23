@@ -56,13 +56,13 @@ export function createDockController({
     rowElements.style.setProperty('--chute-left', `${cLeft.toFixed(1)}px`);
     rowElements.style.setProperty('--chute-width', `${cWidth.toFixed(1)}px`);
 
-    // Align preview-mode "Return to Shop" clickable zone directly over the 5 Wuxing slots (x=12..355, y=503..548)
+    // Align preview-mode "Return to Shop" clickable zone across nearly the full slot divider height (x=12..355, y=455..548)
     // Future board-modification mode (installing parts on pins/slots) hides this overlay so editing isn't blocked.
     if (previewReturnZone) {
       previewReturnZone.style.left = `${(ox + 12 * scale).toFixed(1)}px`;
       previewReturnZone.style.width = `${((355 - 12) * scale).toFixed(1)}px`;
-      previewReturnZone.style.top = `${(oy + 503 * scale).toFixed(1)}px`;
-      previewReturnZone.style.height = `${((548 - 503) * scale).toFixed(1)}px`;
+      previewReturnZone.style.top = `${(oy + 455 * scale).toFixed(1)}px`;
+      previewReturnZone.style.height = `${((548 - 455) * scale).toFixed(1)}px`;
     }
 
     const laneCenterX = ox + 370.5 * scale;
