@@ -13,8 +13,8 @@
 1. **[core_rules.md](core_rules.md)（現為 v13）**
    - 遊戲的**核心機制、物理接口、資料模型、計分公式與互動優先序**（純規則為主）。
    - 原則：只定義通用規則與系統邏輯，**不寫死個別卡牌數值**。
-2. **[docs/ui_layout.md](docs/ui_layout.md)（現為 v1.0）**
-   - 手機直式介面佈局、基準比例、統一圖示對齊、動態轉場、拉桿手感與**實作防呆紅線**的唯一資料源；搭配互動驗證頁 [tools/layout-sandbox.html](tools/layout-sandbox.html)。
+2. **[docs/ui_layout.md](docs/ui_layout.md)（現為 v1.2）**
+   - 手機直式介面佈局、基準比例（`402 × 815` / iPhone 17 PWA Standalone `402 × 874`）、統一圖示對齊、動態轉場、拉桿手感與**實作防呆紅線**的唯一資料源；搭配互動驗證頁 [tools/layout-sandbox.html](tools/layout-sandbox.html)。
 3. **[data/cards.json](data/cards.json)（Schema v3）**
    - 全品類卡牌、五階稀有度與品類獨立價格梯度、六大機台抽池權重（`cabinetWeights`）、隱藏標籤池（`tagPool`）與指定配方（`recipes`）的**唯一資料源**。
    - 單張卡牌專屬的特殊互動規則與邊界案例，統一記錄於該卡的 `notes`（設計備註）。
@@ -23,7 +23,7 @@
 5. **[reference/README.md](reference/README.md)**（及 `reference/extracted/`）
    - 原版參考小鋼珠遊戲的**唯讀範本**（`marble_physics.js` 固定步長物理引擎、`rush_rules.js` 波次賠率與十格分流邏輯）。
 6. **[CHANGELOG.md](CHANGELOG.md)** & **[docs/feedback.md](docs/feedback.md)**
-   - 語意化版本變更紀錄（目前為 **`v0.1.0`**）與對應之待修改試玩回饋表（先列回饋與預計修改方向，確認後再一併修改並發佈）。
+   - 語意化版本變更紀錄（目前為 **`v0.1.1`**）與對應之待修改試玩回饋表（先列回饋與預計修改方向，確認後再一併修改並發佈）。
 
 ---
 
@@ -40,7 +40,7 @@ Pachinchemy/
     cards.json              ← 單一卡牌／消耗品／定價／配方／標籤池資料源
     cards.json.bak          ← 編輯器每次儲存自動產生的備份（.gitignore 排除）
   docs/
-    ui_layout.md            ← 介面佈局、互動手感與實作防呆規範書（v1.1）
+    ui_layout.md            ← 介面佈局、互動手感與實作防呆規範書（v1.2）
     architecture.md         ← 程式架構設計與里程碑規劃
     feedback.md             ← 待修改試玩回饋與排程追蹤（對應 CHANGELOG.md）
   .agents/skills/
@@ -82,8 +82,8 @@ Pachinchemy/
 - **底部五行化合槽固定排序**：由左至右對應 5 個五行化合槽（大槽）固定為 **`土(0) / 金(1) / 水(2) / 木(3) / 火(4)`**（含首尾環繞符合「相鄰相生、隔槽相剋」）。
 - **直式三段＋垂直一體機台佈局（詳見 [docs/ui_layout.md](docs/ui_layout.md)）**：
   - 主畫面採極簡圖示＋數值呈現、全場統一金彈／賢者之石／爐心彈視覺圖示與固定卡牌尺寸，卡牌與干擾統一長按跳出同比例近滿版大說明卡。
-  - 頂部 HUD（`70px / 8.3%`，戰況 ↔ 無連線圓弧地圖）→ 機台頂部狀態條（`28px` ↔ `18px` 輪廓極細條）→ 底部貼齊物理盤面（`~64.6%`）→ 底部整合區（`26%`：五行計數槽 → 基礎分儀表條 → 卡槽 → 雙貨幣列，**購買階段貨幣固定底端、遊戲階段跟隨整合區**）。
-  - 右側同一顆懸浮拉桿鈕在 `P0` 為下拉到底蓄力發射器（推桿觸底 `<50%`、超載加強震動、上方通道生長力度條），非 `P0` 鎖死為 1:1 跟手滑動鈕（購買切商店／預覽，遊戲上滑暫停模擬看唯讀背包）。
+  - 頂部 HUD（`62px (+safe-top)`，戰況 ↔ 無連線圓弧地圖）→ 機台頂部狀態條（`24px` ↔ `18px` 輪廓極細條）→ 底部貼齊物理檯面（`BOARD_VIEW`）→ 底部整合區（`184px`：五行計數槽 → 基礎分儀表條 → 卡槽 → 雙貨幣列，**購買階段貨幣固定底端、遊戲階段跟隨整合區**）。
+  - 右側同一顆懸浮拉桿鈕在 `P0`（待機）為下拉蓄力發射器（上修 `100%` 力道距離但實體鈕仍可拉到底、超載加強震動、上方通道生長力度條），非 `P0` 鎖死為 1:1 跟手滑動鈕（購買切商店／預覽檯面，遊戲上滑暫停模擬看唯讀背包）。
 - **四元素指示燈**：盤面四元素狀態以**非線性分段亮度＋瀕熄微閃**呈現，不使用進度條；視覺形式預計**融入彈珠台場景設計**（可為燈條、發光區塊等造型，不限定為單顆燈泡）。
 - **消耗卡效期標示**：煉金零件卡面於商店、卡包與背包皆須明確標示 **`[永久]`** 或 **`[臨時]`**（僅限本關）。
 
@@ -99,13 +99,15 @@ Pachinchemy/
 - **回饋與發佈工作流（工作區指令）**：
   - **`/feedback`**：收錄新一波試玩回饋至 [docs/feedback.md](docs/feedback.md)（標記 `[待確認]` 與預計修改方向），等待使用者確認後才動工。
   - **`/release`**：依已確認項目修改原型 → 執行瀏覽器與 `tests/sim.test.html` 驗收 → 同步歸檔 `docs/feedback.md` 並更新 [CHANGELOG.md](CHANGELOG.md) → 透過 `tools/publish-github.ps1` 增量推送至 GitHub（自動更新 GitHub Pages）。
+- **iOS PWA 重新加入主畫面提醒規範**：每次上傳更新版本至 GitHub Pages 時，凡異動涉及 `manifest.json`、`icon.svg` 或 `index.html` 中 PWA meta（`apple-mobile-web-app-*`、`theme-color`、`viewport`）與圖示／啟動設定，**務必於回報時明確提醒使用者在 iPhone 上重新「加入主畫面」**；反之若僅為 JS／CSS／邏輯更新，則明確告知無須重加。
 
 ---
 
 ## 4. 核心系統速覽（10 秒心智模型）
 
 - **單局結構**：5 大關 × 3 關 = 15 關，排程 **`小・小・中` × 4 ＋ `小・小・尾`**（第 15 關 Ante 5-3 為最終 Boss，需進狂熱破防）；**每關開始前進入商店**（開局自帶 `20` 金彈 ＋ `1` 顆機台外賢者之石）。
-- **單關三階段**：
+- **單關四階段**：
+  - `Phase 0 待機`：涵蓋進關前商店整備期與按下進關後拉拉桿前的待機期（進關即觸發開關事件與干擾，鎖定商店與背包拆裝，僅允許卡槽排序；`P0 → P1` 不播過場動態）。
   - `Phase 1 投料`：下拉拉桿蓄力放手自動連發 20 顆鉛彈；進熔爐吐 3 金彈，金彈落槽 `+1 gold` 且每 10 顆產 1 顆機台內賢者之石（上限 3）。
   - `Phase 2 催化`：釋放機台內賢者之石（尾關可梭哈機台外庫存）；**進熔爐消耗消失並開狂熱**（多顆進洞疊高 `high_fever_prob_mult`），**落底計分者轉化為機台外賢者之石貨幣 `+1`**。
   - `Phase 3 鍊成狂熱`：釋放爐心彈波次制；採「5 大槽 × 2 半槽（`0..9`）」化合槽模型與獨立風險槽（一般機台 `burst_slot`／終局機台 `scrap_slot`）；復活順序 **① 保險絲即時 → ② 機率復活 → ③ 復活庫存**。
@@ -120,12 +122,12 @@ Pachinchemy/
 
 ### 已完成
 - [x] 核心規則與系統規格書定案（[core_rules.md](core_rules.md) v13）
-- [x] 介面佈局、互動手感與實作防呆規範書定案（[docs/ui_layout.md](docs/ui_layout.md) v1.1）
+- [x] 介面佈局、互動手感與實作防呆規範書定案（[docs/ui_layout.md](docs/ui_layout.md) v1.2）
 - [x] 技術架構草案與 M0～M6 里程碑規劃（[docs/architecture.md](docs/architecture.md)）
 - [x] 本機視覺化卡牌共編工具與本機伺服器（[tools/card-editor.html](tools/card-editor.html)、[tools/啟動卡牌編輯器.bat](tools/啟動卡牌編輯器.bat)）
 - [x] 直式 UI 動態佈局沙盒（[tools/layout-sandbox.html](tools/layout-sandbox.html)）
 - [x] 初始卡牌庫 Schema v3（[data/cards.json](data/cards.json)：23 張卡槽煉金卡、8 張煉金零件、5 張五行煉金藥水、1 條指定配方、22 個隱藏標籤、五階稀有度與品類獨立固定定價）
-- [x] **`v0.1.0` 單局 15 關原質機台可玩原型**（`src/` 物理引擎＋規則層＋8 中關／7 Boss 干擾＋18 事件鉤子骨架＋直式 UI＋WebAudio 音效＋[tests/sim.test.html](tests/sim.test.html)；詳見 [CHANGELOG.md](CHANGELOG.md)）
+- [x] **`v0.1.0` ～ `v0.1.1` 單局 15 關原質機台可玩原型**（`src/` 物理引擎＋規則層＋8 中關／7 Boss 干擾＋18 事件鉤子骨架＋iPhone 17 PWA 滿版與音效震動＋兩層級過場＋Boss 數字發射分級動畫＋Phase 0 待機；詳見 [CHANGELOG.md](CHANGELOG.md)）
 - [x] 版本日誌（[CHANGELOG.md](CHANGELOG.md)）與公開試玩發佈（GitHub Pages）
 
 ### 尚待企劃補完（請與使用者討論後再定案）

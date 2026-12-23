@@ -13,7 +13,8 @@ description: >-
 - `reference/` 嚴格唯讀，且嚴禁上傳至 GitHub。
 - `src/engine/` 不可 import `src/rules/` 或碰 DOM；`src/rules/element_interactions.js` 維持空接口。
 - 寫入文字／JSON 一律 UTF-8（無 BOM）；修改 `data/cards.json` 前必先重讀磁碟最新版。
-- 用語統一：「煉金」（名詞／道具）、「鍊成」（動詞／狀態）、「化合槽／五行化合槽／槽分」。
+- 用語統一：「煉金」（名詞／道具）、「鍊成」（動詞／狀態）、「化合槽／五行化合槽／槽分」、「檯面」。
+- **iPhone PWA 重新加入主畫面提醒**：每次發佈必檢查本次異動是否涉及 `manifest.json`、`icon.svg` 或 `index.html` 內 `<meta name="apple-mobile-web-app-*">`／`<meta name="theme-color">`／`<meta name="viewport">`／圖示與啟動設定。
 
 ## 執行步驟
 
@@ -43,4 +44,5 @@ description: >-
      ```powershell
      powershell -ExecutionPolicy Bypass -File tools\publish-github.ps1 -Message "release: vX.Y.Z <簡述>" -Tag "vX.Y.Z"
      ```
+   - **iOS PWA 重加檢核**：回報結果時必明確標註「本次是否需要在 iPhone 上刪除並重新『加入主畫面』」——若異動含 `manifest.json`、`icon.svg` 或 `index.html` 中 PWA meta／圖示設定，**務必明確提醒使用者重加**；若僅為 JS／CSS／邏輯或 `index.html` 內文調整，則告知無須重加（待 GitHub Pages 部署完成重開即可）。
    - 回報 Commit SHA、更新項目摘要、以及線上試玩網址 `https://blackey3652.github.io/Pachinchemy/`。

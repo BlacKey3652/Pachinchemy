@@ -139,7 +139,7 @@ export function createStatusBarController({ getPhoneDims }) {
     shopStonesEl.classList.add('hidden');
 
     if (p === 'ready' || p === 'launch' || p === 'settle') {
-      phaseEl.textContent = p === 'settle' ? '結算' : '投料';
+      phaseEl.textContent = p === 'settle' ? '結算' : p === 'ready' ? '待機' : '投料';
       const econ = stageState?.economy;
       const isAtCap = econ && econ.stageRedStoneCap !== null && econ.stageRedStone >= econ.stageRedStoneCap;
       const lit = isAtCap ? req : (econ?.goldForStone ?? 0);
