@@ -51,9 +51,15 @@ function getPhoneScale() {
   return parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--phone-scale')) || 1;
 }
 
+function detectStandaloneMode() {
+  const isStandalone = window.navigator.standalone === true ||
+    (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
+  document.documentElement.classList.toggle('is-standalone', Boolean(isStandalone));
+}
+
 function getPhoneDims() {
   const hudInner = document.getElementById('hudInner');
-  const h = hudInner?.clientHeight || (window.innerWidth <= 520 ? 66 : 70);
+  const h = hudInner?.clientHeight || (window.innerWidth <= 520 ? 62 : 70);
   if (window.innerWidth <= 520) {
     return { w: window.innerWidth, h };
   }
@@ -488,6 +494,7 @@ function frame(ts) {
 void phoneShell;
 
 // Boot!
+detectStandaloneMode();
 autoScalePhone();
 bindSpeedHold();
 enterBuyPhase();

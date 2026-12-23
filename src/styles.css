@@ -90,10 +90,16 @@ html, body {
   :root {
     --safe-top: env(safe-area-inset-top, 0px);
     --safe-bottom: env(safe-area-inset-bottom, 0px);
-    --safe-bottom-pad: max(4px, calc(env(safe-area-inset-bottom, 0px) * 0.4));
-    --hud-h: 66px;
-    --board-bar-h: 26px;
-    --dock-h: clamp(174px, 24.4dvh, 214px);
+    --safe-bottom-pad: max(4px, calc(env(safe-area-inset-bottom, 0px) * 0.35));
+    --hud-h: 62px;
+    --board-bar-h: 24px;
+    --dock-h: clamp(164px, 21.2dvh, 188px);
+  }
+  .app-stage {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100dvh;
   }
   .phone-shell {
     transform: none !important;
@@ -101,16 +107,42 @@ html, body {
     border-radius: 0;
     box-shadow: none;
     background: #141210;
-    width: 100vw;
-    height: 100dvh;
+    width: 100%;
+    height: 100%;
   }
   .phone-screen {
-    width: 100vw !important;
-    height: 100dvh !important;
+    width: 100% !important;
+    height: 100% !important;
     border-radius: 0;
     border: none;
     padding: 0;
   }
+}
+
+/* iOS PWA Standalone fix: 100dvh excludes the 59px Dynamic Island under black-translucent,
+   causing a 59px dead black bar at the bottom! Use full 100vh / 100lvh in standalone mode. */
+@media (max-width: 520px) and (display-mode: standalone) {
+  :root {
+    --safe-bottom-pad: max(10px, calc(env(safe-area-inset-bottom, 0px) * 0.38));
+    --dock-h: clamp(168px, 21.2lvh, 188px);
+  }
+  html, body, .app-stage, .phone-shell, .phone-screen {
+    height: 100vh !important;
+    height: 100lvh !important;
+  }
+}
+
+html.is-standalone,
+html.is-standalone body,
+html.is-standalone .app-stage,
+html.is-standalone .phone-shell,
+html.is-standalone .phone-screen {
+  height: 100vh !important;
+  height: 100lvh !important;
+}
+html.is-standalone {
+  --safe-bottom-pad: max(10px, calc(env(safe-area-inset-bottom, 0px) * 0.38));
+  --dock-h: clamp(168px, 21.2lvh, 188px);
 }
 
 /* ==================== 1. TOP HUD ==================== */
@@ -611,10 +643,10 @@ html, body {
 
 .playfield-wrap {
   position: absolute;
-  top: calc(var(--board-bar-h) - 8px);
+  top: var(--board-bar-h);
   left: 0;
   right: 0;
-  height: calc(100% - var(--dock-h) - var(--board-bar-h) + 8px);
+  height: calc(100% - var(--dock-h) - var(--board-bar-h));
   background: radial-gradient(ellipse at 50% 62%, #2b221a 0%, #16120f 75%, #0f0d0b 100%);
   overflow: hidden;
   display: flex;

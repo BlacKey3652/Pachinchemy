@@ -30,8 +30,11 @@ export function createLaunchControl({
   };
 
   function getMaxTravelPx() {
-    const dockH = dock.offsetHeight || 200;
-    return Math.max(130, dockH - 28);
+    const dockH = dock.offsetHeight || 184;
+    const knobH = knob.offsetHeight || 28;
+    const safeBot = parseFloat(getComputedStyle(dock).paddingBottom) || 6;
+    // Keep knob completely inside the visible bottom dock without getting clipped by overflow:hidden
+    return Math.max(104, dockH - knobH - Math.max(4, safeBot * 0.45));
   }
 
   function updateKnobVisual() {

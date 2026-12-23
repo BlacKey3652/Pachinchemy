@@ -1,9 +1,12 @@
 /**
  * Unified cross-platform haptics helper (FB-005).
  * - Android: uses standard navigator.vibrate() with custom durations/patterns.
- * - iOS 17.4+ (Safari / PWA): uses a hidden native <input type="checkbox" switch>
- *   toggled inside user-gesture handlers to trigger real Taptic Engine light feedback.
+ * - iOS 17.4+ (Safari / PWA): uses an in-viewport, non-zero-opacity native
+ *   <input type="checkbox" switch> toggled via its <label> during user gestures.
+ *   (Note: off-screen left:-9999px or opacity:0 suppresses WebKit Taptic Engine!)
  */
+export const HAPTIC_SWITCH_ID = 'pachinchemyHapticSwitch';
+
 export function createHaptics() {
   let enabled = true;
   let lastTriggerAt = 0;
@@ -13,19 +16,26 @@ export function createHaptics() {
     (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   const hasVibrate = typeof navigator.vibrate === 'function';
 
-  // Build offscreen native iOS switch element for Taptic Engine taps
   let switchLabel = null;
   let switchInput = null;
   if (typeof document !== 'undefined') {
-    switchLabel = document.createElement('label');
-    switchLabel.setAttribute('aria-hidden', 'true');
-    switchLabel.style.cssText =
-      'position:fixed;left:-9999px;top:-9999px;width:1px;height:1px;opacity:0;pointer-events:none;overflow:hidden;';
     switchInput = document.createElement('input');
     switchInput.type = 'checkbox';
+    switchInput.id = HAPTIC_SWITCH_ID;
     switchInput.setAttribute('switch', '');
     switchInput.tabIndex = -1;
-    switchLabel.appendChild(switchInput);
+    switchInput.setAttribute('aria-hidden', 'true');
+    // Must stay inside viewport with non-zero opacity so iOS WebKit fires Taptic Engine
+    switchInput.style.cssText =
+      'position:fixed;left:0;top:0;width:1px;height:1px;opacity:0.001;pointer-events:none;z-index:-1;';
+
+    switchLabel = document.createElement('label');
+    switchLabel.htmlFor = HAPTIC_SWITCH_ID;
+    switchLabel.setAttribute('aria-hidden', 'true');
+    switchLabel.style.cssText =
+      'position:fixed;left:0;top:0;width:1px;height:1px;opacity:0.001;pointer-events:none;z-index:-1;';
+
+    document.body.appendChild(switchInput);
     document.body.appendChild(switchLabel);
   }
 
@@ -50,6 +60,7 @@ export function createHaptics() {
 
   return {
     isIOS,
+    switchId: HAPTIC_SWITCH_ID,
     isEnabled: () => enabled,
     setEnabled(flag) {
       enabled = Boolean(flag);
@@ -57,21 +68,20 @@ export function createHaptics() {
     tap() {
       if (!enabled) return;
       if (isIOS) triggerIOSSwitch();
-      else vibratePattern(8);
+      else vibratePattern(10);
     },
     ratchet(overdrive = false) {
       if (!enabled) return;
       if (isIOS) triggerIOSSwitch();
-      else vibratePattern(overdrive ? 16 : 7);
+      else vibratePattern(overdrive ? 18 : 8);
     },
     launch() {
       if (!enabled) return;
       if (isIOS) triggerIOSSwitch();
-      else vibratePattern(22);
+      else vibratePattern(24);
     },
     heavy() {
       if (!enabled) return;
-      // Non-gesture physics events only vibrate on Android (iOS ignores outside user gesture)
       if (!isIOS) vibratePattern([24, 28, 42]);
     }
   };

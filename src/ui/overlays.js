@@ -6,6 +6,7 @@
  * 4. Top-right ☰ menu with mute toggle + prototype Debug Panel & rolling hook log
  */
 import { BOSS_HAZARDS, MID_MODIFIERS } from '../rules/modifiers.js';
+import { HAPTIC_SWITCH_ID } from './haptics.js';
 
 export function createOverlays({
   run,
@@ -152,6 +153,7 @@ export function createOverlays({
         <button class="dbg-btn ${haptics?.isEnabled() ? 'active' : ''}" id="btnHapticToggle" type="button">
           ${haptics?.isEnabled() ? '📳 震動：開' : '📴 震動：關'}
         </button>
+        <label class="dbg-btn" for="${HAPTIC_SWITCH_ID}" id="btnHapticTest">⚡ 測試震動</label>
         <button class="dbg-btn" id="btnSeedCopy" type="button">Seed: ${run.seed}</button>
       </div>
 
@@ -218,6 +220,9 @@ export function createOverlays({
       haptics.setEnabled(!haptics.isEnabled());
       if (haptics.isEnabled()) haptics.tap();
       openMenu();
+    });
+    menuCard.querySelector('#btnHapticTest')?.addEventListener('click', () => {
+      if (!haptics?.isIOS) haptics?.launch();
     });
     menuCard.querySelector('#btnSeedCopy')?.addEventListener('click', () => {
       navigator.clipboard?.writeText(String(run.seed)).catch(() => {});

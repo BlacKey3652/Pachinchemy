@@ -10,13 +10,14 @@
 - **iOS PWA 滿版與動態島背景延伸（`FB-001`）**：
   - 新增 `manifest.json`（`display: "standalone"`）、蒸氣龐克煉金圖示 `icon.svg`，以及 `index.html` iOS PWA `black-translucent` meta 設定。
   - 將 `env(safe-area-inset-top)` 併入 `.top-hud` 自身，讓一般關卡頂部底色漸層與尾關 Boss Phase 3 全幅橫幅無縫延伸至動態島區域，所有 HUD 資訊固定於 `.hud-inner` 原位不動。
-- **消除底部黑邊空隙（`FB-002`）**：
-  - 移除外框 `padding-bottom`，由底部整合區與購買階段固定貨幣條直接延伸貼齊螢幕底緣（內側僅留薄緩衝避開小白條），並修正商店抽屜高度計算，確保「預覽盤面 ↔ 返回商店」按鈕與底部貨幣條零重疊。
-- **盤面左右貼滿＋修長卡槽比例（`FB-003`）**：
-  - 物理座標維持 `400 × 560` 不變，新增 `BOARD_VIEW`（`x: 8..390`, `y: 12..552`）視窗投影並同步對齊底部五行化合槽與右側拉桿，實機在 iPhone 17（`402×874`）達到左右 100% 貼滿。
-  - 底部卡槽高度調整為修長比例（約 `75 × 104～109 px`，比例 `1 : 1.39～1.46`），改善先前偏短胖的視覺比例；同步更新 `docs/ui_layout.md`。
+- **徹底消除 iOS PWA 底部黑邊空隙與拉桿裁切（`FB-002`）**：
+  - 修復 iOS PWA `black-translucent` 下 `100dvh` 少算 `59px` 動態島高度導致底部斷層的問題：Standalone 模式改採 `100vh / 100lvh`（搭配 `html.is-standalone` 偵測）吃滿整個物理螢幕，底部僅留緊湊 `~13px` 小白條緩衝；同步修正 `launch-control.js` 最大拉桿行程避免 `T1` 觸底被裁切，並校正商店抽屜高度確保按鈕零重疊。
+- **大盤面優先與頂部儲槽完整呈現（`FB-003`）**：
+  - 物理座標維持 `400 × 560` 不變，新增 `BOARD_VIEW`（`x: 10..388`, `y: 12..550`）視窗投影並取消狀態條與盤面重疊（儲槽完整露出），在釋放完整 `874px` 高度後優先最大化機台盤面並與底部五行化合槽、右側拉桿像素級對齊；同步更新 `docs/ui_layout.md`。
 - **預覽盤面提示條避讓（`FB-004`）**：將 `.target-banner` 上移至 `bottom: 78px`，不再遮擋底部化合槽槽分。
-- **跨平台震動回饋模組（`FB-005`）**：新增 `src/ui/haptics.js`，Android 採用 `navigator.vibrate()`，iOS 17.4+ 導入隱藏原生 `<input type="checkbox" switch>` 觸發 Taptic Engine 系統輕震，並於右上 `☰` 選單加入震動開關。
+- **音效音量提升與跨平台震動修正（`FB-005`）**：
+  - `src/audio/synth.js` 加入動態壓縮器（`DynamicsCompressorNode`）與 `3.5×` 主增益放大器，讓手機喇叭音效清脆響亮不破音。
+  - 新增 `src/ui/haptics.js`（Android 採用 `navigator.vibrate()`；iOS 17.4+ 採視窗內非零透明度 `<input type="checkbox" switch>` 觸發原生 Taptic Engine 輕震），並於右上 `☰` 選單加入震動開關與原生 `⚡ 測試震動` 按鈕。
 
 ---
 
