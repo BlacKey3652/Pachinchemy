@@ -1,12 +1,14 @@
 /**
  * Lightweight WebAudio procedural synthesizer (zero external audio files).
- * Includes DynamicsCompressor + Master Gain so phone speakers sound crisp and loud without clipping.
+ * Inspired by reference/original/arcade.js throttling and layered metallic chimes.
+ * Uses DynamicsCompressor + Master Gain so mobile speakers sound loud and crisp.
  */
 export function createSynth() {
   let ctx = null;
   let masterGain = null;
   let muted = false;
   let lastPinAt = 0;
+  let lastBallAt = 0;
 
   function ensureContext() {
     if (muted) return null;
@@ -44,7 +46,7 @@ export function createSynth() {
       osc.frequency.exponentialRampToValueAtTime(Math.max(40, endFreq), now + duration);
     }
     g.gain.setValueAtTime(0.0001, now);
-    g.gain.linearRampToValueAtTime(gain, now + 0.008);
+    g.gain.linearRampToValueAtTime(gain, now + 0.006);
     g.gain.exponentialRampToValueAtTime(0.0001, now + duration);
     osc.connect(g);
     g.connect(masterGain);
@@ -52,7 +54,7 @@ export function createSynth() {
     osc.stop(now + duration + 0.02);
   }
 
-  function noiseBurst({ duration = 0.12, gain = 0.08, cutoff = 1400 }) {
+  function noiseBurst({ duration = 0.12, gain = 0.08, cutoff = 1400, delay = 0 }) {
     const c = ensureContext();
     if (!c || !masterGain) return;
     const length = Math.max(1, Math.floor(c.sampleRate * duration));
@@ -71,7 +73,7 @@ export function createSynth() {
     src.connect(filter);
     filter.connect(g);
     g.connect(masterGain);
-    src.start();
+    src.start(c.currentTime + delay);
   }
 
   return {
@@ -86,21 +88,41 @@ export function createSynth() {
       tone({ type: 'square', freq: 240 + pct * 3.8, duration: 0.028, gain: 0.065 });
     },
     launch() {
-      tone({ type: 'sawtooth', freq: 145, endFreq: 410, duration: 0.12, gain: 0.12 });
-      noiseBurst({ duration: 0.07, gain: 0.08, cutoff: 1900 });
+      tone({ type: 'sawtooth', freq: 165, endFreq: 420, duration: 0.12, gain: 0.12 });
+      tone({ type: 'triangle', freq: 720, endFreq: 560, duration: 0.09, gain: 0.06, delay: 0.005 });
+      noiseBurst({ duration: 0.065, gain: 0.08, cutoff: 1950 });
     },
-    pinHit(impact = 120) {
+    spawn(kind = 'gold', outletIdx = 1) {
+      if (kind === 'gold') {
+        const notes = [880, 1046.5, 1318.5];
+        const f = notes[outletIdx % 3] ?? 1046.5;
+        tone({ type: 'sine', freq: f, endFreq: f * 1.18, duration: 0.09, gain: 0.095 });
+        tone({ type: 'triangle', freq: f * 1.5, duration: 0.065, gain: 0.045, delay: 0.015 });
+      } else if (kind === 'red_stone') {
+        tone({ type: 'triangle', freq: 520, endFreq: 780, duration: 0.12, gain: 0.11 });
+        tone({ type: 'sine', freq: 1040, duration: 0.14, gain: 0.06, delay: 0.02 });
+      } else if (kind === 'core') {
+        tone({ type: 'sawtooth', freq: 240, endFreq: 110, duration: 0.13, gain: 0.11 });
+        tone({ type: 'triangle', freq: 480, endFreq: 260, duration: 0.1, gain: 0.07 });
+      }
+    },
+    pinHit(impact = 120, x = 200) {
       const now = performance.now();
       if (now - lastPinAt < 28) return;
       lastPinAt = now;
-      const intensity = Math.min(1, Math.max(0.2, impact / 300));
-      tone({
-        type: 'triangle',
-        freq: 640 + intensity * 380,
-        endFreq: 440 + intensity * 180,
-        duration: 0.055,
-        gain: 0.055 + intensity * 0.065
-      });
+      const v = Math.min(1, Math.max(0.18, impact / 380));
+      const pos = Math.max(0, Math.min(1, x / 400));
+      const metal = 1180 + pos * 320;
+      const amp = 0.028 + Math.sqrt(v) * 0.05;
+      tone({ type: 'triangle', freq: metal * 1.07, endFreq: metal, duration: 0.048, gain: amp });
+      tone({ type: 'sine', freq: metal * 2.48, endFreq: metal * 2.42, duration: 0.032, gain: amp * 0.45 });
+    },
+    ballHit(impact = 140) {
+      const now = performance.now();
+      if (now - lastBallAt < 55) return;
+      lastBallAt = now;
+      const v = Math.min(1, Math.max(0.25, impact / 360));
+      tone({ type: 'sine', freq: 1480 + v * 320, endFreq: 980, duration: 0.032, gain: 0.04 + v * 0.04 });
     },
     padHit() {
       tone({ type: 'sine', freq: 280, endFreq: 540, duration: 0.1, gain: 0.14 });
@@ -109,12 +131,21 @@ export function createSynth() {
       tone({ type: 'sawtooth', freq: 330, endFreq: 700, duration: 0.15, gain: 0.1 });
       noiseBurst({ duration: 0.15, gain: 0.1, cutoff: 2600 });
     },
-    furnaceEnter() {
-      tone({ type: 'sine', freq: 360, endFreq: 780, duration: 0.17, gain: 0.14 });
-      tone({ type: 'triangle', freq: 540, endFreq: 1080, duration: 0.19, gain: 0.095, delay: 0.04 });
+    furnaceEnter(isGold = false, chain = 0) {
+      // Deep suction bass + bright rising chord; ascends slightly on gold chains
+      const step = isGold ? Math.min(6, Math.max(0, chain - 1)) : 0;
+      const mult = Math.pow(1.055, step);
+      tone({ type: 'sine', freq: 185 * mult, endFreq: 92 * mult, duration: 0.14, gain: 0.13 });
+      tone({ type: 'sine', freq: 392 * mult, endFreq: 784 * mult, duration: 0.16, gain: 0.12, delay: 0.015 });
+      tone({ type: 'triangle', freq: 587 * mult, endFreq: 1174 * mult, duration: 0.19, gain: 0.085, delay: 0.05 });
     },
     goldDrop() {
-      tone({ type: 'sine', freq: 980, endFreq: 1340, duration: 0.1, gain: 0.09 });
+      tone({ type: 'sine', freq: 980, endFreq: 1340, duration: 0.095, gain: 0.085 });
+    },
+    resonance() {
+      [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((f, i) => {
+        tone({ type: 'triangle', freq: f, duration: 0.28, gain: 0.1, delay: i * 0.045 });
+      });
     },
     slotScore(slotVal = 1, combo = 1, isHighFever = false) {
       const step = Math.min(10, Math.max(0, combo - 1));

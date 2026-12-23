@@ -283,6 +283,26 @@
       return `梭哈=${st.state.bossAllInAmount}, 總催化=${st.state.catalystTotal}, P3鎖血=${st.state.boss.hpLocked}`;
     });
 
+    // Test 7: Valve phase gating, Phase 3 persistent combo, and fixed 4 element test pins
+    test('新規格驗證：原質閥門僅投料啟用、Phase 3 不重置 Combo、固定 4 元素釘', () => {
+      const run = createRun({ seed: 555 });
+      const board = createBoard(CLASSIC_CABINET);
+      const els = board.pins.filter((p) => p.element).map((p) => p.element).sort();
+      assert(JSON.stringify(els) === JSON.stringify(['air', 'earth', 'fire', 'water']), `預期四元素各1顆，實得 [${els.join(',')}]`);
+
+      assert(TUNING.RESET_COMBO_EACH_WAVE === false, 'RESET_COMBO_EACH_WAVE 應為 false');
+
+      const world = new World(board, { seed: 555 });
+      const hookBus = createHookBus(() => run.equippedCards, () => false);
+      const st = createStageController({ world, run, stageDef: run.stages[0], hookBus, rng: createRng(555) });
+      assert(world.valves[0].active === true, '投料階段原質閥門應啟用');
+      st.debugJumpPhase('catalyst');
+      assert(world.valves[0].active === false, '催化階段原質閥門應停用');
+      st.debugJumpPhase('fever');
+      assert(world.valves[0].active === false, '狂熱階段原質閥門應停用');
+      return `元素釘=[${els.join(',')}], 閥門(P1/P2/P3)=[true/false/false], resetComboEachWave=false`;
+    });
+
     // Render report
     let passed = 0;
     for (const r of results) {

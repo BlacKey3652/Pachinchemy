@@ -35,7 +35,7 @@ export function createEffects({ onBossBeamHit = null } = {}) {
     burstFlash = 0.45;
   }
 
-  function addBossBeam({ x, y, damage, color = '#ffae5c' }) {
+  function addBossBeam({ x, y, damage, color = '#ffae5c', delay = 0.24 }) {
     if (!damage || damage <= 0) return;
     beams.push({
       x0: x,
@@ -44,8 +44,9 @@ export function createEffects({ onBossBeamHit = null } = {}) {
       y1: -10,
       damage,
       color,
+      delay,
       age: 0,
-      duration: 0.34
+      duration: 0.36
     });
   }
 
@@ -68,6 +69,10 @@ export function createEffects({ onBossBeamHit = null } = {}) {
 
     for (let i = beams.length - 1; i >= 0; i--) {
       const bm = beams[i];
+      if (bm.delay > 0) {
+        bm.delay -= dt;
+        continue;
+      }
       bm.age += dt;
       if (bm.age >= bm.duration) {
         if (onBossBeamHit) onBossBeamHit(bm.damage);
@@ -98,6 +103,7 @@ export function createEffects({ onBossBeamHit = null } = {}) {
     }
 
     for (const bm of beams) {
+      if (bm.delay > 0) continue;
       const u = bm.age / bm.duration;
       const ease = u * u * (3 - 2 * u);
       const bx = bm.x0 + (bm.x1 - bm.x0) * ease;

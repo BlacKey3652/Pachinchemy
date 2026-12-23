@@ -90,10 +90,6 @@
               <div id="arcNodes"></div>
             </div>
 
-            <button class="hud-menu-btn" id="btnHudMenu" type="button" title="選單與測試除錯">
-              <span class="hud-menu-btn-vis">☰</span>
-            </button>
-
             <div class="hud-right-col" id="hudRightCol">
               <div class="right-target-val" id="rightTargetVal">
                 <span id="targetIcon" style="font-size:0.65em;opacity:0.78">🎯</span><span id="scoreTarget">120</span>
@@ -110,11 +106,15 @@
             <div class="bsb-center" id="bsbCenter">
               <div class="gold-bar-wrap" id="bsbGoldBar"></div>
               <div class="stone-pouch" id="bsbStonePouch"></div>
+              <span class="extra-stone-flash" id="bsbExtraFlash"></span>
               <div class="shop-stone-wrap hidden" id="bsbShopStones"></div>
               <div class="fever-lights-wrap hidden" id="bsbFeverLights"></div>
             </div>
             <div class="bsb-right" id="bsbRight"></div>
           </div>
+
+          <!-- Playfield Top-Right Menu Button (mirrors left Phase Emblem vertically; hides when drawer opens) -->
+          <button class="playfield-menu-btn" id="btnHudMenu" type="button" title="選單與測試除錯">☰</button>
 
           <!-- Unified Vertical Cabinet Slider -->
           <div class="cabinet-slider" id="cabinetSlider">
@@ -189,7 +189,10 @@
             </div>
           </div>
 
-          <!-- Unified Large Inspection Floating Card -->
+          <!-- Stage / Event Banner Cut-in Overlay (non-blocking, queued) -->
+          <div class="stage-banner-layer" id="stageBannerLayer"></div>
+
+          <!-- Unified Large Inspection Floating Card (highest z-index above modals & cut-ins) -->
           <div class="inspect-backdrop" id="inspectBackdrop">
             <div class="inspect-card" id="inspectCard">
               <span class="inspect-badge" id="inspectBadge"></span>

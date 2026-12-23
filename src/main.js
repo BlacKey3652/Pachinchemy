@@ -38,6 +38,8 @@ let drawerOpen = true; // Buy phase defaults to Shop open
 let pausedByDrawer = false;
 let fast2x = false;
 let toastTimer = null;
+let walletPinTimer = null;
+let stageStartSnapshot = null;
 
 function showToast(msg, ms = 1800) {
   toastEl.textContent = msg;
@@ -59,11 +61,11 @@ function detectStandaloneMode() {
 
 function getPhoneDims() {
   const hudInner = document.getElementById('hudInner');
-  const h = hudInner?.clientHeight || (window.innerWidth <= 520 ? 62 : 70);
+  const h = hudInner?.clientHeight || 62;
   if (window.innerWidth <= 520) {
     return { w: window.innerWidth, h };
   }
-  return { w: 390, h };
+  return { w: 402, h };
 }
 
 function autoScalePhone() {
@@ -71,9 +73,10 @@ function autoScalePhone() {
     document.documentElement.style.setProperty('--phone-scale', '1');
     return;
   }
-  const availH = window.innerHeight - 24;
-  const availW = window.innerWidth - 24;
-  const s = Math.min(1.0, availH / 864, availW / 410);
+  // Fill desktop viewports as large as possible while keeping the exact phone aspect ratio & border
+  const availH = window.innerHeight - 28;
+  const availW = window.innerWidth - 28;
+  const s = Math.min(2.4, availH / (815 + 22), availW / (402 + 22));
   document.documentElement.style.setProperty('--phone-scale', Math.max(0.5, s).toFixed(3));
 }
 
@@ -159,6 +162,38 @@ const overlays = createOverlays({
       }
       syncUI();
     },
+    retryStage() {
+      if (stageStartSnapshot && stageStartSnapshot.stageIndex === run.currentStageIndex) {
+        run.gold = stageStartSnapshot.gold;
+        run.redStoneCurrency = stageStartSnapshot.redStoneCurrency;
+      }
+      run.macroMode = 'play';
+      drawerOpen = false;
+      pausedByDrawer = false;
+      fast2x = false;
+      buildStageInstance();
+      hud.setMapOpen(false);
+      syncUI();
+      showToast(`已重試 ${run.getCurrentStage().code}（回到 P0）`);
+    },
+    addWuxingBonus(group, delta) {
+      run.slotPotionBonus[group] = (run.slotPotionBonus[group] || 0) + delta;
+      syncUI();
+    },
+    addBaseScore(kind, delta) {
+      run.baseScoreBonus[kind] = (run.baseScoreBonus[kind] || 0) + delta;
+      if (stage) {
+        stage.params.base[kind] = (stage.params.base[kind] || 0) + delta;
+      }
+      syncUI();
+    },
+    addMachineMult(delta) {
+      run.machineMultBonus = Number(((run.machineMultBonus || 0) + delta).toFixed(2));
+      if (stage) {
+        stage.params.machineMult = Number((stage.params.machineMult + delta).toFixed(2));
+      }
+      syncUI();
+    },
     applyModifier(key) {
       run.setStageModifier(run.currentStageIndex, key);
       enterPlayStage();
@@ -175,6 +210,10 @@ const shopView = createShopView({
   onPreviewBoard: () => {
     haptics.tap();
     setDrawerOpen(false);
+  },
+  onOpenMenu: () => {
+    haptics.tap();
+    overlays.openMenu();
   },
   onInspectStage: (s) => overlays.openStageInspect(s)
 });
@@ -225,8 +264,14 @@ function handleVisualEvent(ev) {
     case 'launch':
       synth.launch();
       break;
+    case 'ballSpawn':
+      synth.spawn(ev.kind, ev.outletIdx);
+      break;
+    case 'ballHit':
+      synth.ballHit(ev.impact);
+      break;
     case 'pinHit':
-      synth.pinHit(ev.impact);
+      synth.pinHit(ev.impact, ev.x);
       break;
     case 'padHit':
       synth.padHit();
@@ -236,8 +281,16 @@ function handleVisualEvent(ev) {
       showToast('蒸氣閥門開啟！');
       break;
     case 'furnaceEnter':
-      synth.furnaceEnter();
+      synth.furnaceEnter(ev.kind === 'gold', ev.chain || 0);
       effects.addFurnaceRipple(world.furnace.x, world.furnace.y);
+      break;
+    case 'elementResonance':
+      synth.resonance();
+      overlays.enqueueBanner({
+        title: '元素共鳴',
+        subtitle: ev.furnaceOpen ? '轉化熔爐捕獲半徑擴大！' : '四元素共鳴觸發！',
+        theme: 'resonance'
+      });
       break;
     case 'goldScored':
       synth.goldDrop();
@@ -250,7 +303,6 @@ function handleVisualEvent(ev) {
       break;
     case 'armorBreak':
       synth.armorBreak();
-      haptics.heavy();
       showToast(ev.armor === 0 ? 'Boss 裝甲完全擊碎！' : `Boss 破甲！剩餘 ${ev.armor} 層`);
       hud.update();
       break;
@@ -261,7 +313,12 @@ function handleVisualEvent(ev) {
     case 'highFeverAwaken':
       synth.highFeverAwaken();
       haptics.heavy();
-      showToast('✨ 高級鍊成狂熱覺醒！');
+      overlays.enqueueBanner({
+        title: '高級鍊成狂熱',
+        subtitle: '底部化合槽槽分 ×2',
+        theme: 'high_fever',
+        durationMs: 1650
+      });
       break;
     case 'burstHit':
       synth.burstHit();
@@ -301,8 +358,19 @@ function handleVisualEvent(ev) {
       break;
     }
     case 'phaseChange':
-      if (ev.phase === 'catalyst' && ev.extra > 0) {
-        showToast(`Boss 戰：機台外賢者之石 +${ev.extra} 全部投入！`, 2400);
+      if (ev.phase === 'catalyst') {
+        overlays.enqueueBanner({
+          title: '催化階段',
+          subtitle: ev.extra > 0 ? `額外投入 ${ev.extra} 顆賢者之石` : '賢者之石投入熔爐開啟狂熱',
+          theme: 'catalyst'
+        });
+        if (ev.extra > 0) statusBar.triggerBossExtraFlash(ev.extra);
+      } else if (ev.phase === 'fever') {
+        overlays.enqueueBanner({
+          title: '鍊成狂熱',
+          subtitle: '爐心彈波次解放',
+          theme: 'fever'
+        });
       }
       syncUI();
       break;
@@ -344,6 +412,24 @@ function enterBuyPhase() {
 }
 
 function enterPlayStage() {
+  const wasBuyOpen = run.macroMode === 'buy' && drawerOpen;
+  stageStartSnapshot = {
+    stageIndex: run.currentStageIndex,
+    gold: run.gold,
+    redStoneCurrency: run.redStoneCurrency
+  };
+
+  // Pin the wallet cleanly at the bottom during Buy -> Play drawer slide so it never jumps/slides from above
+  clearTimeout(walletPinTimer);
+  if (wasBuyOpen) {
+    phoneScreen.classList.add('wallet-pinned');
+    walletPinTimer = setTimeout(() => {
+      phoneScreen.classList.remove('wallet-pinned');
+    }, 360);
+  } else {
+    phoneScreen.classList.remove('wallet-pinned');
+  }
+
   run.macroMode = 'play';
   drawerOpen = false;
   pausedByDrawer = false;

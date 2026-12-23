@@ -50,6 +50,8 @@ export function createRun(options = {}) {
     gold: TUNING.INITIAL_GOLD,
     redStoneCurrency: TUNING.INITIAL_RED_STONE_CURRENCY,
     slotPotionBonus: [0, 0, 0, 0, 0], // Earth(0), Metal(1), Water(2), Wood(3), Fire(4)
+    baseScoreBonus: { lead: 0, red_stone: 0, core: 0 },
+    machineMultBonus: 0,
     equippedCards: createEmptySlots(cabinet.cardSlotCap ?? TUNING.CARD_SLOT_CAP),
     backpack: [],
     sealedSlotIndex: -1,
@@ -119,6 +121,8 @@ export function createRun(options = {}) {
       this.gold = TUNING.INITIAL_GOLD;
       this.redStoneCurrency = TUNING.INITIAL_RED_STONE_CURRENCY;
       this.slotPotionBonus = [0, 0, 0, 0, 0];
+      this.baseScoreBonus = { lead: 0, red_stone: 0, core: 0 };
+      this.machineMultBonus = 0;
       this.equippedCards = createEmptySlots(this.cardSlotCap);
       this.backpack = [];
       this.sealedSlotIndex = -1;

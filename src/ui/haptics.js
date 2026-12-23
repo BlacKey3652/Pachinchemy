@@ -1,15 +1,16 @@
 /**
- * Unified cross-platform haptics helper (FB-005).
- * - Android: uses standard navigator.vibrate() with custom durations/patterns.
- * - iOS 17.4+ (Safari / PWA): uses an in-viewport, non-zero-opacity native
- *   <input type="checkbox" switch> toggled via its <label> during user gestures.
- *   (Note: off-screen left:-9999px or opacity:0 suppresses WebKit Taptic Engine!)
+ * Unified cross-platform haptics helper.
+ * - Android: standard navigator.vibrate() including tiered overdrive pulse frequencies.
+ * - iOS 17.4+ (Safari / PWA): in-viewport non-zero-opacity native <input type="checkbox" switch>
+ *   (pure web limitation: strong/continuous pulses require native app wrapper).
  */
 export const HAPTIC_SWITCH_ID = 'pachinchemyHapticSwitch';
 
 export function createHaptics() {
   let enabled = true;
   let lastTriggerAt = 0;
+  let overdriveTimer = null;
+  let overdriveTier = 0;
 
   const ua = navigator.userAgent || '';
   const isIOS = /iPad|iPhone|iPod/.test(ua) ||
@@ -25,7 +26,6 @@ export function createHaptics() {
     switchInput.setAttribute('switch', '');
     switchInput.tabIndex = -1;
     switchInput.setAttribute('aria-hidden', 'true');
-    // Must stay inside viewport with non-zero opacity so iOS WebKit fires Taptic Engine
     switchInput.style.cssText =
       'position:fixed;left:0;top:0;width:1px;height:1px;opacity:0.001;pointer-events:none;z-index:-1;';
 
@@ -58,12 +58,56 @@ export function createHaptics() {
     }
   }
 
+  function stopOverdrive() {
+    overdriveTier = 0;
+    if (overdriveTimer !== null) {
+      clearInterval(overdriveTimer);
+      overdriveTimer = null;
+    }
+    if (!isIOS && hasVibrate) {
+      try { navigator.vibrate(0); } catch {}
+    }
+  }
+
+  /**
+   * Tiered Android overdrive vibration pulse frequencies:
+   * - Tier 1 (50-74%): 14ms pulse every 160ms
+   * - Tier 2 (75-94%): 22ms pulse every 110ms
+   * - Tier 3 (95-100%): 32ms pulse every 85ms
+   */
+  function updateOverdrive(active, power = 0) {
+    if (!enabled || !active || isIOS || !hasVibrate) {
+      stopOverdrive();
+      return;
+    }
+    const tier = power >= 95 ? 3 : power >= 75 ? 2 : 1;
+    if (tier === overdriveTier && overdriveTimer !== null) return;
+
+    stopOverdrive();
+    overdriveTier = tier;
+    const cfg = tier === 3
+      ? { pulse: 32, interval: 85 }
+      : tier === 2
+        ? { pulse: 22, interval: 110 }
+        : { pulse: 14, interval: 160 };
+
+    vibratePattern(cfg.pulse);
+    overdriveTimer = setInterval(() => {
+      if (!enabled) {
+        stopOverdrive();
+        return;
+      }
+      vibratePattern(cfg.pulse);
+    }, cfg.interval);
+  }
+
   return {
     isIOS,
     switchId: HAPTIC_SWITCH_ID,
     isEnabled: () => enabled,
     setEnabled(flag) {
       enabled = Boolean(flag);
+      if (!enabled) stopOverdrive();
     },
     tap() {
       if (!enabled) return;
@@ -75,7 +119,10 @@ export function createHaptics() {
       if (isIOS) triggerIOSSwitch();
       else vibratePattern(overdrive ? 18 : 8);
     },
+    updateOverdrive,
+    stopOverdrive,
     launch() {
+      stopOverdrive();
       if (!enabled) return;
       if (isIOS) triggerIOSSwitch();
       else vibratePattern(24);

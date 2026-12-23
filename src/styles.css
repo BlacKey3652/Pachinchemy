@@ -9,26 +9,26 @@
   --text: #ece7dc;
   --muted: #9398a6;
 
-  /* Locked canonical portrait proportions (iPhone 17 PWA core target + desktop 390x844 shell) */
-  --phone-w: 390px;
-  --phone-h: 844px;
+  /* Unified canonical portrait proportions (matches iPhone 17 PWA usable area on both mobile & desktop) */
+  --phone-w: 402px;
+  --phone-h: 815px;
   --phone-scale: 1;
   --safe-top: 0px;
   --safe-bottom: 0px;
   --safe-bottom-pad: 0px;
-  --hud-h: 70px;
-  --board-bar-h: 28px;
+  --hud-h: 62px;
+  --board-bar-h: 24px;
   --shop-peek-h: 18px;
-  --dock-h: 210px;
+  --dock-h: 184px;
   --r1-h: 22px;
   --r2-h: 24px;
   --r4-h: 26px;
   --card-gap: 4px;
   --card-font: 0.9;
   --dock-pad: 6px;
-  --card-w: 72px;
-  --card-h: 104px;
-  --card-ratio: 0.6923;
+  --card-w: 75px;
+  --card-h: 92px;
+  --card-ratio: 0.8152;
 }
 
 * {
@@ -299,7 +299,7 @@ html.is-standalone {
 
 .combat-stage-code {
   position: absolute;
-  left: 44px;
+  left: 52px;
   top: calc((var(--hud-h) - 18px) / 2 + 2px);
   transform: translateY(-50%);
   font-size: 13px;
@@ -312,7 +312,7 @@ html.is-standalone {
   transition: opacity 0.18s ease, transform 0.22s ease, color 0.2s ease;
 }
 .top-hud.is-boss-combat .combat-stage-code {
-  left: 46px;
+  left: 54px;
   font-size: 13.5px;
   letter-spacing: 0.4px;
   color: #ffd8de;
@@ -326,7 +326,7 @@ html.is-standalone {
 
 .hud-left-btn {
   position: absolute;
-  left: 8px;
+  left: 14px;
   top: 50%;
   transform: translateY(-50%) scale(0.8);
   width: 32px;
@@ -472,7 +472,7 @@ html.is-standalone {
   transition: top 0.3s cubic-bezier(0.22, 1, 0.36, 1), transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
 }
 .top-hud:not(.hud-map-mode) .hud-right-col {
-  top: calc(var(--hud-h) - 18px);
+  top: calc(var(--hud-h) - 20px);
   transform: translateY(-100%);
 }
 .right-target-val {
@@ -696,15 +696,15 @@ html.is-standalone {
 }
 .bsb-phase {
   position: relative;
-  top: 10px;
+  top: calc(var(--board-bar-h) + 12px);
   display: inline-flex;
   align-items: center;
   justify-content: center;
   min-width: 76px;
-  height: 46px;
+  height: 42px;
   padding: 0 12px;
   border-radius: 10px 10px 18px 10px;
-  font-size: 16.5px;
+  font-size: 16px;
   font-weight: 900;
   letter-spacing: 0.6px;
   background: linear-gradient(180deg, #382a1d, #1f1710);
@@ -714,6 +714,35 @@ html.is-standalone {
   font-variant-numeric: tabular-nums;
   box-shadow: 0 5px 14px rgba(0, 0, 0, 0.62);
   transition: opacity 0.2s ease, transform 0.28s ease, background 0.25s ease, border-color 0.25s ease;
+}
+
+/* Playfield Top-Right Menu Button (mirrors left .bsb-phase vertically inside upper-right arch!) */
+.playfield-menu-btn {
+  position: absolute;
+  right: 8px;
+  top: calc(var(--board-bar-h) + 12px);
+  width: 46px;
+  height: 42px;
+  border-radius: 10px 10px 10px 18px;
+  background: linear-gradient(180deg, rgba(56, 42, 29, 0.94), rgba(31, 23, 16, 0.94));
+  border: 2px solid rgba(212, 164, 84, 0.85);
+  color: #fff0d0;
+  font-size: 20px;
+  font-weight: 800;
+  line-height: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  z-index: 29;
+  box-shadow: 0 5px 14px rgba(0, 0, 0, 0.58);
+  transition: opacity 0.2s ease, transform 0.28s ease, border-color 0.15s ease;
+}
+.playfield-menu-btn:active { transform: scale(0.94); }
+.phone-screen.drawer-open .playfield-menu-btn {
+  opacity: 0;
+  transform: translateY(-12px) scale(0.72);
+  pointer-events: none;
 }
 .board-status-bar.is-dragging .bsb-phase { transition: none !important; }
 .phone-screen.drawer-open .bsb-phase {
@@ -852,18 +881,22 @@ html.is-standalone {
 .extra-stone-flash {
   position: absolute;
   left: 50%;
-  top: calc(100% + 4px);
+  top: calc(100% + 6px);
   transform: translateX(-50%);
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 900;
   color: #ffe27a;
   background: rgba(160, 26, 48, 0.94);
   border: 1px solid #f5c84c;
   border-radius: 999px;
-  padding: 2px 8px;
+  padding: 2px 10px;
   white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  z-index: 32;
+}
+.extra-stone-flash.play {
   animation: extraPop 2.2s ease forwards;
-  z-index: 30;
 }
 @keyframes extraPop {
   0% { opacity: 0; transform: translate(-50%, -4px) scale(0.85); }
@@ -975,7 +1008,7 @@ html.is-standalone {
 .skip-btn {
   position: absolute;
   right: 8px;
-  top: 8px;
+  top: 62px;
   z-index: 18;
   background: rgba(245, 200, 76, 0.2);
   border: 1.5px solid var(--gold);
@@ -1110,14 +1143,17 @@ html.is-standalone {
   gap: 10px;
   overflow-y: auto;
 }
-.phone-screen.phase-buy .bottom-dock .dock-row-wallet { display: none; }
-.phone-screen.phase-buy .bottom-dock {
+.phone-screen.phase-buy .bottom-dock .dock-row-wallet,
+.phone-screen.wallet-pinned .bottom-dock .dock-row-wallet { display: none; }
+.phone-screen.phase-buy .bottom-dock,
+.phone-screen.wallet-pinned .bottom-dock {
   height: calc(var(--dock-h) - var(--r4-h) - 4px - var(--safe-bottom-pad));
   padding-bottom: 5px;
   border-bottom-color: transparent;
 }
 .phone-screen.phase-buy.drawer-open .bottom-dock { border-bottom-color: var(--brass); }
-.phone-screen.phase-buy .shop-layer {
+.phone-screen.phase-buy .shop-layer,
+.phone-screen.wallet-pinned .shop-layer {
   top: calc(100% - var(--r4-h) - 4px - var(--safe-bottom-pad));
   height: calc(100% - var(--dock-h) - var(--shop-peek-h) - 6px);
   padding-bottom: 12px;
@@ -1142,7 +1178,8 @@ html.is-standalone {
   background: linear-gradient(180deg, rgba(22, 19, 16, 0.96), #12100d);
   border-top-color: #493926;
 }
-.phone-screen.phase-buy .fixed-buy-wallet { display: flex; }
+.phone-screen.phase-buy .fixed-buy-wallet,
+.phone-screen.wallet-pinned .fixed-buy-wallet { display: flex; }
 .fixed-buy-wallet .dock-row-wallet { width: 100%; height: var(--r4-h); flex: 0 0 auto; }
 
 .phone-screen.plunger-pulling .dock-row-cards { pointer-events: none; }
@@ -1226,7 +1263,7 @@ html.is-standalone {
 
 .shop-actions {
   display: grid;
-  grid-template-columns: 0.85fr 1.6fr;
+  grid-template-columns: 48px 0.85fr 1.55fr;
   gap: 8px;
 }
 .shop-act-btn {
@@ -1448,6 +1485,69 @@ html.is-standalone {
 .wallet-item.stone { color: #ff7a8f; }
 .wallet-sep { width: 1px; height: 12px; background: #3d3326; }
 
+/* ==================== STAGE / EVENT CUT-IN BANNER ==================== */
+.stage-banner-layer {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 34%;
+  transform: translateY(-50%);
+  z-index: 55;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+.stage-banner {
+  width: 100%;
+  padding: 12px 18px;
+  text-align: center;
+  background: linear-gradient(90deg, transparent 0%, rgba(28, 18, 10, 0.92) 20%, rgba(28, 18, 10, 0.92) 80%, transparent 100%);
+  border-top: 1.5px solid rgba(212, 164, 84, 0.85);
+  border-bottom: 1.5px solid rgba(212, 164, 84, 0.85);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.65);
+  animation: bannerCutIn 1.45s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+.stage-banner-title {
+  font-size: 24px;
+  font-weight: 900;
+  letter-spacing: 2px;
+  color: #fff3d2;
+  text-shadow: 0 2px 12px rgba(212, 164, 84, 0.65);
+}
+.stage-banner-sub {
+  font-size: 12px;
+  font-weight: 700;
+  color: #e6cfa0;
+  margin-top: 2px;
+}
+.stage-banner.theme-catalyst {
+  border-color: #e34a5f;
+  background: linear-gradient(90deg, transparent 0%, rgba(56, 14, 24, 0.94) 20%, rgba(56, 14, 24, 0.94) 80%, transparent 100%);
+}
+.stage-banner.theme-catalyst .stage-banner-title { color: #ffd0d8; text-shadow: 0 2px 14px rgba(227, 74, 95, 0.8); }
+.stage-banner.theme-fever {
+  border-color: #ff7c3a;
+  background: linear-gradient(90deg, transparent 0%, rgba(62, 22, 8, 0.95) 20%, rgba(62, 22, 8, 0.95) 80%, transparent 100%);
+}
+.stage-banner.theme-fever .stage-banner-title { color: #ffe1b5; text-shadow: 0 2px 16px rgba(255, 110, 40, 0.9); }
+.stage-banner.theme-high_fever {
+  border-color: #ffe885;
+  background: linear-gradient(90deg, transparent 0%, rgba(82, 52, 8, 0.96) 20%, rgba(82, 52, 8, 0.96) 80%, transparent 100%);
+}
+.stage-banner.theme-high_fever .stage-banner-title { color: #fff4b8; text-shadow: 0 0 20px rgba(255, 215, 90, 1); }
+.stage-banner.theme-resonance {
+  border-color: #6ce8ff;
+  background: linear-gradient(90deg, transparent 0%, rgba(12, 42, 58, 0.94) 20%, rgba(12, 42, 58, 0.94) 80%, transparent 100%);
+}
+.stage-banner.theme-resonance .stage-banner-title { color: #d8f8ff; text-shadow: 0 0 16px rgba(108, 232, 255, 0.9); }
+@keyframes bannerCutIn {
+  0% { opacity: 0; transform: scaleY(0.45) translateY(10px); }
+  16% { opacity: 1; transform: scaleY(1) translateY(0); }
+  78% { opacity: 1; transform: scaleY(1) translateY(0); }
+  100% { opacity: 0; transform: scaleY(0.85) translateY(-8px); }
+}
+
 /* ==================== OVERLAYS & MODALS ==================== */
 .inspect-backdrop,
 .modal-backdrop {
@@ -1456,13 +1556,30 @@ html.is-standalone {
   background: rgba(8, 7, 6, 0.82);
   backdrop-filter: blur(4px);
   z-index: 60;
-  display: none;
+  display: flex;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
   align-items: center;
   justify-content: center;
   padding: 12px;
+  transition: opacity 0.24s ease, visibility 0.24s ease;
 }
+/* Long-press inspect card always sits ABOVE settlement modals, cut-ins, and toasts */
+.inspect-backdrop { z-index: 95; }
 .inspect-backdrop.show,
-.modal-backdrop.show { display: flex; }
+.modal-backdrop.show {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+}
+.modal-card {
+  transform: scale(0.94) translateY(8px);
+  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.modal-backdrop.show .modal-card {
+  transform: scale(1) translateY(0);
+}
 
 .inspect-card {
   width: 93%;

@@ -32,6 +32,36 @@ export function createOverlays({
   const menuModal = document.getElementById('menuModal');
   const menuCard = document.getElementById('menuCard');
   const btnHudMenu = document.getElementById('btnHudMenu');
+  const stageBannerLayer = document.getElementById('stageBannerLayer');
+
+  // Non-blocking queued cut-in banner system (reserved for phase changes & future card/event triggers)
+  const bannerQueue = [];
+  let bannerPlaying = false;
+
+  function playNextBanner() {
+    if (bannerPlaying || !bannerQueue.length || !stageBannerLayer) return;
+    bannerPlaying = true;
+    const item = bannerQueue.shift();
+    const el = document.createElement('div');
+    el.className = `stage-banner theme-${item.theme || 'default'}`;
+    el.innerHTML = `
+      <div class="stage-banner-title">${item.title}</div>
+      ${item.subtitle ? `<div class="stage-banner-sub">${item.subtitle}</div>` : ''}
+    `;
+    stageBannerLayer.innerHTML = '';
+    stageBannerLayer.appendChild(el);
+    const ms = item.durationMs ?? 1450;
+    setTimeout(() => {
+      if (stageBannerLayer.contains(el)) el.remove();
+      bannerPlaying = false;
+      playNextBanner();
+    }, ms);
+  }
+
+  function enqueueBanner({ title, subtitle = '', theme = 'default', durationMs = 1450 }) {
+    bannerQueue.push({ title, subtitle, theme, durationMs });
+    playNextBanner();
+  }
 
   inspectBackdrop.addEventListener('click', () => inspectBackdrop.classList.remove('show'));
   menuModal.addEventListener('click', (e) => {
@@ -168,6 +198,7 @@ export function createOverlays({
       <div class="dbg-section">
         <div class="dbg-lbl">當前關卡階段 / 狂熱</div>
         <div class="dbg-row">
+          <button class="dbg-btn active" id="btnRetryStage" type="button">↻ 重試本關</button>
           <button class="dbg-btn" data-phase="ready" type="button">P0 投料</button>
           <button class="dbg-btn" data-phase="catalyst" type="button">P2 催化</button>
           <button class="dbg-btn" data-phase="fever" type="button">P3 狂熱</button>
@@ -177,12 +208,25 @@ export function createOverlays({
       </div>
 
       <div class="dbg-section">
-        <div class="dbg-lbl">資源調整</div>
+        <div class="dbg-lbl">資源與基礎數值調整</div>
         <div class="dbg-row">
           <button class="dbg-btn" id="btnAddGold" type="button">金彈 +20</button>
           <button class="dbg-btn" id="btnAddStageStone" type="button">機台內石 +1</button>
           <button class="dbg-btn" id="btnAddCurrStone" type="button">機台外石 +2</button>
           <button class="dbg-btn" id="btnAddScore" type="button">分數 +500</button>
+        </div>
+        <div class="dbg-row">
+          <button class="dbg-btn" data-wuxing="0" type="button">⛰土+1</button>
+          <button class="dbg-btn" data-wuxing="1" type="button">⚔金+1</button>
+          <button class="dbg-btn" data-wuxing="2" type="button">💧水+1</button>
+          <button class="dbg-btn" data-wuxing="3" type="button">🌿木+1</button>
+          <button class="dbg-btn" data-wuxing="4" type="button">🔥火+1</button>
+        </div>
+        <div class="dbg-row">
+          <button class="dbg-btn" data-base="lead" type="button">鉛彈分+1</button>
+          <button class="dbg-btn" data-base="red_stone" type="button">賢者石分+1</button>
+          <button class="dbg-btn" data-base="core" type="button">爐心彈分+1</button>
+          <button class="dbg-btn" id="btnAddMult" type="button">機台倍率+0.1</button>
         </div>
       </div>
 
@@ -226,6 +270,26 @@ export function createOverlays({
     });
     menuCard.querySelector('#btnSeedCopy')?.addEventListener('click', () => {
       navigator.clipboard?.writeText(String(run.seed)).catch(() => {});
+    });
+    menuCard.querySelector('#btnRetryStage')?.addEventListener('click', () => {
+      closeMenu();
+      debugActions.retryStage();
+    });
+    menuCard.querySelectorAll('[data-wuxing]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        debugActions.addWuxingBonus(Number(btn.dataset.wuxing), 1);
+        openMenu();
+      });
+    });
+    menuCard.querySelectorAll('[data-base]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        debugActions.addBaseScore(btn.dataset.base, 1);
+        openMenu();
+      });
+    });
+    menuCard.querySelector('#btnAddMult')?.addEventListener('click', () => {
+      debugActions.addMachineMult(0.1);
+      openMenu();
     });
     menuCard.querySelector('#btnJumpStage')?.addEventListener('click', () => {
       const idx = Number(menuCard.querySelector('#dbgStageSelect').value);
@@ -288,6 +352,7 @@ export function createOverlays({
     openStageInspect,
     showSettlement,
     showRunSummary,
+    enqueueBanner,
     openMenu,
     closeMenu,
     hideAll,

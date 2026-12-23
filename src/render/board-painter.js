@@ -153,6 +153,13 @@ export function createBoardPainter(canvas, board) {
     cachedPinCount = board.pins.length;
   }
 
+  const ELEMENT_COLORS = {
+    fire: '#ff6a45',
+    water: '#52c7f2',
+    air: '#82e09b',
+    earth: '#dfb25b'
+  };
+
   function drawPin(c, pin) {
     if (pin.gear) {
       c.save();
@@ -165,16 +172,43 @@ export function createBoardPainter(canvas, board) {
       c.restore();
     }
     const g = c.createRadialGradient(pin.x - 1.5, pin.y - 1.5, 0.8, pin.x, pin.y, pin.r);
-    g.addColorStop(0, '#ffe3a8');
-    g.addColorStop(0.55, '#d4a454');
-    g.addColorStop(1, '#6e4c1d');
+    if (pin.element && ELEMENT_COLORS[pin.element]) {
+      const col = ELEMENT_COLORS[pin.element];
+      g.addColorStop(0, '#fff7ea');
+      g.addColorStop(0.55, col);
+      g.addColorStop(1, '#261a14');
+    } else {
+      g.addColorStop(0, '#ffe3a8');
+      g.addColorStop(0.55, '#d4a454');
+      g.addColorStop(1, '#6e4c1d');
+    }
     c.beginPath();
     c.arc(pin.x, pin.y, pin.r, 0, Math.PI * 2);
     c.fillStyle = g;
     c.fill();
-    c.lineWidth = 1.2;
-    c.strokeStyle = '#332210';
+    c.lineWidth = pin.element ? 1.4 : 1.2;
+    c.strokeStyle = pin.element ? ELEMENT_COLORS[pin.element] : '#332210';
     c.stroke();
+  }
+
+  function drawActiveElementPinGlow(c, elementSnap) {
+    if (!elementSnap) return;
+    for (const pin of board.pins) {
+      if (!pin.element) continue;
+      const info = elementSnap.brightness?.[pin.element];
+      if (!info?.active) continue;
+      const col = ELEMENT_COLORS[pin.element];
+      c.save();
+      c.globalAlpha = 0.35 + info.brightness * 0.5;
+      c.strokeStyle = col;
+      c.lineWidth = 1.6;
+      c.shadowColor = col;
+      c.shadowBlur = 9;
+      c.beginPath();
+      c.arc(pin.x, pin.y, pin.r + 3, 0, Math.PI * 2);
+      c.stroke();
+      c.restore();
+    }
   }
 
   function drawElementStrips(c, elementSnap, simTime) {
@@ -207,13 +241,13 @@ export function createBoardPainter(canvas, board) {
 
   function drawFurnace(c, furnace, pulse = 0) {
     const { x, y, r, isOpen, scale } = furnace;
-    const outerR = (r + 5) * scale * (1 + pulse * 0.12);
+    const outerR = (r + 5) * scale * (1 + pulse * 0.1);
     const innerR = (r - 2) * scale;
     c.save();
 
     if (isOpen) {
-      // Ambient molten halo
-      const halo = c.createRadialGradient(x, y, innerR * 0.4, x, y, outerR * 1.45);
+      // Soft ambient molten halo (no hard capture-radius ring)
+      const halo = c.createRadialGradient(x, y, innerR * 0.35, x, y, outerR * 1.45);
       halo.addColorStop(0, 'rgba(255, 174, 66, 0.34)');
       halo.addColorStop(1, 'rgba(255, 110, 30, 0)');
       c.fillStyle = halo;
@@ -225,8 +259,9 @@ export function createBoardPainter(canvas, board) {
       c.arc(x, y, outerR, 0, Math.PI * 2);
       c.fillStyle = '#140906';
       c.fill();
-      c.lineWidth = 3.2;
-      c.strokeStyle = '#d4a454';
+      // Subtle hairline brass rim so true capture radius isn't overly telegraphed
+      c.lineWidth = 1.1;
+      c.strokeStyle = 'rgba(212, 164, 84, 0.55)';
       c.stroke();
 
       const fg = c.createRadialGradient(x, y, 2, x, y, innerR);
@@ -244,23 +279,23 @@ export function createBoardPainter(canvas, board) {
       c.arc(x, y, outerR, 0, Math.PI * 2);
       c.fillStyle = '#2b241d';
       c.fill();
-      c.lineWidth = 3;
-      c.strokeStyle = '#6f5a3e';
+      c.lineWidth = 1.2;
+      c.strokeStyle = 'rgba(111, 90, 62, 0.65)';
       c.stroke();
 
       c.beginPath();
       c.moveTo(x - outerR * 0.85, y);
       c.lineTo(x + outerR * 0.85, y);
       c.strokeStyle = '#53422e';
-      c.lineWidth = 3;
+      c.lineWidth = 2;
       c.stroke();
 
       c.beginPath();
       c.arc(x, y, outerR * 0.36, 0, Math.PI * 2);
       c.fillStyle = '#1a1510';
       c.fill();
-      c.lineWidth = 2;
-      c.strokeStyle = '#7d6442';
+      c.lineWidth = 1.2;
+      c.strokeStyle = 'rgba(125, 100, 66, 0.7)';
       c.stroke();
     }
 
@@ -269,6 +304,7 @@ export function createBoardPainter(canvas, board) {
 
   function drawValves(c, valves) {
     for (const v of valves) {
+      if (!v.active) continue;
       const def = v.def;
       c.save();
 
@@ -515,15 +551,15 @@ export function createBoardPainter(canvas, board) {
   }
 
   function drawChuteMechanism(c, plunger, isP0) {
-    const rodFrac = plunger?.pulling ? Math.min(1, plunger.pullPx / plunger.rodMaxPx) : 0;
-    const svgDrop = rodFrac * 50;
+    const rodFrac = plunger?.pulling ? Math.min(1, plunger.pullPx / Math.max(1, plunger.rodMaxPx)) : 0;
+    const svgDrop = rodFrac * 34; // push-head top aligns with slot frame (y=503 -> 537)
     const overRod = Boolean(plunger?.pulling && plunger.pullPx > plunger.rodMaxPx);
     const jitterX = overRod ? (Math.random() - 0.5) * (plunger.power >= 75 ? 2.4 : 1.2) : 0;
 
-    // Extended upward launch power column (stretches past top arch curve up to y = 38)
+    // Extended upward launch power column (stretches past top arch curve up to y = 40)
     if (plunger?.pulling && plunger.power > 0) {
-      const baseBottomY = 476;
-      const maxBarH = 438;
+      const baseBottomY = 486;
+      const maxBarH = 446;
       const barH = (plunger.power / 100) * maxBarH;
       const topY = baseBottomY - barH;
 
@@ -558,23 +594,23 @@ export function createBoardPainter(canvas, board) {
     c.lineWidth = 4;
     c.setLineDash([3, 3]);
     c.beginPath();
-    c.moveTo(370.5, 502 + svgDrop);
+    c.moveTo(370.5, 511 + svgDrop);
     c.lineTo(370.5, 558);
     c.stroke();
     c.setLineDash([]);
 
-    // Push head
+    // Push head aligned flush with top of bottom slot frame (y=503)
     c.fillStyle = '#d4a454';
     c.strokeStyle = '#ffe09e';
     c.lineWidth = 1;
     c.beginPath();
-    c.roundRect(361.5 + jitterX, 494 + svgDrop, 18, 7, 2);
+    c.roundRect(361.5 + jitterX, 503 + svgDrop, 18, 7, 2);
     c.fill();
     c.stroke();
 
-    // Resting lead ball in P0
+    // Resting lead ball slightly lowered to kiss top of push head (cy=496)
     if (isP0) {
-      drawBall(c, { x: 370.5 + jitterX, y: 487 + svgDrop, r: board.ballRadius, kind: 'lead' });
+      drawBall(c, { x: 370.5 + jitterX, y: 496 + svgDrop, r: board.ballRadius, kind: 'lead' });
     }
     c.restore();
   }
@@ -600,6 +636,7 @@ export function createBoardPainter(canvas, board) {
     ctx.drawImage(staticCanvas, 0, 0, logicalW, logicalH);
 
     drawElementStrips(ctx, elementSnap, world.time);
+    drawActiveElementPinGlow(ctx, elementSnap);
     drawFurnace(ctx, world.furnace, effects?.getFurnacePulse?.() ?? 0);
     drawValves(ctx, world.valves);
     drawSlotsAndDividers(ctx, stageState);

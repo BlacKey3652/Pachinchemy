@@ -24,18 +24,28 @@ const PIN_ROWS = [
   [412, [122, 246]]
 ];
 
+// Fixed test set of 4 element pins (1 each: fire, water, air, earth) on symmetric mid-board pins
+const TEST_ELEMENT_PINS = {
+  1: 'fire',   // (124, 115)
+  2: 'water',  // (242, 115)
+  15: 'air',   // (119, 290)
+  17: 'earth'  // (246, 290)
+};
+
 const pins = [];
 for (const [y, xs] of PIN_ROWS) {
   for (const x of xs) {
+    const idx = pins.length;
+    const element = TEST_ELEMENT_PINS[idx] ?? null;
     pins.push({
-      id: `pin-${pins.length}`,
+      id: `pin-${idx}`,
       x,
       y: y + SHIFT_Y,
       r: 4.65,
       bounce: 0.67,
       friction: 0.115,
-      element: null,
-      level: 0,
+      element,
+      level: element ? 1 : 0,
       gear: null
     });
   }

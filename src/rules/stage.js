@@ -15,17 +15,18 @@ export function createStageController({ world, run, stageDef, hookBus, rng, onVi
   const modKey = stageDef.modifier?.key ?? null;
   const isBoss = stageDef.type === 'boss';
 
-  // Per-stage modifiable parameters (cards can mutate via ctx.params in future)
+  // Per-stage modifiable parameters (inherits persistent run bonuses + cards mutate via ctx.params)
+  const baseBonus = run.baseScoreBonus ?? { lead: 0, red_stone: 0, core: 0 };
   const params = {
     base: {
-      lead: TUNING.BASE_SCORES.lead,
-      red_stone: TUNING.BASE_SCORES.red_stone,
-      core: TUNING.BASE_SCORES.core,
+      lead: TUNING.BASE_SCORES.lead + (baseBonus.lead || 0),
+      red_stone: TUNING.BASE_SCORES.red_stone + (baseBonus.red_stone || 0),
+      core: TUNING.BASE_SCORES.core + (baseBonus.core || 0),
       forbidden_stone: TUNING.BASE_SCORES.forbidden_stone
     },
     comboBase: TUNING.COMBO_BASE,
     waveBase: modKey === 'cool_down' ? 1.05 : TUNING.WAVE_BASE,
-    machineMult: TUNING.MACHINE_MULT,
+    machineMult: Number((TUNING.MACHINE_MULT + (run.machineMultBonus || 0)).toFixed(4)),
     comboTimeout: TUNING.COMBO_TIMEOUT,
     resetComboEachWave: TUNING.RESET_COMBO_EACH_WAVE,
     reviveChance: 0,
@@ -115,6 +116,7 @@ export function createStageController({ world, run, stageDef, hookBus, rng, onVi
     // Furnace gold spawn queue (P1)
     goldQueue: 0,
     goldSpawnCooldown: 0,
+    goldFurnaceChain: 0,
     nextOutlet: 0,
     splitQueue: [], // extra balls queued if active cap reached
 
@@ -206,18 +208,22 @@ export function createStageController({ world, run, stageDef, hookBus, rng, onVi
   }
 
   function updateFurnaceForPhase() {
+    const valvesActiveInCatalyst = run.cabinet?.id === 'nigredo';
     if (state.phase === 'ready' || state.phase === 'launch') {
+      world.setValvesActive(true);
       world.setFurnace({
         isOpen: true,
         scale: TUNING.FURNACE_SCALE_LAUNCH * params.furnaceModScale * elements.getFurnaceScaleMult()
       });
     } else if (state.phase === 'catalyst') {
+      world.setValvesActive(valvesActiveInCatalyst);
       world.setFurnace({
         isOpen: true,
         scale: TUNING.FURNACE_SCALE_CATALYST * params.furnaceModScale * elements.getFurnaceScaleMult()
       });
     } else {
-      // Standard cabinet closes furnace in Phase 3
+      // Standard cabinet closes furnace and hides steam valves in Phase 3
+      world.setValvesActive(false);
       world.setFurnace({
         isOpen: false,
         scale: TUNING.FURNACE_SCALE_LAUNCH * params.furnaceModScale
@@ -237,6 +243,7 @@ export function createStageController({ world, run, stageDef, hookBus, rng, onVi
   }
 
   // Initialize P0 state
+  updateFurnaceForPhase();
   rebuildSlots();
   emitHook('onStageStart', {
     stageType: stageDef.type,
@@ -476,12 +483,20 @@ export function createStageController({ world, run, stageDef, hookBus, rng, onVi
         break;
       }
 
+      case ENGINE_EVENTS.SPAWN: {
+        emitVisual('ballSpawn', ev);
+        break;
+      }
+
       case ENGINE_EVENTS.HIT: {
         if (ev.kind === 'pin') {
           let isElementActive = false;
           if (ev.element && ev.elementLevel > 0) {
             isElementActive = elements.timers[ev.element] > 0;
-            elements.activate(ev.element, ev.elementLevel, world.furnace.isOpen, (h, p) => emitHook(h, p));
+            const res = elements.activate(ev.element, ev.elementLevel, world.furnace.isOpen, (h, p) => emitHook(h, p));
+            if (res.triggeredResonance) {
+              emitVisual('elementResonance', { furnaceOpen: res.furnaceOpen });
+            }
             evaluateElementInteraction(ev.element, ev.ball, makeHookContext());
             updateFurnaceForPhase();
           }
@@ -503,6 +518,8 @@ export function createStageController({ world, run, stageDef, hookBus, rng, onVi
             impulse: ev.impulse
           });
           emitVisual('padHit', ev);
+        } else if (ev.kind === 'ball' && ev.impact > 110) {
+          emitVisual('ballHit', ev);
         }
         break;
       }
@@ -533,7 +550,10 @@ export function createStageController({ world, run, stageDef, hookBus, rng, onVi
           kind: ev.kind,
           viaValve: ev.viaValve
         });
-        emitVisual('furnaceEnter', ev);
+        if (ev.kind === 'gold' && state.phase === 'launch') {
+          state.goldFurnaceChain += 1;
+        }
+        emitVisual('furnaceEnter', { ...ev, chain: state.goldFurnaceChain });
 
         if (state.phase === 'launch') {
           const req = economy.requestFurnaceSpawns(params.furnaceGoldOut);

@@ -10,24 +10,24 @@
 
 ---
 
-## 待處理波次（目標版本：`v0.1.2`｜針對 `v0.1.1` 實機試玩回饋）
+## 待處理波次（目標版本：`v0.1.2`｜排定修改清單）
 
 | 編號 | 類別 | 回饋現象／需求 | 預計修改方向 | 預計影響檔案 | 狀態 |
 | :--- | :--- | :--- | :--- | :--- | :---: |
-| **FB-006** | 物理 / 干擾 | 中關干擾「閥門鏽死 (`rusty_valve`)」生效時，閥門口碰撞行為異常（因閥門永不打開，固定不動的 `valve.figure` 與旁邊 `right-guide` 弧形導軌形成死角夾縫，可能造成卡球或異常連彈；且目前僅鉛彈／金彈撞閥門，賢者之石／爐心彈會穿過）。 | 1. 檢視並調整 `rusty_valve` 時的閥門幾何或防卡保護（參考原版 `collideGhostGuard` 機制：當球在鏽死閥門與右側導軌夾縫停滯超過極短時間如 `0.1s` 時自動微推滑出，或於鏽死狀態改為平滑封口擋板防凹槽卡球）。<br>2. 確認 `rusty_valve` 時閥門是否阻擋所有球種或僅阻擋投料球，並於 `tests/sim.test.html` 補上鏽死閥門百球無卡死回歸測試。 | `src/engine/world.js`<br>`src/cabinets/classic.js`<br>`tests/sim.test.html` | `[待確認]` |
+| **FB-006** | 物理 / 干擾 | 中關干擾「閥門鏽死 (`rusty_valve`)」生效時，閥門口可能卡球／異常連彈。 | 待確認採用方向：<br>1. 移除碰撞判定但保留視覺（較不符合「阻擋」的直覺）。<br>2. 額外產生阻擋反彈力量／封口斜板滑出保護（待確定）。<br>定案後補上鏽死閥門百球無卡死回歸測試。 | `src/engine/world.js`<br>`src/cabinets/classic.js`<br>`tests/sim.test.html` | `[待確認]` |
+| **FB-007** | 操作 / 手感 | 擬增加按住檯面範圍 `3×` 倍速模擬功能。 | 評估取代現行 `2×` 或設為切換段位（如長按 `2×`、再點／選單切 `3×`），並確認 `3×` 固定步長推演效能與音效節流穩定度。 | `src/main.js`<br>`src/styles.css` | `[待確認]` |
+| **FB-008** | 除錯 / 測試 | 新增起始珠子種類測試功能。 | 於 `☰` 除錯選單加入起始球種切換（如鉛彈／金彈／賢者之石／爐心彈與未來替換彈），方便測試各類球體物理、質量與計分管線。 | `src/ui/overlays.js`<br>`src/rules/stage.js`<br>`src/main.js` | `[待確認]` |
+| **FB-009** | UI / 盤面美術 | 頂部投放槽視覺修改（目前實際產生金珠位置與上方三孔槽造型不貼合）。 | 重新調整頂部儲槽外觀、位置與實際吐球座標 `reservoir.outlets`，使其與盤面頂拱及出球動畫完全吻合。 | `src/render/board-painter.js`<br>`src/cabinets/classic.js` | `[待確認]` |
 
 ---
 
 ## 已歸檔波次（對應 CHANGELOG.md）
 
-### 波次 1：實裝於 [`v0.1.1`](../CHANGELOG.md#v011--2026-12-23)（2026-12-23｜iPhone 17 PWA 實機滿版與手感調校）
-
-> 基準機型：**iPhone 17（`402 × 874` PWA Standalone）**，一般手機瀏覽器維持自適應等比保底。
+### 波次 1（含追加調整）：實裝於 [`v0.1.1`](../CHANGELOG.md#v011--2026-12-23)（2026-12-23｜iPhone 17 PWA 滿版、音效震動、HUD 與規則微調）
 
 | 編號 | 類別 | 回饋現象／需求 | 實作摘要 | 狀態 |
 | :--- | :--- | :--- | :--- | :---: |
-| **FB-001** | UI / PWA | iPhone 17 加入主畫面頂部動態島出現黑條；希望延伸底色或 Boss Phase 3 橫幅底圖至頂部區域，介面資訊維持原位。 | 新增 `manifest.json`、`icon.svg` 與 iOS `black-translucent` meta；將 `--safe-top` 併入 `.top-hud` 高度，底色與 `.boss-banner-bg` `inset: 0` 延伸至動態島，所有資訊鎖定於 `.hud-inner`。 | `[已實裝 v0.1.1]` |
-| **FB-002** | UI | 加入主畫面底部留有約 `59px` 黑色空隙斷層，且 `T1` 拉桿拉到底被邊界裁切。 | 抓出 iOS PWA `black-translucent` 下 `100dvh` 會扣除動態島 `59px` 的 WebKit 特性：Standalone 模式改用 `100vh / 100lvh`（搭配 JS `.is-standalone` 偵測）吃滿整個 `874px` 螢幕，底部僅留緊湊 `~13px` 小白條緩衝；同步修正 `launch-control.js` 拉桿最大行程防底緣裁切。 | `[已實裝 v0.1.1]` |
-| **FB-003** | UI / 盤面比例 | 優先呈現大機台盤面並左右貼滿、避免頂部儲槽被狀態條切到。 | 恢復 `playfield-wrap` 與 `board-status-bar` 零重疊（儲槽完整露出），搭配 `BOARD_VIEW`（`378×538`）與完整 `874px` 高度及緊湊底欄（`~185px`），優先呈現大盤面且左右貼齊。 | `[已實裝 v0.1.1]` |
-| **FB-004** | UI | 預覽盤面提示條遮蓋底部化合槽數字。 | 將 `.target-banner` 上移至 `bottom: 78px`，避開底部化合槽與分隔柱。 | `[已實裝 v0.1.1]` |
-| **FB-005** | 手感 / 震動與音量 | 實作手機震動回饋（iPhone 17 相容）並加大過小的合成音效音量。 | 1. [synth.js](../src/audio/synth.js) 加入 `DynamicsCompressorNode` 與 `3.5×` 主增益放大器，音量顯著加大且不破音。<br>2. [haptics.js](../src/ui/haptics.js) 修正 iOS 原生 `<input type="checkbox" switch>` 改置於視窗內非零透明度（`opacity: 0.001`）避免被 WebKit 靜音略過，並於 `☰` 選單加入震動開關與原生 `⚡ 測試震動` 驗證鈕。 | `[已實裝 v0.1.1]` |
+| **FB-001 ～ FB-005** | UI / PWA / 手感 | iPhone 17 動態島延伸、消除底部黑邊、拉桿防裁切、大盤面左右貼滿、預覽提示條避讓、音量加大與 iOS 震動測試鈕。 | 新增 `manifest.json`、`icon.svg`、`black-translucent`、Standalone `100lvh`、`BOARD_VIEW`、`DynamicsCompressor` `3.5×` 主增益、iOS `switch` 震動測試鈕。 | `[已實裝 v0.1.1]` |
+| **追加 A（進關動畫與版面）** | UI / HUD | 進關時貨幣槽會從上往下滑；桌面瀏覽器畫面太小且與手機比例不一致；地圖未置中、左側邊距太小；選單鍵擠壓目標分數；左上階段徽章與右上選單未對齊；預覽大卡需置頂；結算頁需淡入淡出。 | 新增 `.wallet-pinned` 無縫交棒防跳動；桌面／手機統一 `402×815` 比例並放開桌面自動放大上限；地圖改 `w * 0.5` 置中並加大左邊距；`☰` 移至機台右上角（商店亦附 `☰`）且與 `投料` 徽章同高垂直置中；`.inspect-backdrop` 拉升至 `z-index: 95`；結算彈窗改透明度／縮放平滑淡入淡出。 | `[已實裝 v0.1.1]` |
+| **追加 B（手感、音效、演出）** | 音效 / 震動 / 演出 | 頂部吐珠／進爐／強碰撞音效；Android 超載分階震動；拉桿上修 `100%` 且撞針齊平槽框；爐心邊界變細；切換階段橫幅過場；傷害光束延遲；右側顯示已產金彈；修復尾關額外投入提示重複閃爍。 | `synth.js` 補齊 `spawn`／分層 `furnaceEnter`／節流 `pinHit`／`ballHit`／`resonance`；Android 超載 3 段頻率脈衝震動；拉桿 `100%` 上修且撞針齊平 `y=503`；爐心改 `1.1px` 細線；新增佇列式 `#stageBannerLayer`；Boss 光束延遲 `0.24s`；右側改顯 `furnaceSpawns`；`#bsbExtraFlash` 獨立節點只播一次。 | `[已實裝 v0.1.1]` |
+| **追加 C（規則與除錯）** | 規則 / 除錯 | 蒸氣閥門僅投料啟用（黑化含催化）；Phase 3 每波不重置 Combo；固定 4 顆元素釘測試；Debug 補重試本關、獨立五行+1、各珠基礎分+1、機台倍率+0.1。 | 同步更新 `core_rules.md`、`world.js`、`stage.js`、`tuning.js`、`classic.js`（4 元素釘各 1 顆＋發光環）、`run.js`（常駐測試加值）與 `overlays.js`。 | `[已實裝 v0.1.1]` |

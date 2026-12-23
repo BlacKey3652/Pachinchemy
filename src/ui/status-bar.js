@@ -7,6 +7,7 @@ export function createStatusBarController({ getPhoneDims }) {
   const phaseEl = document.getElementById('bsbPhase');
   const goldEl = document.getElementById('bsbGoldBar');
   const pouchEl = document.getElementById('bsbStonePouch');
+  const extraFlashEl = document.getElementById('bsbExtraFlash');
   const shopStonesEl = document.getElementById('bsbShopStones');
   const feverEl = document.getElementById('bsbFeverLights');
   const rightEl = document.getElementById('bsbRight');
@@ -56,13 +57,18 @@ export function createStatusBarController({ getPhoneDims }) {
       html = `<span class="ruby-pip filled"></span><span>${cur}<span class="bsb-dim">/${denom}</span></span>`;
     }
 
-    if (isCatalystRelease && stageState.bossAllInAmount > 0 && stageState.bossAllInFlashTimer > 0) {
-      html += `<span class="extra-stone-flash">+${stageState.bossAllInAmount} 額外投入</span>`;
-    }
     if (html !== lastPouchHtml) {
       lastPouchHtml = html;
       pouchEl.innerHTML = html;
     }
+  }
+
+  function triggerBossExtraFlash(amount) {
+    if (!extraFlashEl || !amount || amount <= 0) return;
+    extraFlashEl.textContent = `+${amount} 額外投入`;
+    extraFlashEl.classList.remove('play');
+    void extraFlashEl.offsetWidth;
+    extraFlashEl.classList.add('play');
   }
 
   function renderShopStones(stageState) {
@@ -165,9 +171,10 @@ export function createStatusBarController({ getPhoneDims }) {
 
       const rem = stageState?.leadsRemaining ?? 20;
       const tot = stageState?.leadsTotal ?? 20;
+      // Show spawned gold balls (furnaceSpawns) once all leads are fired, distinct from pocketed gold bar!
       const rightHtml = rem > 0
         ? `<div class="bsb-right-pill"><span class="ico-lead"></span><span>${rem}</span><span class="bsb-dim">/${tot}</span></div>`
-        : `<div class="bsb-right-pill is-gold"><span class="ico-gold sm"></span><span>${econ?.goldEarned ?? 0}</span></div>`;
+        : `<div class="bsb-right-pill is-gold" title="已產出金彈數"><span class="ico-gold sm"></span><span>${econ?.furnaceSpawns ?? 0}</span></div>`;
       if (rightHtml !== lastRightHtml) {
         lastRightHtml = rightHtml;
         rightEl.innerHTML = rightHtml;
@@ -229,6 +236,7 @@ export function createStatusBarController({ getPhoneDims }) {
 
   return {
     update,
+    triggerBossExtraFlash,
     applyDragVisual,
     clearDragVisual
   };

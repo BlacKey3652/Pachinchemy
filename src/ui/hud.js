@@ -92,10 +92,10 @@ export function createHudController({
     const currIdx = run.currentStageIndex;
     const snapped = Math.max(0, Math.min(run.stages.length - 1, Math.round(mapFocus)));
 
-    const arcCenterX = w * 0.45;
+    const arcCenterX = w * 0.5;
     const arcCenterY = h * 0.5;
     const stepX = w <= 365 ? 38 : 43;
-    const combatOrbX = 24;
+    const combatOrbX = 30;
     const combatOrbY = (h - 18) / 2 + 2;
 
     run.stages.forEach((s, i) => {

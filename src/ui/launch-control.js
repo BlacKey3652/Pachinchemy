@@ -18,27 +18,25 @@ export function createLaunchControl({
   const hitZone = document.getElementById('plungerHitZone');
   const dock = document.getElementById('bottomDock');
 
-  const ROD_MAX_PX = 74;
+  let rodMaxPx = 46;
 
   const state = {
     pulling: false,
     pullPx: 0,
     power: 0,
-    rodMaxPx: ROD_MAX_PX,
+    rodMaxPx,
     lastDetent: 0,
     dragLockUntil: 0
   };
 
   function getMaxTravelPx() {
     const dockH = dock.offsetHeight || 184;
-    const knobH = knob.offsetHeight || 28;
-    const safeBot = parseFloat(getComputedStyle(dock).paddingBottom) || 6;
-    // Keep knob completely inside the visible bottom dock without getting clipped by overflow:hidden
-    return Math.max(104, dockH - knobH - Math.max(4, safeBot * 0.45));
+    // Slightly raised 100% pull distance so thumbs don't need to reach the very bottom edge
+    return Math.round(Math.min(118, Math.max(92, dockH * 0.66)));
   }
 
   function updateKnobVisual() {
-    const overRod = state.pulling && state.pullPx > ROD_MAX_PX;
+    const overRod = state.pulling && state.pullPx > state.rodMaxPx;
     knob.classList.toggle('pulling', state.pulling);
     knob.classList.toggle('overdrive', overRod);
     knob.style.transform = state.pullPx > 0 ? `translate3d(0, ${state.pullPx.toFixed(1)}px, 0)` : '';
@@ -57,6 +55,7 @@ export function createLaunchControl({
       state.power = 0;
       state.lastDetent = 0;
       screen.classList.remove('plunger-pulling');
+      haptics?.stopOverdrive();
       updateKnobVisual();
 
       if (firedPower >= 5) {
@@ -94,10 +93,13 @@ export function createLaunchControl({
       const scale = getPhoneScale() || 1;
       const belowPx = Math.max(0, (e.clientY - restKnobY) / scale);
       const maxPull = getMaxTravelPx();
+      rodMaxPx = Math.round(maxPull * 0.44);
+      state.rodMaxPx = rodMaxPx;
       const pullPx = Math.min(maxPull, belowPx);
       const u = pullPx / maxPull;
-      // Elastic progressive curve: at ROD_MAX_PX (~42% travel) power is ~36% (< 50%).
+      // Elastic progressive curve: at rodMaxPx (44% travel) power is ~36% (< 50%).
       const power = Math.round((0.68 * u + 0.32 * u * u) * 100);
+      const overRod = pullPx > rodMaxPx;
 
       state.pullPx = pullPx;
       state.power = power;
@@ -107,9 +109,10 @@ export function createLaunchControl({
         state.lastDetent = detent;
         if (detent > 0) {
           onRatchetTick?.(power);
-          haptics?.ratchet(pullPx > ROD_MAX_PX);
+          if (!overRod) haptics?.ratchet(false);
         }
       }
+      haptics?.updateOverdrive(overRod, power);
 
       updateKnobVisual();
     });

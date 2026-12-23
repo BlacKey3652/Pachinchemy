@@ -41,6 +41,7 @@ export class World {
 
     this.valves = this.board.valves.map((v) => ({
       def: v,
+      active: true,
       open: false,
       remaining: 0,
       fold: 0,
@@ -58,6 +59,30 @@ export class World {
   setFurnace({ isOpen, scale } = {}) {
     if (typeof isOpen === 'boolean') this.furnace.isOpen = isOpen;
     if (Number.isFinite(scale) && scale > 0) this.furnace.scale = scale;
+  }
+
+  setValvesActive(active) {
+    const flag = Boolean(active);
+    for (const v of this.valves) {
+      v.active = flag;
+      if (!flag) {
+        v.open = false;
+        v.remaining = 0;
+        v.fold = 0;
+        v.occupied = false;
+        v.claimed = false;
+        v.openerId = null;
+        v.openingObj = null;
+      } else if (v.permanentOpen) {
+        v.open = true;
+        v.fold = 1;
+      }
+    }
+    if (!flag) {
+      for (const b of this.balls) {
+        if (b.valveRoute) b.valveRoute = null;
+      }
+    }
   }
 
   setValveConfig({ rusty, permanentOpen, extraOpenSeconds } = {}) {
@@ -328,6 +353,7 @@ export class World {
 
   advanceValves() {
     for (const v of this.valves) {
+      if (!v.active) continue;
       if (v.permanentOpen) {
         v.open = true;
         v.fold = 1;
@@ -595,9 +621,10 @@ export class World {
 
       this.collideBoard(b);
 
-      // Steam valve interaction (lead/gold/core can bump valve open)
+      // Steam valve interaction (only when valve is active for the current phase)
       for (const v of this.valves) {
-        if (b.kind === 'core' || b.kind === 'red_stone' || b.kind === 'forbidden_stone') continue;
+        if (!v.active) continue;
+        if (b.kind === 'core' || b.kind === 'forbidden_stone') continue;
         if (!v.open) {
           const hit = collideRail(b, v.def.figure);
           if (hit.hit) {

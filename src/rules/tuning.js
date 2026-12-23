@@ -46,7 +46,7 @@ export const TUNING = Object.freeze({
   HIGH_FEVER_SLOT_MULT: 2.0,
   HIGH_FEVER_QUAD_COEFF: 0.005,
   HIGH_FEVER_PROB_MULT_STEP: 0.5,
-  RESET_COMBO_EACH_WAVE: true,
+  RESET_COMBO_EACH_WAVE: false,
 
   // Stage clear flat gold reward
   STAGE_CLEAR_GOLD: Object.freeze({
