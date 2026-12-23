@@ -22,6 +22,8 @@
    - `src/` 模組分層、事件鉤子資料流、`scoreBall()` 純函式計分管線與 M0～M6 開發里程碑。
 5. **[reference/README.md](reference/README.md)**（及 `reference/extracted/`）
    - 原版參考小鋼珠遊戲的**唯讀範本**（`marble_physics.js` 固定步長物理引擎、`rush_rules.js` 波次賠率與十格分流邏輯）。
+6. **[CHANGELOG.md](CHANGELOG.md)**
+   - 語意化版本變更紀錄（目前為 **`v0.1.0`**），追蹤每次功能實作、規則與介面調整。
 
 ---
 
@@ -30,27 +32,31 @@
 ```text
 Pachinchemy/
   README.md                 ← 本指南（新 Agent 入口）
+  CHANGELOG.md              ← 開發版本日誌（語意化版本紀錄）
   core_rules.md             ← 核心規則與系統架構規格書（v13，純規則為主）
+  index.html                ← 遊戲原型主入口頁（GitHub Pages 直接載入）
+  啟動遊戲.bat               ← 本機一鍵啟動遊戲原型（http://localhost:8766/）
   data/
     cards.json              ← 單一卡牌／消耗品／定價／配方／標籤池資料源
-    cards.json.bak          ← 編輯器每次儲存自動產生的備份
+    cards.json.bak          ← 編輯器每次儲存自動產生的備份（.gitignore 排除）
   docs/
-    ui_layout.md            ← 介面佈局、互動手感與實作防呆規範書（v1.0）
+    ui_layout.md            ← 介面佈局、互動手感與實作防呆規範書（v1.1）
     architecture.md         ← 程式架構設計與里程碑規劃
   tools/
     card-editor.html        ← 本機視覺化卡牌共編網頁（左編輯、右庫、可拖曳調寬）
     layout-sandbox.html     ← 直式 UI 動態佈局沙盒（可即時拖曳調比例與切換商店／狂熱狀態）
-    serve-editor.ps1        ← Windows PowerShell 本機讀寫伺服器（http://localhost:8765/）
+    serve-editor.ps1        ← 卡牌編輯器本機伺服器（http://localhost:8765/）
+    serve-game.ps1          ← 遊戲原型本機靜態伺服器（http://localhost:8766/）
     啟動卡牌編輯器.bat       ← 使用者一鍵啟動編輯器入口
-  reference/                ← 【唯讀】原版參考原始碼，嚴禁修改
+  reference/                ← 【唯讀／.gitignore 排除】原版參考原始碼，嚴禁修改或上傳公開庫
     README.md
     extracted/
       marble_physics.js     ← 固定步長 1/240s 物理模擬參考
       rush_rules.js         ← 波次、十格分流、高額獎、隱藏獎勵參考
     original/               ← 原始備份（唯讀）
     offline_port/           ← 原版離線試玩封裝（唯讀）
-  src/                      ← 【預定建置】原生 ES Modules 遊戲主程式（尚未動工）
-  tests/                    ← 【預定建置】瀏覽器決定性模擬測試（sim.test.html）
+  src/                      ← 原生 ES Modules 遊戲主程式（v0.1.0 原型）
+  tests/                    ← 瀏覽器決定性模擬測試（sim.test.html）
 ```
 
 ---
@@ -85,6 +91,7 @@ Pachinchemy/
   - 平衡數值集中置於 `src/rules/tuning.js`；卡牌與定價資料直接由 `data/cards.json` 載入。
 - **`element_interactions.js` 實作紅線**：`core_rules.md §7.4` 規劃之元素與球種狀態微互動查表模組，**目前僅預留空接口，任何具體微互動規則實作前皆須經人類確認**。
 - **卡牌資料共編防衝突**：使用者會透過 `tools/啟動卡牌編輯器.bat` 本機編輯 `data/cards.json`（或搬至另一台電腦編輯再覆蓋回來）。在修改 `data/cards.json` 前，務必先重新讀取最新磁碟版本，避免覆蓋使用者剛存的修改。
+- **版本日誌維護規範**：凡新增功能、修改核心規則／數值、調整介面互動或修復重要 Bug，皆須同步於 [CHANGELOG.md](CHANGELOG.md) 追加紀錄（依語意化版本更新，並於發佈里程碑時建立對應 Git tag）。
 
 ---
 
@@ -111,6 +118,8 @@ Pachinchemy/
 - [x] 本機視覺化卡牌共編工具與本機伺服器（[tools/card-editor.html](tools/card-editor.html)、[tools/啟動卡牌編輯器.bat](tools/啟動卡牌編輯器.bat)）
 - [x] 直式 UI 動態佈局沙盒（[tools/layout-sandbox.html](tools/layout-sandbox.html)）
 - [x] 初始卡牌庫 Schema v3（[data/cards.json](data/cards.json)：23 張卡槽煉金卡、8 張煉金零件、5 張五行煉金藥水、1 條指定配方、22 個隱藏標籤、五階稀有度與品類獨立固定定價）
+- [x] **`v0.1.0` 單局 15 關原質機台可玩原型**（`src/` 物理引擎＋規則層＋8 中關／7 Boss 干擾＋18 事件鉤子骨架＋直式 UI＋WebAudio 音效＋[tests/sim.test.html](tests/sim.test.html)；詳見 [CHANGELOG.md](CHANGELOG.md)）
+- [x] 版本日誌（[CHANGELOG.md](CHANGELOG.md)）與公開試玩發佈（GitHub Pages）
 
 ### 尚待企劃補完（請與使用者討論後再定案）
 - [ ] **白化（Albedo）機台**的正面補償特色
@@ -119,5 +128,6 @@ Pachinchemy/
 - [ ] 更多卡槽煉金卡（特別是「條件觸發—分數結算」子類）、進階煉金藥水、指定合成配方與隱藏標籤貼標
 - [ ] 無盡模式（Ante 6+）關卡排程規則、終局機台 `furnace_pool` 長波收斂實測調參
 
-### 尚未開始開發
-- [ ] `src/` 程式碼實作（建議依 [docs/architecture.md](docs/architecture.md#L207-L218) 由 **M0 物理引擎骨架＋決定性測試頁** 起步）
+### 下一階段開發項目
+- [ ] 實裝卡槽煉金卡、煉金零件、煉金藥水效果與完整商店／背包／卡牌鍊成台
+- [ ] 實裝其餘機台塗裝（黑化／白化／黃化／紅化／終局）與 Tier 2～6 壓力等級
