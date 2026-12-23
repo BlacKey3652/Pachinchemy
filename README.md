@@ -22,8 +22,8 @@
    - `src/` 模組分層、事件鉤子資料流、`scoreBall()` 純函式計分管線與 M0～M6 開發里程碑。
 5. **[reference/README.md](reference/README.md)**（及 `reference/extracted/`）
    - 原版參考小鋼珠遊戲的**唯讀範本**（`marble_physics.js` 固定步長物理引擎、`rush_rules.js` 波次賠率與十格分流邏輯）。
-6. **[CHANGELOG.md](CHANGELOG.md)**
-   - 語意化版本變更紀錄（目前為 **`v0.1.0`**），追蹤每次功能實作、規則與介面調整。
+6. **[CHANGELOG.md](CHANGELOG.md)** & **[docs/feedback.md](docs/feedback.md)**
+   - 語意化版本變更紀錄（目前為 **`v0.1.0`**）與對應之待修改試玩回饋表（先列回饋與預計修改方向，確認後再一併修改並發佈）。
 
 ---
 
@@ -42,11 +42,16 @@ Pachinchemy/
   docs/
     ui_layout.md            ← 介面佈局、互動手感與實作防呆規範書（v1.1）
     architecture.md         ← 程式架構設計與里程碑規劃
+    feedback.md             ← 待修改試玩回饋與排程追蹤（對應 CHANGELOG.md）
+  .agents/skills/
+    feedback/SKILL.md       ← 工作區指令 /feedback（收錄回饋與擬定修改方向）
+    release/SKILL.md        ← 工作區指令 /release（確認實裝、驗收、更新日誌並發佈）
   tools/
     card-editor.html        ← 本機視覺化卡牌共編網頁（左編輯、右庫、可拖曳調寬）
     layout-sandbox.html     ← 直式 UI 動態佈局沙盒（可即時拖曳調比例與切換商店／狂熱狀態）
     serve-editor.ps1        ← 卡牌編輯器本機伺服器（http://localhost:8765/）
     serve-game.ps1          ← 遊戲原型本機靜態伺服器（http://localhost:8766/）
+    publish-github.ps1      ← 免裝 git 之增量發佈腳本（自動比對異動並推上 GitHub）
     啟動卡牌編輯器.bat       ← 使用者一鍵啟動編輯器入口
   reference/                ← 【唯讀／.gitignore 排除】原版參考原始碼，嚴禁修改或上傳公開庫
     README.md
@@ -91,7 +96,9 @@ Pachinchemy/
   - 平衡數值集中置於 `src/rules/tuning.js`；卡牌與定價資料直接由 `data/cards.json` 載入。
 - **`element_interactions.js` 實作紅線**：`core_rules.md §7.4` 規劃之元素與球種狀態微互動查表模組，**目前僅預留空接口，任何具體微互動規則實作前皆須經人類確認**。
 - **卡牌資料共編防衝突**：使用者會透過 `tools/啟動卡牌編輯器.bat` 本機編輯 `data/cards.json`（或搬至另一台電腦編輯再覆蓋回來）。在修改 `data/cards.json` 前，務必先重新讀取最新磁碟版本，避免覆蓋使用者剛存的修改。
-- **版本日誌維護規範**：凡新增功能、修改核心規則／數值、調整介面互動或修復重要 Bug，皆須同步於 [CHANGELOG.md](CHANGELOG.md) 追加紀錄（依語意化版本更新，並於發佈里程碑時建立對應 Git tag）。
+- **回饋與發佈工作流（工作區指令）**：
+  - **`/feedback`**：收錄新一波試玩回饋至 [docs/feedback.md](docs/feedback.md)（標記 `[待確認]` 與預計修改方向），等待使用者確認後才動工。
+  - **`/release`**：依已確認項目修改原型 → 執行瀏覽器與 `tests/sim.test.html` 驗收 → 同步歸檔 `docs/feedback.md` 並更新 [CHANGELOG.md](CHANGELOG.md) → 透過 `tools/publish-github.ps1` 增量推送至 GitHub（自動更新 GitHub Pages）。
 
 ---
 
