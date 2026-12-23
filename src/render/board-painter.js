@@ -1,0 +1,617 @@
+/**
+ * Offscreen-cached steampunk brass board renderer + dynamic frame painter.
+ * Strictly read-only with respect to simulation & rules state.
+ * Logical playfield space: 400 x 560, bottom-aligned (xMidYMax).
+ */
+export function createBoardPainter(canvas, board) {
+  const logicalW = board.width;
+  const logicalH = board.height;
+  const ctx = canvas.getContext('2d');
+
+  // Offscreen static layer cache
+  const staticCanvas = document.createElement('canvas');
+  const staticCtx = staticCanvas.getContext('2d');
+
+  let dpr = 1;
+  let cachedPinCount = -1;
+  let renderScale = 1;
+
+  function resize() {
+    const rect = canvas.getBoundingClientRect();
+    const w = Math.max(1, Math.round(rect.width));
+    const h = Math.max(1, Math.round(rect.height));
+    dpr = Math.min(2.5, window.devicePixelRatio || 1);
+    const backingW = Math.round(w * dpr);
+    const backingH = Math.round(h * dpr);
+    if (canvas.width !== backingW || canvas.height !== backingH) {
+      canvas.width = backingW;
+      canvas.height = backingH;
+    }
+    renderScale = Math.min(w / logicalW, h / logicalH);
+    rebuildStaticLayer();
+  }
+
+  function strokePolyline(c, points, width, color) {
+    if (!points.length) return;
+    c.beginPath();
+    c.moveTo(points[0].x, points[0].y);
+    for (let i = 1; i < points.length; i++) c.lineTo(points[i].x, points[i].y);
+    c.lineWidth = width;
+    c.strokeStyle = color;
+    c.lineCap = 'round';
+    c.lineJoin = 'round';
+    c.stroke();
+  }
+
+  function rebuildStaticLayer() {
+    const scale = Math.max(1, dpr * Math.max(1, renderScale));
+    staticCanvas.width = Math.round(logicalW * scale);
+    staticCanvas.height = Math.round(logicalH * scale);
+    const c = staticCtx;
+    c.setTransform(scale, 0, 0, scale, 0, 0);
+    c.clearRect(0, 0, logicalW, logicalH);
+
+    // Subtle steampunk cabinet backplate inside the arch
+    const hoodRail = board.staticRails.find((r) => r.id === 'hood');
+    if (hoodRail) {
+      c.save();
+      c.beginPath();
+      c.moveTo(12, 558);
+      for (const p of hoodRail.points) c.lineTo(p.x, p.y);
+      c.lineTo(386, 558);
+      c.closePath();
+
+      const bg = c.createRadialGradient(184, 290, 20, 184, 290, 310);
+      bg.addColorStop(0, '#2a2016');
+      bg.addColorStop(0.55, '#19130e');
+      bg.addColorStop(1, '#100c09');
+      c.fillStyle = bg;
+      c.fill();
+
+      // Subtle concentric engraving rings around furnace center
+      c.strokeStyle = 'rgba(212, 164, 84, 0.055)';
+      c.lineWidth = 1;
+      for (const r of [64, 118, 174]) {
+        c.beginPath();
+        c.arc(board.furnace.x, board.furnace.y, r, 0, Math.PI * 2);
+        c.stroke();
+      }
+
+      // Vertical shooter chute shading
+      c.fillStyle = 'rgba(0, 0, 0, 0.34)';
+      c.fillRect(355, 202, 31, 356);
+      c.restore();
+    }
+
+    // Top reservoir throats
+    const res = board.reservoir;
+    c.save();
+    c.fillStyle = '#241a12';
+    c.strokeStyle = '#9e7535';
+    c.lineWidth = 1.6;
+    c.beginPath();
+    c.roundRect(res.x - res.width / 2, res.y - res.height / 2, res.width, res.height, 6);
+    c.fill();
+    c.stroke();
+    for (const o of res.outlets) {
+      c.beginPath();
+      c.arc(o.x, o.y + 4, 4.5, 0, Math.PI * 2);
+      c.fillStyle = '#0f0a07';
+      c.fill();
+      c.strokeStyle = '#735425';
+      c.lineWidth = 1;
+      c.stroke();
+    }
+    c.restore();
+
+    // Static rails (arch, walls, inside-shooter, furnace guides & cups)
+    for (const rail of board.staticRails) {
+      const isGuide = rail.kind === 'guide' || rail.kind === 'cup';
+      if (isGuide) {
+        strokePolyline(c, rail.points, rail.r * 2 + 1.2, '#2b1e14');
+        strokePolyline(c, rail.points, rail.r * 1.15, rail.kind === 'guide' ? '#c89e5a' : '#b88c48');
+      } else {
+        strokePolyline(c, rail.points, rail.r * 2 + 0.6, '#2b1e14');
+        strokePolyline(c, rail.points, rail.r * 0.95, rail.kind === 'launcher' ? '#b0843e' : '#8c6b32');
+      }
+    }
+
+    // Left / right wall bumper pads
+    for (const pad of board.pads) {
+      c.save();
+      c.beginPath();
+      if (pad.facing > 0) {
+        c.arc(pad.x, pad.y, pad.r, -Math.PI / 2, Math.PI / 2, false);
+      } else {
+        c.arc(pad.x, pad.y, pad.r, Math.PI / 2, -Math.PI / 2, false);
+      }
+      c.closePath();
+      const pg = c.createRadialGradient(pad.x, pad.y, 2, pad.x, pad.y, pad.r);
+      pg.addColorStop(0, '#c77a3f');
+      pg.addColorStop(1, '#7a411d');
+      c.fillStyle = pg;
+      c.fill();
+      c.lineWidth = 2;
+      c.strokeStyle = '#e3b668';
+      c.stroke();
+      c.restore();
+    }
+
+    // Copper pins (and optional element/gear overlays)
+    for (const pin of board.pins) {
+      drawPin(c, pin);
+    }
+
+    cachedPinCount = board.pins.length;
+  }
+
+  function drawPin(c, pin) {
+    if (pin.gear) {
+      c.save();
+      c.beginPath();
+      c.arc(pin.x, pin.y, pin.r + pin.gear.radiusDelta + 3.5, 0, Math.PI * 2);
+      c.setLineDash([3, 2.5]);
+      c.strokeStyle = '#c89242';
+      c.lineWidth = 2;
+      c.stroke();
+      c.restore();
+    }
+    const g = c.createRadialGradient(pin.x - 1.5, pin.y - 1.5, 0.8, pin.x, pin.y, pin.r);
+    g.addColorStop(0, '#ffe3a8');
+    g.addColorStop(0.55, '#d4a454');
+    g.addColorStop(1, '#6e4c1d');
+    c.beginPath();
+    c.arc(pin.x, pin.y, pin.r, 0, Math.PI * 2);
+    c.fillStyle = g;
+    c.fill();
+    c.lineWidth = 1.2;
+    c.strokeStyle = '#332210';
+    c.stroke();
+  }
+
+  function drawElementStrips(c, elementSnap, simTime) {
+    const meta = [
+      { el: 'fire', x: 18, y: 128, h: 112, color: '#ff6a45' },
+      { el: 'water', x: 18, y: 320, h: 108, color: '#52c7f2' },
+      { el: 'air', x: 342, y: 128, h: 112, color: '#82e09b' },
+      { el: 'earth', x: 342, y: 320, h: 108, color: '#dfb25b' }
+    ];
+    for (const s of meta) {
+      const info = elementSnap?.brightness?.[s.el] ?? { active: false, brightness: 0, blink: false };
+      let op = info.active ? info.brightness : 0.14;
+      if (info.blink) {
+        op *= 0.55 + 0.45 * Math.sin(simTime * 18);
+      }
+      c.save();
+      c.globalAlpha = op;
+      c.fillStyle = s.color;
+      c.beginPath();
+      c.roundRect(s.x, s.y, 7, s.h, 3.5);
+      c.fill();
+      if (info.active) {
+        c.shadowColor = s.color;
+        c.shadowBlur = 10;
+        c.fill();
+      }
+      c.restore();
+    }
+  }
+
+  function drawFurnace(c, furnace, pulse = 0) {
+    const { x, y, r, isOpen, scale } = furnace;
+    const outerR = (r + 5) * scale * (1 + pulse * 0.12);
+    const innerR = (r - 2) * scale;
+    c.save();
+
+    if (isOpen) {
+      // Ambient molten halo
+      const halo = c.createRadialGradient(x, y, innerR * 0.4, x, y, outerR * 1.45);
+      halo.addColorStop(0, 'rgba(255, 174, 66, 0.34)');
+      halo.addColorStop(1, 'rgba(255, 110, 30, 0)');
+      c.fillStyle = halo;
+      c.beginPath();
+      c.arc(x, y, outerR * 1.45, 0, Math.PI * 2);
+      c.fill();
+
+      c.beginPath();
+      c.arc(x, y, outerR, 0, Math.PI * 2);
+      c.fillStyle = '#140906';
+      c.fill();
+      c.lineWidth = 3.2;
+      c.strokeStyle = '#d4a454';
+      c.stroke();
+
+      const fg = c.createRadialGradient(x, y, 2, x, y, innerR);
+      fg.addColorStop(0, '#ffea9e');
+      fg.addColorStop(0.32, '#ff9c2a');
+      fg.addColorStop(0.75, '#b32919');
+      fg.addColorStop(1, '#220806');
+      c.beginPath();
+      c.arc(x, y, innerR, 0, Math.PI * 2);
+      c.fillStyle = fg;
+      c.fill();
+    } else {
+      // Closed iron cover during standard Phase 3
+      c.beginPath();
+      c.arc(x, y, outerR, 0, Math.PI * 2);
+      c.fillStyle = '#2b241d';
+      c.fill();
+      c.lineWidth = 3;
+      c.strokeStyle = '#6f5a3e';
+      c.stroke();
+
+      c.beginPath();
+      c.moveTo(x - outerR * 0.85, y);
+      c.lineTo(x + outerR * 0.85, y);
+      c.strokeStyle = '#53422e';
+      c.lineWidth = 3;
+      c.stroke();
+
+      c.beginPath();
+      c.arc(x, y, outerR * 0.36, 0, Math.PI * 2);
+      c.fillStyle = '#1a1510';
+      c.fill();
+      c.lineWidth = 2;
+      c.strokeStyle = '#7d6442';
+      c.stroke();
+    }
+
+    c.restore();
+  }
+
+  function drawValves(c, valves) {
+    for (const v of valves) {
+      const def = v.def;
+      c.save();
+
+      // Always draw hidden shelf faintly when opening/open
+      if (v.fold > 0.05) {
+        c.globalAlpha = Math.min(1, v.fold);
+        strokePolyline(c, def.shelf.points, def.shelf.r * 2, '#2d2115');
+        strokePolyline(c, def.shelf.points, 2.2, '#b98f49');
+        c.globalAlpha = 1;
+      }
+
+      // Draw folding steam valve flap rotated around its hinge
+      c.translate(def.hinge.x, def.hinge.y);
+      c.rotate(v.fold * 1.15);
+      c.translate(-def.hinge.x, -def.hinge.y);
+
+      const pts = def.figure.points;
+      c.beginPath();
+      c.moveTo(pts[0].x, pts[0].y);
+      for (let i = 1; i < pts.length; i++) c.lineTo(pts[i].x, pts[i].y);
+      c.closePath();
+
+      c.fillStyle = v.rusty ? '#4f3a32' : (v.open ? '#b87635' : '#8e5a2c');
+      c.fill();
+      c.lineWidth = 1.6;
+      c.strokeStyle = v.rusty ? '#7e5949' : '#f0c775';
+      c.stroke();
+
+      if (v.rusty) {
+        // Simple lock cross on rusty valve
+        c.strokeStyle = '#2a1c17';
+        c.lineWidth = 2;
+        c.beginPath();
+        c.moveTo(257, 340);
+        c.lineTo(269, 352);
+        c.moveTo(269, 340);
+        c.lineTo(257, 352);
+        c.stroke();
+      }
+      c.restore();
+    }
+  }
+
+  function drawSlotsAndDividers(c, stageState) {
+    const slotsDef = board.slots;
+    const pTop = slotsDef.pocketVisualTop;
+    const pBot = slotsDef.pocketVisualBottom;
+    const pH = pBot - pTop;
+    const edges = slotsDef.edges;
+    const slotData = stageState?.slots;
+    const isHigh = Boolean(stageState?.highFever && stageState?.phase === 'fever');
+
+    for (let g = 0; g < slotsDef.groups; g++) {
+      const left = edges[g];
+      const right = edges[g + 1];
+      const w = right - left;
+      const isSplit = Boolean(slotData?.isSplit?.[g] ?? slotsDef.isSplit[g]);
+
+      if (!isSplit) {
+        const half = slotData?.halves?.[g * 2];
+        const isNull = Boolean(half?.isNullAlchemy);
+        const isBurst = Boolean(half?.isBurst && !isNull);
+        const baseVal = half?.baseValue ?? [1, 2, 5, 2, 1][g];
+        const bonus = stageState?.slotPotionBonus?.[g] || 0;
+        const dispVal = isNull ? 0 : (baseVal + bonus) * (isHigh ? 2 : 1);
+
+        c.save();
+        c.fillStyle = isNull
+          ? 'rgba(36, 36, 42, 0.85)'
+          : isBurst
+            ? 'rgba(227, 74, 95, 0.36)'
+            : isHigh
+              ? 'rgba(245, 200, 76, 0.22)'
+              : 'rgba(20, 16, 13, 0.86)';
+        c.strokeStyle = isNull ? '#555866' : isBurst ? '#e34a5f' : isHigh ? '#f5c84c' : '#6c5230';
+        c.lineWidth = 1.6;
+        c.beginPath();
+        c.roundRect(left + 1.5, pTop, w - 3, pH, 4);
+        c.fill();
+        c.stroke();
+
+        c.font = `800 ${isBurst ? 20 : 20}px "Segoe UI", "Noto Sans TC", sans-serif`;
+        c.textAlign = 'center';
+        c.textBaseline = 'middle';
+        if (isNull) {
+          c.fillStyle = '#7e8394';
+          c.fillText('0', left + w / 2, pTop + pH / 2 + 1);
+        } else if (isBurst) {
+          c.fillStyle = '#ff7c8c';
+          c.fillText('💥', left + w / 2, pTop + pH / 2 + 1);
+        } else {
+          if (isHigh) {
+            c.shadowColor = '#f5c84c';
+            c.shadowBlur = 10;
+            c.fillStyle = '#ffe582';
+          } else {
+            c.fillStyle = baseVal >= 15 ? '#f5c84c' : '#e8dec8';
+          }
+          c.fillText(String(dispVal), left + w / 2, pTop + pH / 2 + 1);
+        }
+        c.restore();
+      } else {
+        const hw = w / 2;
+        for (let s = 0; s < 2; s++) {
+          const hx = left + s * hw;
+          const half = slotData?.halves?.[g * 2 + s];
+          const isNull = Boolean(half?.isNullAlchemy);
+          const isBurst = Boolean(half?.isBurst && !isNull);
+          const baseVal = half?.baseValue ?? 1;
+          const bonus = stageState?.slotPotionBonus?.[g] || 0;
+          const dispVal = isNull ? 0 : (baseVal + bonus) * (isHigh ? 2 : 1);
+
+          c.save();
+          c.fillStyle = isNull
+            ? 'rgba(36, 36, 42, 0.85)'
+            : isBurst
+              ? 'rgba(227, 74, 95, 0.36)'
+              : isHigh
+                ? 'rgba(245, 200, 76, 0.22)'
+                : 'rgba(20, 16, 13, 0.86)';
+          c.strokeStyle = isNull ? '#555866' : isBurst ? '#e34a5f' : isHigh ? '#f5c84c' : '#6c5230';
+          c.lineWidth = 1.3;
+          c.beginPath();
+          c.roundRect(hx + 1, pTop, hw - 2, pH, 3);
+          c.fill();
+          c.stroke();
+
+          c.font = `800 13px "Segoe UI", "Noto Sans TC", sans-serif`;
+          c.textAlign = 'center';
+          c.textBaseline = 'middle';
+          c.fillStyle = isNull ? '#7e8394' : isBurst ? '#ff7c8c' : isHigh ? '#ffe582' : (baseVal >= 15 ? '#f5c84c' : '#e8dec8');
+          if (isHigh && !isNull && !isBurst) {
+            c.shadowColor = '#f5c84c';
+            c.shadowBlur = 8;
+          }
+          c.fillText(isNull ? '0' : isBurst ? '💥' : String(dispVal), hx + hw / 2, pTop + pH / 2 + 1);
+          c.restore();
+        }
+      }
+    }
+
+    // Physical brass dividers anchored to y=558
+    for (const d of board.majorDividers) {
+      const topY = d.points[0].y;
+      const x = d.xPos;
+      c.save();
+      c.lineCap = 'round';
+      c.strokeStyle = '#2c2116';
+      c.lineWidth = 8.5;
+      c.beginPath();
+      c.moveTo(x, topY);
+      c.lineTo(x, d.bottomY);
+      c.stroke();
+
+      c.strokeStyle = d.isLow ? '#68e8dd' : '#c6aa7f';
+      c.lineWidth = 4.4;
+      c.beginPath();
+      c.moveTo(x, topY);
+      c.lineTo(x, d.bottomY);
+      c.stroke();
+
+      c.beginPath();
+      c.arc(x, topY, 3.1, 0, Math.PI * 2);
+      c.fillStyle = d.isLow ? '#a8fff5' : '#ffe0a8';
+      c.fill();
+      c.lineWidth = 0.9;
+      c.strokeStyle = '#4a3720';
+      c.stroke();
+      c.restore();
+    }
+
+    for (const d of board.splitDividers) {
+      if (!slotsDef.isSplit[d.groupIndex]) continue;
+      const topY = d.points[0].y;
+      const x = d.xPos;
+      c.save();
+      c.lineCap = 'round';
+      c.strokeStyle = '#261d14';
+      c.lineWidth = 5.6;
+      c.beginPath();
+      c.moveTo(x, topY);
+      c.lineTo(x, d.bottomY);
+      c.stroke();
+
+      c.strokeStyle = d.isLow ? '#68e8dd' : '#a88c62';
+      c.lineWidth = 2.8;
+      c.beginPath();
+      c.moveTo(x, topY);
+      c.lineTo(x, d.bottomY);
+      c.stroke();
+
+      c.beginPath();
+      c.arc(x, topY, 2.2, 0, Math.PI * 2);
+      c.fillStyle = d.isLow ? '#a8fff5' : '#f2d39c';
+      c.fill();
+      c.restore();
+    }
+  }
+
+  function drawBall(c, b) {
+    const { x, y, r, kind } = b;
+    c.save();
+    if (kind === 'gold') {
+      const g = c.createRadialGradient(x - r * 0.35, y - r * 0.35, r * 0.12, x, y, r);
+      g.addColorStop(0, '#fff4b0');
+      g.addColorStop(0.5, '#f5c84c');
+      g.addColorStop(1, '#8c6008');
+      c.fillStyle = g;
+      c.strokeStyle = '#5c3f04';
+      c.lineWidth = 0.9;
+    } else if (kind === 'red_stone') {
+      const g = c.createRadialGradient(x - r * 0.3, y - r * 0.35, r * 0.1, x, y, r);
+      g.addColorStop(0, '#ffc4cf');
+      g.addColorStop(0.45, '#e34a5f');
+      g.addColorStop(1, '#611020');
+      c.fillStyle = g;
+      c.strokeStyle = '#ffb8c4';
+      c.lineWidth = 1.0;
+    } else if (kind === 'core') {
+      const g = c.createRadialGradient(x - r * 0.25, y - r * 0.25, r * 0.1, x, y, r);
+      g.addColorStop(0, '#ffae5c');
+      g.addColorStop(0.45, '#e8321e');
+      g.addColorStop(0.78, '#240709');
+      g.addColorStop(1, '#0d0405');
+      c.fillStyle = g;
+      c.strokeStyle = '#ff8542';
+      c.lineWidth = 1.1;
+    } else {
+      // Lead ball (bright silver metallic marble)
+      const g = c.createRadialGradient(x - r * 0.35, y - r * 0.35, r * 0.12, x, y, r);
+      g.addColorStop(0, '#ffffff');
+      g.addColorStop(0.55, '#c9d2de');
+      g.addColorStop(1, '#586170');
+      c.fillStyle = g;
+      c.strokeStyle = '#2d323a';
+      c.lineWidth = 0.9;
+    }
+
+    c.beginPath();
+    c.arc(x, y, r, 0, Math.PI * 2);
+    c.fill();
+    c.stroke();
+    c.restore();
+  }
+
+  function drawChuteMechanism(c, plunger, isP0) {
+    const rodFrac = plunger?.pulling ? Math.min(1, plunger.pullPx / plunger.rodMaxPx) : 0;
+    const svgDrop = rodFrac * 50;
+    const overRod = Boolean(plunger?.pulling && plunger.pullPx > plunger.rodMaxPx);
+    const jitterX = overRod ? (Math.random() - 0.5) * (plunger.power >= 75 ? 2.4 : 1.2) : 0;
+
+    // Extended upward launch power column (stretches past top arch curve up to y = 38)
+    if (plunger?.pulling && plunger.power > 0) {
+      const baseBottomY = 476;
+      const maxBarH = 438;
+      const barH = (plunger.power / 100) * maxBarH;
+      const topY = baseBottomY - barH;
+
+      c.save();
+      const grad = c.createLinearGradient(0, baseBottomY, 0, topY);
+      grad.addColorStop(0, '#f5c84c');
+      grad.addColorStop(0.5, '#ff8c38');
+      grad.addColorStop(1, '#ff2e4c');
+      c.fillStyle = grad;
+      c.globalAlpha = 0.92;
+      c.beginPath();
+      c.roundRect(361, topY, 19, barH, 5);
+      c.fill();
+
+      c.globalAlpha = 1;
+      c.font = '900 12.5px "Segoe UI", sans-serif';
+      c.textAlign = 'center';
+      c.textBaseline = 'bottom';
+      c.lineWidth = 3.2;
+      c.strokeStyle = '#1a120a';
+      c.strokeText(`${plunger.power}%`, 370.5, Math.max(24, topY - 4));
+      c.fillStyle = plunger.power >= 75 ? '#ffd4db' : '#fff6d6';
+      c.fillText(`${plunger.power}%`, 370.5, Math.max(24, topY - 4));
+      c.restore();
+    }
+
+    c.save();
+    c.globalAlpha = isP0 ? 1.0 : 0.42;
+
+    // Spring line
+    c.strokeStyle = '#b88332';
+    c.lineWidth = 4;
+    c.setLineDash([3, 3]);
+    c.beginPath();
+    c.moveTo(370.5, 502 + svgDrop);
+    c.lineTo(370.5, 558);
+    c.stroke();
+    c.setLineDash([]);
+
+    // Push head
+    c.fillStyle = '#d4a454';
+    c.strokeStyle = '#ffe09e';
+    c.lineWidth = 1;
+    c.beginPath();
+    c.roundRect(361.5 + jitterX, 494 + svgDrop, 18, 7, 2);
+    c.fill();
+    c.stroke();
+
+    // Resting lead ball in P0
+    if (isP0) {
+      drawBall(c, { x: 370.5 + jitterX, y: 487 + svgDrop, r: board.ballRadius, kind: 'lead' });
+    }
+    c.restore();
+  }
+
+  function render({ world, stageState, elementSnap, plunger, effects, isP0 }) {
+    if (board.pins.length !== cachedPinCount) rebuildStaticLayer();
+
+    const cssW = canvas.width / dpr;
+    const cssH = canvas.height / dpr;
+    const scale = Math.min(cssW / logicalW, cssH / logicalH);
+    const ox = (cssW - logicalW * scale) / 2;
+    const oy = cssH - logicalH * scale; // bottom-aligned xMidYMax!
+
+    const shake = effects?.getShakeOffset?.() ?? { x: 0, y: 0 };
+
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, cssW, cssH);
+
+    ctx.save();
+    ctx.translate(ox + shake.x, oy + shake.y);
+    ctx.scale(scale, scale);
+
+    ctx.drawImage(staticCanvas, 0, 0, logicalW, logicalH);
+
+    drawElementStrips(ctx, elementSnap, world.time);
+    drawFurnace(ctx, world.furnace, effects?.getFurnacePulse?.() ?? 0);
+    drawValves(ctx, world.valves);
+    drawSlotsAndDividers(ctx, stageState);
+
+    for (let i = 0; i < world.balls.length; i++) {
+      drawBall(ctx, world.balls[i]);
+    }
+
+    drawChuteMechanism(ctx, plunger, isP0);
+
+    if (effects) {
+      effects.draw(ctx);
+    }
+
+    ctx.restore();
+  }
+
+  return {
+    resize,
+    rebuildStaticLayer,
+    render
+  };
+}

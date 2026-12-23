@@ -1,0 +1,347 @@
+/**
+ * Top HUD controller: Combat <-> Arc Map orb-glide carousel + Boss portrait / P3 full-HUD banner
+ * + armored Boss percentage HP bar + long-press modifier inspection.
+ */
+export function createHudController({
+  run,
+  onInspectStage,
+  getPhoneDims,
+  getStageSnapshot
+}) {
+  const hud = document.getElementById('topHud');
+  const scoreNowEl = document.getElementById('scoreNow');
+  const anteTextEl = document.getElementById('anteText');
+  const hpTrackEl = document.getElementById('hpTrack');
+  const hpFillEl = document.getElementById('hpFill');
+  const leftBtn = document.getElementById('btnHudLeft');
+  const arcStage = document.getElementById('arcStage');
+  const arcNodesEl = document.getElementById('arcNodes');
+  const rightTargetVal = document.getElementById('rightTargetVal');
+  const targetIcon = document.getElementById('targetIcon');
+  const scoreTargetEl = document.getElementById('scoreTarget');
+
+  let hudMapOpen = false;
+  let mapFocus = 0;
+  let arcNodeEls = [];
+  let holdTimer = null;
+  let holdTriggered = false;
+  let arcDrag = false;
+  let arcStartX = 0;
+  let arcStartFocus = 0;
+  let arcRawFocus = 0;
+  let arcDraggingMoved = false;
+
+  // Visual Boss HP lags slightly behind logical Boss HP until upward energy beams hit.
+  let visualBossHp = null;
+  let visualBossMaxHp = null;
+
+  function initNodes() {
+    arcNodesEl.innerHTML = '';
+    arcNodeEls = run.stages.map((s, i) => {
+      const el = document.createElement('div');
+      el.className = 'arc-node animating';
+      el.innerHTML = `<span class="stage-orb orb-${s.type}"></span><span class="arc-node-code">${s.code}</span>`;
+
+      el.addEventListener('pointerdown', () => {
+        holdTriggered = false;
+        clearTimeout(holdTimer);
+        const showMap = run.macroMode === 'buy' || hudMapOpen;
+        const currIdx = run.currentStageIndex;
+        const canInspect = (!showMap && i === currIdx) || (showMap && Math.round(mapFocus) === i);
+        if (!canInspect) return;
+        holdTimer = setTimeout(() => {
+          if (arcDraggingMoved) return;
+          holdTriggered = true;
+          onInspectStage(run.stages[i]);
+        }, 280);
+      });
+      const cancelHold = () => clearTimeout(holdTimer);
+      el.addEventListener('pointerup', cancelHold);
+      el.addEventListener('pointerleave', cancelHold);
+      el.addEventListener('pointercancel', cancelHold);
+
+      el.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (arcDraggingMoved || holdTriggered) {
+          holdTriggered = false;
+          return;
+        }
+        const showMap = run.macroMode === 'buy' || hudMapOpen;
+        if (!showMap) {
+          mapFocus = run.currentStageIndex;
+          hudMapOpen = true;
+          update();
+          return;
+        }
+        if (Math.round(mapFocus) !== i) {
+          mapFocus = i;
+          layoutArcMap(true);
+        } else {
+          onInspectStage(run.stages[i]);
+        }
+      });
+
+      arcNodesEl.appendChild(el);
+      return el;
+    });
+  }
+
+  function layoutArcMap(animate = true) {
+    const { w, h } = getPhoneDims();
+    const showMap = run.macroMode === 'buy' || hudMapOpen;
+    const currIdx = run.currentStageIndex;
+    const snapped = Math.max(0, Math.min(run.stages.length - 1, Math.round(mapFocus)));
+
+    const arcCenterX = w * 0.45;
+    const arcCenterY = h * 0.5;
+    const stepX = w <= 365 ? 38 : 43;
+    const combatOrbX = 24;
+    const combatOrbY = (h - 18) / 2 + 2;
+
+    run.stages.forEach((s, i) => {
+      const el = arcNodeEls[i];
+      if (!el) return;
+      el.classList.toggle('animating', animate);
+      const isDone = i < currIdx;
+      const isCurr = i === currIdx;
+      el.classList.toggle('done', isDone);
+      el.classList.toggle('curr-stage', isCurr);
+      el.classList.toggle('preview-focus', showMap && i === snapped);
+
+      const orb = el.querySelector('.stage-orb');
+      const icon = isDone ? '✓' : (s.modifier?.icon || (s.type === 'boss' ? '👑' : ''));
+      orb.textContent = icon;
+      const codeEl = el.querySelector('.arc-node-code');
+
+      if (!showMap) {
+        if (isCurr) {
+          el.style.transform = `translate3d(${combatOrbX}px, ${combatOrbY.toFixed(1)}px, 0) scale(0.92)`;
+          el.style.opacity = '1';
+          el.style.zIndex = '10';
+          el.style.pointerEvents = 'auto';
+        } else {
+          const dir = i < currIdx ? -1 : 1;
+          el.style.transform = `translate3d(${combatOrbX + dir * 10}px, ${(combatOrbY + 4).toFixed(1)}px, 0) scale(0.35)`;
+          el.style.opacity = '0';
+          el.style.zIndex = '1';
+          el.style.pointerEvents = 'none';
+        }
+        codeEl.style.opacity = '0';
+      } else {
+        const rel = i - mapFocus;
+        const absRel = Math.abs(rel);
+        const x = arcCenterX + rel * stepX;
+        const y = arcCenterY + rel * rel * 3.1;
+        const scale = Math.max(0.46, 1 - absRel * 0.25);
+
+        let opacity = 0;
+        if (absRel <= 2.05) opacity = Math.max(0.36, 1 - absRel * 0.27);
+        else if (absRel < 2.45) opacity = ((2.45 - absRel) / 0.4) * 0.36;
+
+        el.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) scale(${scale.toFixed(3)})`;
+        el.style.opacity = opacity.toFixed(3);
+        el.style.zIndex = String(10 - Math.round(absRel * 3));
+        el.style.pointerEvents = absRel <= 2.15 ? 'auto' : 'none';
+        codeEl.style.opacity = absRel < 0.38 ? '1' : '0';
+      }
+    });
+
+    updateRightPanel();
+  }
+
+  function updateRightPanel() {
+    const showMap = run.macroMode === 'buy' || hudMapOpen;
+    const currIdx = run.currentStageIndex;
+    const focusedIdx = showMap ? Math.max(0, Math.min(run.stages.length - 1, Math.round(mapFocus))) : currIdx;
+    const s = run.stages[focusedIdx];
+    const snap = getStageSnapshot?.();
+    const isBossCombat = !showMap && s.type === 'boss';
+
+    if (isBossCombat && snap?.boss) {
+      const rem = visualBossHp !== null ? visualBossHp : snap.boss.hp;
+      const maxHp = visualBossMaxHp !== null ? visualBossMaxHp : snap.boss.maxHp;
+      targetIcon.style.display = 'none';
+      scoreTargetEl.innerHTML = `${Math.max(0, Math.round(rem)).toLocaleString()}<span class="hp-max-dim"> / ${maxHp.toLocaleString()}</span>`;
+    } else {
+      targetIcon.style.display = '';
+      scoreTargetEl.textContent = s.target.toLocaleString();
+    }
+
+    rightTargetVal.classList.toggle('is-boss', s.type === 'boss');
+    rightTargetVal.classList.toggle('is-preview', showMap && focusedIdx !== currIdx);
+
+    if (run.macroMode === 'buy') {
+      leftBtn.textContent = '⌖';
+      leftBtn.title = '回到當前關卡置中';
+      leftBtn.classList.toggle('at-current', focusedIdx === currIdx);
+    } else {
+      leftBtn.textContent = '◀';
+      leftBtn.title = '返回戰況';
+      leftBtn.classList.remove('at-current');
+    }
+  }
+
+  function update() {
+    const showMap = run.macroMode === 'buy' || hudMapOpen;
+    const currStage = run.getCurrentStage();
+    const snap = getStageSnapshot?.();
+    const isBoss = currStage.type === 'boss';
+    const isFever = snap?.phase === 'fever';
+    const bossCombat = isBoss && !showMap;
+    const armor = bossCombat && snap?.boss ? snap.boss.armor : 0;
+
+    hud.classList.toggle('hud-map-mode', showMap);
+    hud.classList.toggle('is-boss-combat', bossCombat);
+    hud.classList.toggle('boss-shielded', bossCombat && armor === 1);
+    hud.classList.toggle('boss-shielded-2', bossCombat && armor >= 2);
+    hud.classList.toggle('boss-fever', bossCombat && isFever);
+
+    anteTextEl.textContent = isBoss ? (currStage.bossName || '黃銅鍋爐偶') : currStage.code;
+    scoreNowEl.textContent = (snap?.score ?? 0).toLocaleString();
+
+    hpTrackEl.classList.toggle('is-boss', isBoss);
+    hpTrackEl.classList.toggle('boss-armored', isBoss && armor === 1);
+    hpTrackEl.classList.toggle('boss-armored-2', isBoss && armor >= 2);
+    hpFillEl.classList.toggle('boss', isBoss);
+
+    if (isBoss && snap?.boss) {
+      const rem = visualBossHp !== null ? visualBossHp : snap.boss.hp;
+      const maxHp = visualBossMaxHp !== null ? visualBossMaxHp : snap.boss.maxHp;
+      const pct = maxHp > 0 ? Math.max(0, Math.min(100, (rem / maxHp) * 100)) : 0;
+      hpFillEl.style.width = `${pct.toFixed(1)}%`;
+    } else {
+      const pct = currStage.target > 0
+        ? Math.max(0, Math.min(100, ((snap?.score ?? 0) / currStage.target) * 100))
+        : 0;
+      hpFillEl.style.width = `${pct.toFixed(1)}%`;
+    }
+
+    layoutArcMap(true);
+  }
+
+  function syncBossVisualHp(hp, maxHp) {
+    visualBossHp = hp;
+    visualBossMaxHp = maxHp;
+    update();
+  }
+
+  function applyVisualBossDamage(dmg) {
+    const snap = getStageSnapshot?.();
+    if (!snap?.boss) return;
+    if (visualBossHp === null) visualBossHp = snap.boss.maxHp;
+    visualBossMaxHp = snap.boss.maxHp;
+    const minHp = snap.boss.hpLocked ? 1 : 0;
+    visualBossHp = Math.max(minHp, Math.max(snap.boss.hp, visualBossHp - dmg));
+    hud.classList.remove('hit-shake');
+    void hud.offsetWidth;
+    hud.classList.add('hit-shake');
+    update();
+  }
+
+  function setMapOpen(open) {
+    hudMapOpen = Boolean(open);
+    if (hudMapOpen) mapFocus = run.currentStageIndex;
+    update();
+  }
+
+  function centerOnCurrentStage() {
+    mapFocus = run.currentStageIndex;
+    layoutArcMap(true);
+  }
+
+  function rebuild() {
+    initNodes();
+    mapFocus = run.currentStageIndex;
+    visualBossHp = null;
+    visualBossMaxHp = null;
+    update();
+  }
+
+  // Bind events
+  anteTextEl.addEventListener('click', (e) => {
+    e.stopPropagation();
+    mapFocus = run.currentStageIndex;
+    hudMapOpen = true;
+    update();
+  });
+
+  leftBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (run.macroMode === 'buy') {
+      centerOnCurrentStage();
+    } else {
+      hudMapOpen = false;
+      update();
+    }
+  });
+
+  arcStage.addEventListener('pointerdown', (e) => {
+    const showMap = run.macroMode === 'buy' || hudMapOpen;
+    if (!showMap) return;
+    arcDrag = true;
+    arcDraggingMoved = false;
+    arcStartX = e.clientX;
+    arcStartFocus = mapFocus;
+    arcRawFocus = mapFocus;
+    arcStage.classList.add('dragging');
+    try { arcStage.setPointerCapture(e.pointerId); } catch {}
+  });
+
+  arcStage.addEventListener('pointermove', (e) => {
+    if (!arcDrag) return;
+    if (e.pointerType === 'mouse' && (e.buttons & 1) === 0) {
+      endArcDrag();
+      return;
+    }
+    const dx = e.clientX - arcStartX;
+    if (Math.abs(dx) > 4) {
+      arcDraggingMoved = true;
+      clearTimeout(holdTimer);
+    }
+    const stepX = getPhoneDims().w <= 365 ? 38 : 43;
+    const raw = arcStartFocus - dx / stepX;
+    const maxI = run.stages.length - 1;
+    arcRawFocus = raw;
+    if (raw < 0) mapFocus = raw * 0.3;
+    else if (raw > maxI) mapFocus = maxI + (raw - maxI) * 0.3;
+    else mapFocus = raw - 0.19 * Math.sin(2 * Math.PI * raw);
+    layoutArcMap(false);
+  });
+
+  function endArcDrag() {
+    if (!arcDrag) return;
+    arcDrag = false;
+    arcStage.classList.remove('dragging');
+    mapFocus = Math.max(0, Math.min(run.stages.length - 1, Math.round(arcRawFocus)));
+    layoutArcMap(true);
+    setTimeout(() => { arcDraggingMoved = false; }, 0);
+  }
+  arcStage.addEventListener('pointerup', endArcDrag);
+  arcStage.addEventListener('pointercancel', endArcDrag);
+  arcStage.addEventListener('lostpointercapture', endArcDrag);
+
+  let wheelLock = 0;
+  arcStage.addEventListener('wheel', (e) => {
+    if (run.macroMode !== 'buy' && !hudMapOpen) return;
+    e.preventDefault();
+    const now = Date.now();
+    if (now - wheelLock < 120) return;
+    wheelLock = now;
+    const dir = (e.deltaY || e.deltaX) > 0 ? 1 : -1;
+    mapFocus = Math.max(0, Math.min(run.stages.length - 1, Math.round(mapFocus) + dir));
+    layoutArcMap(true);
+  }, { passive: false });
+
+  initNodes();
+
+  return {
+    update,
+    rebuild,
+    setMapOpen,
+    isMapOpen: () => hudMapOpen,
+    centerOnCurrentStage,
+    syncBossVisualHp,
+    applyVisualBossDamage,
+    layoutArcMap
+  };
+}

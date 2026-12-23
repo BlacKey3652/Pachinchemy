@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pachinchemy — 決定性物理與規則測試 (sim.test.html)</title>
+  <style>
+    body {
+      background: #121318;
+      color: #ece7dc;
+      font-family: "Segoe UI", ui-monospace, Consolas, monospace;
+      padding: 20px;
+      line-height: 1.55;
+    }
+    h1 { color: #d4a454; font-size: 20px; margin-bottom: 12px; }
+    .summary {
+      padding: 10px 14px;
+      border-radius: 8px;
+      margin-bottom: 14px;
+      font-weight: 800;
+      font-size: 14px;
+    }
+    .summary.pass { background: rgba(74, 179, 108, 0.2); border: 1px solid #59c47a; color: #a8f0bc; }
+    .summary.fail { background: rgba(227, 74, 95, 0.2); border: 1px solid #e35a6d; color: #ffb3bf; }
+    .item {
+      padding: 8px 12px;
+      margin-bottom: 6px;
+      border-radius: 6px;
+      background: #1c1f26;
+      border-left: 4px solid #666;
+      font-size: 13px;
+    }
+    .item.pass { border-left-color: #59c47a; }
+    .item.fail { border-left-color: #e35a6d; color: #ffb3bf; }
+    .detail { color: #9aa2b2; font-size: 11.5px; margin-top: 2px; }
+  </style>
+</head>
+<body>
+  <h1>Pachinchemy — 決定性模擬與規則驗收測試</h1>
+  <div id="summary" class="summary">執行中...</div>
+  <div id="results"></div>
+
+  <script type="module">
+    import { createBoard } from '../src/engine/board.js';
+    import { World } from '../src/engine/world.js';
+    import { createRng } from '../src/engine/rng.js';
+    import { CLASSIC_CABINET } from '../src/cabinets/classic.js';
+    import { createHookBus, HOOK_NAMES } from '../src/cards/hooks.js';
+    import { TUNING } from '../src/rules/tuning.js';
+    import { MID_MODIFIERS, BOSS_HAZARDS } from '../src/rules/modifiers.js';
+    import { scoreBall, applyBossDamage } from '../src/rules/scoring.js';
+    import { generateStageSlots, rollJackpotValue } from '../src/rules/fever.js';
+    import { createStageController } from '../src/rules/stage.js';
+    import { evaluateElementInteraction } from '../src/rules/element_interactions.js';
+    import { createRun } from '../src/run/run.js';
+
+    const results = [];
+    const resultsEl = document.getElementById('results');
+    const summaryEl = document.getElementById('summary');
+
+    function assert(cond, msg) {
+      if (!cond) throw new Error(msg);
+    }
+
+    function test(name, fn) {
+      try {
+        const detail = fn() || '';
+        results.push({ name, pass: true, detail });
+      } catch (err) {
+        results.push({ name, pass: false, detail: err.message });
+      }
+    }
+
+    function simulate100(seed) {
+      const board = createBoard(CLASSIC_CABINET);
+      const world = new World(board, { seed });
+      let holes = 0;
+      const slotCounts = [0, 0, 0, 0, 0];
+      const trace = [];
+
+      for (let i = 0; i < 100; i++) {
+        // Wait until launcher clears
+        let guard = 0;
+        while (!world.canLaunch() && guard < 1200) {
+          for (const ev of world.stepFixed(4)) {
+            if (ev.type === 'hole') { holes++; trace.push(`H:${ev.ballId}`); }
+            if (ev.type === 'score') { slotCounts[ev.group]++; trace.push(`S:${ev.ballId}:${ev.group}`); }
+          }
+          guard++;
+        }
+        const power = ((i * 17) % 95) / 100 + 0.05;
+        world.launchLead(power, { base: 1 });
+        for (const ev of world.stepFixed(48)) {
+          if (ev.type === 'hole') { holes++; trace.push(`H:${ev.ballId}`); }
+          if (ev.type === 'score') { slotCounts[ev.group]++; trace.push(`S:${ev.ballId}:${ev.group}`); }
+        }
+      }
+
+      let tail = 0;
+      while (world.hasActiveBalls() && tail < 15000) {
+        for (const ev of world.stepFixed(4)) {
+          if (ev.type === 'hole') { holes++; trace.push(`H:${ev.ballId}`); }
+          if (ev.type === 'score') { slotCounts[ev.group]++; trace.push(`S:${ev.ballId}:${ev.group}`); }
+        }
+        tail++;
+      }
+
+      return { holes, slotCounts, remaining: world.getActiveCount(), hash: trace.join('|') };
+    }
+
+    // Test 1: Deterministic 100-ball physics simulation
+    test('M0 物理決定性（同種子 100 顆鉛彈結果完全一致，異種子不同）', () => {
+      const a = simulate100(123456);
+      const b = simulate100(123456);
+      const c = simulate100(654321);
+      assert(a.remaining === 0, `仍有 ${a.remaining} 顆球未落定`);
+      assert(a.hash === b.hash, '相同種子事件序列不一致');
+      assert(a.holes === b.holes && JSON.stringify(a.slotCounts) === JSON.stringify(b.slotCounts), '相同種子統計不一致');
+      assert(a.hash !== c.hash, '不同種子不應產出完全相同序列');
+      return `進洞=${a.holes}, 槽位分布=[${a.slotCounts.join(',')}], 總事件簽名長度=${a.hash.length}`;
+    });
+
+    // Test 2: Launch track clearance across powers 0.05 .. 1.00
+    test('發射軌道健檢（力道 5% / 25% / 50% / 75% / 100% 皆可正常出軌落定）', () => {
+      const powers = [0.05, 0.25, 0.50, 0.75, 1.00];
+      const details = [];
+      for (const p of powers) {
+        const board = createBoard(CLASSIC_CABINET);
+        const world = new World(board, { seed: 42 });
+        const ball = world.launchLead(p, { base: 1 });
+        assert(ball !== null, `power=${p} 無法發射`);
+        let settled = false;
+        for (let t = 0; t < 12000; t++) {
+          const evs = world.stepFixed(4);
+          if (evs.some((e) => e.type === 'hole' || e.type === 'score')) {
+            settled = true;
+            details.push(`${Math.round(p * 100)}%:OK(${t * 4}t)`);
+            break;
+          }
+        }
+        assert(settled, `power=${p} 超過上限時間仍未進洞或落槽（可能卡球）`);
+      }
+      return details.join(', ');
+    });
+
+    // Test 3: Scoring pipeline & Boss armor/lock rules
+    test('計分管線與 Boss 裝甲/鎖血規則', () => {
+      const ctxBase = {
+        params: { base: { ...TUNING.BASE_SCORES }, comboBase: 1.1, waveBase: 1.1, machineMult: 1.0 },
+        phase: 'fever',
+        wave: 2,
+        combo: 2,
+        slotPotionBonus: [2, 0, 0, 0, 0],
+        highFeverSlotMult: 2.0,
+        lockWaveMultOne: false
+      };
+      // core(10) * (baseSlot(5)+potion(2))*highFever(2) * combo(1.1) * wave(1.1) = 169.4 -> 169
+      const r1 = scoreBall({ kind: 'core', base: 10, tempMult: 1 }, { group: 0, baseValue: 5, isNullAlchemy: false }, ctxBase);
+      assert(r1.score === 169, `預期 169，實得 ${r1.score}`);
+
+      // null_alchemy overrides minimum 1
+      const rNull = scoreBall({ kind: 'core', base: 10, tempMult: 1 }, { group: 0, baseValue: 50, isNullAlchemy: true }, ctxBase);
+      assert(rNull.score === 0, `歸零槽預期 0，實得 ${rNull.score}`);
+
+      // Minimum 1-point guarantee
+      const rMin = scoreBall({ kind: 'lead', base: 0.1, tempMult: 1 }, { group: 1, baseValue: 1, isNullAlchemy: false }, { ...ctxBase, phase: 'launch', combo: 1, highFeverSlotMult: 1 });
+      assert(rMin.score === 1, `保底 1 分預期 1，實得 ${rMin.score}`);
+
+      // Boss armor 2 layers (0.5x), 1 layer (0.8x), 0 layers (1.0x) + independent 1 HP lock
+      const d2 = applyBossDamage(100, { hp: 30, maxHp: 100, armor: 2, hpLocked: true });
+      assert(d2.damage === 50 && d2.newHp === 1, `2層裝甲鎖血異常: ${JSON.stringify(d2)}`);
+      const d1 = applyBossDamage(100, { hp: 200, maxHp: 200, armor: 1, hpLocked: true });
+      assert(d1.damage === 80 && d1.newHp === 120, `1層裝甲異常: ${JSON.stringify(d1)}`);
+      const d0 = applyBossDamage(100, { hp: 50, maxHp: 200, armor: 0, hpLocked: false });
+      assert(d0.damage === 100 && d0.newHp === 0, `0層破防異常: ${JSON.stringify(d0)}`);
+      return `score=${r1.score}, null=${rNull.score}, min=${rMin.score}, boss=[50/80/100]`;
+    });
+
+    // Test 4: Mid modifiers (8, excluding forbidden_sage) & Boss hazards (all 7)
+    test('中關干擾（8項，跳過禁忌賢者）與 Boss 干擾（全部7項）規則驗證', () => {
+      assert(MID_MODIFIERS.length === 8, `預期 8 項中關干擾，實得 ${MID_MODIFIERS.length}`);
+      assert(!MID_MODIFIERS.some((m) => m.key === 'forbidden_sage'), '中關干擾不應包含 forbidden_sage');
+      assert(BOSS_HAZARDS.length === 7, `預期 7 項 Boss 干擾，實得 ${BOSS_HAZARDS.length}`);
+
+      const run = createRun({ seed: 999 });
+      const checkStage = (idx, modKey) => {
+        run.setStageModifier(idx, modKey);
+        const board = createBoard(CLASSIC_CABINET);
+        const world = new World(board, { seed: 999 });
+        const hookBus = createHookBus(() => run.equippedCards, (i) => st.isSlotSealed(i));
+        const st = createStageController({ world, run, stageDef: run.stages[idx], hookBus, rng: createRng(999) });
+        return { st, world, board, hookBus };
+      };
+
+      assert(checkStage(2, 'reduced_ration').st.params.leadBallCount === 17, 'reduced_ration 應為 17 顆');
+      assert(checkStage(2, 'cool_down').st.params.waveBase === 1.05, 'cool_down waveBase 應為 1.05');
+      assert(checkStage(2, 'alchemy_loss').st.params.goldPerRedStone === 15, 'alchemy_loss 應為 15 金產石');
+      assert(checkStage(2, 'inefficient_recipe').st.params.furnaceGoldOut === 2, 'inefficient_recipe 應吐 2 金');
+      assert(Math.abs(checkStage(2, 'narrow_furnace').st.world.furnace.scale - 0.9) < 1e-6, 'narrow_furnace 應 ×0.9');
+      assert(checkStage(2, 'rusty_valve').st.world.valves[0].rusty === true, 'rusty_valve 應設閥門鏽死');
+      assert(checkStage(2, 'must_fever').st.params.mustFever === true, 'must_fever 應啟用強制狂熱');
+      const sealed = checkStage(2, 'sealed_slot');
+      assert(sealed.st.state.sealedSlotIndex >= 0 && sealed.st.state.sealedSlotIndex < 5, 'sealed_slot 應隨機封 0..4');
+
+      // Boss hazards
+      assert(Math.abs(checkStage(14, 'narrow_furnace_large').st.world.furnace.scale - 0.8) < 1e-6, 'narrow_furnace_large 應 ×0.8');
+      assert(checkStage(14, 'gold_devourer').st.params.furnaceGoldOut === 0, 'gold_devourer 應吐 0 金');
+      assert(checkStage(14, 'sage_gaze').st.params.stageRedStoneCap === null, 'sage_gaze 應取消紅石上限');
+      assert(checkStage(14, 'reinforced_armor').st.state.boss.armor === 2, 'reinforced_armor 應 2 層裝甲');
+
+      const dbSlots = generateStageSlots('fever', 1, [false, false, false, false, false], createRng(7), { doubleBurst: true });
+      const distinctBurstGroups = new Set(dbSlots.burstHalves.map((h) => Math.floor(h / 2)));
+      assert(distinctBurstGroups.size === 2, `double_burst 應有 2 個獨立爆爐大槽，實得 ${distinctBurstGroups.size}`);
+
+      const cryoSlots = generateStageSlots('fever', 1, [false, false, false, false, false], createRng(11), { cryoRun: true });
+      const burstG = Math.floor(cryoSlots.burstHalves[0] / 2);
+      assert(Math.abs(burstG - cryoSlots.jackpotGroup) === 1, `cryo_run 爆爐槽 (${burstG}) 應緊鄰大獎槽 (${cryoSlots.jackpotGroup})`);
+
+      const nullSlots = generateStageSlots('launch', 0, [false, false, false, false, false], createRng(5), { nullAlchemy: true });
+      assert(nullSlots.halves[0].isNullAlchemy && nullSlots.halves[1].isNullAlchemy && nullSlots.halves[8].isNullAlchemy && nullSlots.halves[9].isNullAlchemy, 'null_alchemy 應歸零 0,1,8,9');
+
+      return '8 中關干擾 + 7 Boss 干擾全部通過';
+    });
+
+    // Test 5: Full stage flow + 18 hook bus + fastForwardFever + empty element_interactions
+    test('完整單關流程、事件鉤子（含封印跳過）與 Skip 高速模擬 + element_interactions 空接口', () => {
+      assert(HOOK_NAMES.length === 18, `應有 18 個事件鉤子，實得 ${HOOK_NAMES.length}`);
+      assert(evaluateElementInteraction('fire', {}, {}) === null, 'element_interactions.js 必須維持空接口回傳 null');
+
+      const run = createRun({ seed: 2026 });
+      const seenHooks = new Set();
+      let sealedHitCount = 0;
+
+      const spyCard = {
+        id: 'spy',
+        hooks: Object.fromEntries(HOOK_NAMES.map((h) => [h, () => seenHooks.add(h)]))
+      };
+      const sealedSpy = {
+        id: 'sealed_spy',
+        hooks: Object.fromEntries(HOOK_NAMES.map((h) => [h, () => { sealedHitCount++; }]))
+      };
+      run.equippedCards = [spyCard, sealedSpy, null, null, null];
+
+      const board = createBoard(CLASSIC_CABINET);
+      const world = new World(board, { seed: 2026 });
+      const hookBus = createHookBus(() => run.equippedCards, (i) => i === 1);
+      const st = createStageController({ world, run, stageDef: run.stages[0], hookBus, rng: createRng(2026) });
+
+      st.startLaunch(0.6);
+      let steps = 0;
+      while (st.state.phase !== 'settle' && st.state.phase !== 'fever' && steps < 60 * 120) {
+        st.tick(1 / 60);
+        steps++;
+      }
+      if (st.state.phase === 'fever') {
+        st.fastForwardFever();
+      }
+      assert(st.state.phase === 'settle', `預期進入 settle，實得 ${st.state.phase}`);
+      assert(st.state.settlement?.proceedAllowed === true, '原型未達標也應強制放行通關');
+      assert(sealedHitCount === 0, '被封印的卡槽不應觸發鉤子');
+      for (const req of ['onStageStart', 'onLaunch', 'onPinHit', 'onCatalystEnd', 'onSlotScore', 'onStageClear']) {
+        assert(seenHooks.has(req), `缺少預期鉤子: ${req}`);
+      }
+      return `結算分數=${st.state.score}, 實際達標=${st.state.settlement.actualCleared}, 觸發鉤子=${Array.from(seenHooks).join(', ')}`;
+    });
+
+    // Test 6: Boss Phase 2 all-in red stone currency + Phase 3 unlock
+    test('尾關 Boss 自動梭哈機台外賢者石與破甲/鎖血解鎖', () => {
+      const run = createRun({ seed: 777 });
+      run.setStageModifier(14, 'reinforced_armor');
+      run.redStoneCurrency = 4;
+      const board = createBoard(CLASSIC_CABINET);
+      const world = new World(board, { seed: 777 });
+      const hookBus = createHookBus(() => run.equippedCards, () => false);
+      const st = createStageController({ world, run, stageDef: run.stages[14], hookBus, rng: createRng(777) });
+
+      assert(st.state.boss.armor === 2 && st.state.boss.hpLocked === true, '強化裝甲 Boss 初始應 2 層裝甲且鎖血');
+      st.debugJumpPhase('catalyst');
+      assert(run.redStoneCurrency === 0, '非賢者凝視時應自動梭哈機台外賢者石');
+      assert(st.state.bossAllInAmount === 4 && st.state.catalystTotal === 5, `預期總投放 1+4=5，實得 ${st.state.catalystTotal}`);
+      st.debugJumpPhase('fever');
+      assert(st.state.boss.hpLocked === false, '進入 Phase 3 必須解鎖 1 HP 鎖血');
+      return `梭哈=${st.state.bossAllInAmount}, 總催化=${st.state.catalystTotal}, P3鎖血=${st.state.boss.hpLocked}`;
+    });
+
+    // Render report
+    let passed = 0;
+    for (const r of results) {
+      if (r.pass) passed++;
+      const div = document.createElement('div');
+      div.className = `item ${r.pass ? 'pass' : 'fail'}`;
+      div.innerHTML = `<strong>${r.pass ? 'PASS' : 'FAIL'}</strong> — ${r.name}<div class="detail">${r.detail}</div>`;
+      resultsEl.appendChild(div);
+    }
+    const allPass = passed === results.length;
+    summaryEl.className = `summary ${allPass ? 'pass' : 'fail'}`;
+    summaryEl.textContent = allPass
+      ? `✅ 全部通過：${passed} / ${results.length}`
+      : `❌ 測試失敗：${passed} / ${results.length} 通過`;
+    document.body.dataset.testStatus = allPass ? 'PASS' : 'FAIL';
+  </script>
+</body>
+</html>

@@ -1,0 +1,280 @@
+/**
+ * Modals & overlays:
+ * 1. Unified near-fullscreen large inspection card (long-press stage orb / modifier)
+ * 2. Stage settlement modal (shows actual pass/fail + prototype forced clear)
+ * 3. 15-stage run summary modal
+ * 4. Top-right ☰ menu with mute toggle + prototype Debug Panel & rolling hook log
+ */
+import { BOSS_HAZARDS, MID_MODIFIERS } from '../rules/modifiers.js';
+
+export function createOverlays({
+  run,
+  synth,
+  hookBus,
+  onProceedNextShop,
+  onRestartRun,
+  debugActions
+}) {
+  const inspectBackdrop = document.getElementById('inspectBackdrop');
+  const inspectCard = document.getElementById('inspectCard');
+  const inspectBadge = document.getElementById('inspectBadge');
+  const inspectArt = document.getElementById('inspectArt');
+  const inspectTitle = document.getElementById('inspectTitle');
+  const inspectSub = document.getElementById('inspectSub');
+  const inspectDesc = document.getElementById('inspectDesc');
+
+  const settleModal = document.getElementById('settleModal');
+  const settleCard = document.getElementById('settleCard');
+  const summaryModal = document.getElementById('summaryModal');
+  const summaryCard = document.getElementById('summaryCard');
+  const menuModal = document.getElementById('menuModal');
+  const menuCard = document.getElementById('menuCard');
+  const btnHudMenu = document.getElementById('btnHudMenu');
+
+  inspectBackdrop.addEventListener('click', () => inspectBackdrop.classList.remove('show'));
+  menuModal.addEventListener('click', (e) => {
+    if (e.target === menuModal) closeMenu();
+  });
+  btnHudMenu.addEventListener('click', (e) => {
+    e.stopPropagation();
+    openMenu();
+  });
+
+  function openStageInspect(stageDef) {
+    const isHazard = stageDef.type === 'mid' || stageDef.type === 'boss';
+    inspectCard.className = `inspect-card${isHazard ? ' type-hazard' : ''}`;
+    const kindLbl = stageDef.type === 'boss' ? 'Boss 干擾' : stageDef.type === 'mid' ? '中關干擾' : '一般小關';
+    inspectBadge.textContent = `${stageDef.code}・${kindLbl}`;
+    inspectArt.textContent = stageDef.modifier?.icon || (stageDef.type === 'boss' ? '👑' : '⚪');
+    inspectTitle.textContent = stageDef.modifier?.name || (stageDef.type === 'boss' ? stageDef.bossName : `${stageDef.code} 一般關`);
+    inspectSub.textContent = stageDef.type === 'boss'
+      ? `Boss 血量 ${stageDef.target.toLocaleString()}`
+      : `🎯 目標 ${stageDef.target.toLocaleString()}`;
+    inspectDesc.textContent = stageDef.modifier?.desc || '無額外干擾規則，以分數達標為主。';
+    inspectBackdrop.classList.add('show');
+  }
+
+  function showSettlement(settlement, isFinalStage) {
+    const statusCls = settlement.actualCleared ? 'ok' : 'forced';
+    const statusTxt = settlement.actualCleared
+      ? `✅ ${settlement.stageCode} 達標通關！`
+      : `⚠️ ${settlement.stageCode} 未達標（原型強制通關）`;
+
+    const reasonsHtml = settlement.failReasons.length
+      ? `<div class="settle-reasons">${settlement.failReasons.map((r) => `• ${r}`).join('<br/>')}</div>`
+      : '';
+
+    const mainMetric = settlement.stageType === 'boss'
+      ? `<div class="settle-stat"><span class="lbl">Boss 剩餘血量</span><span class="val">${settlement.bossRemaining.toLocaleString()}</span></div>`
+      : `<div class="settle-stat"><span class="lbl">本關得分 / 目標</span><span class="val">${settlement.score.toLocaleString()} / ${settlement.target.toLocaleString()}</span></div>`;
+
+    settleCard.innerHTML = `
+      <div class="modal-hdr">
+        <div class="modal-title">${settlement.stageCode} 結算</div>
+      </div>
+      <div class="settle-status ${statusCls}">${statusTxt}</div>
+      ${reasonsHtml}
+      <div class="settle-grid">
+        ${mainMetric}
+        <div class="settle-stat"><span class="lbl">狂熱波次</span><span class="val">${settlement.feverWaves > 0 ? `W${settlement.feverWaves}${settlement.highFever ? '（高級）' : ''}` : '未進入'}</span></div>
+        <div class="settle-stat"><span class="lbl">拾取金彈 / 過關獎勵</span><span class="val">+${settlement.goldEarned} / +${settlement.clearGold}</span></div>
+        <div class="settle-stat"><span class="lbl">轉化機台外賢者石</span><span class="val">+${settlement.currencyStonesGained}</span></div>
+      </div>
+      <button class="shop-act-btn primary" id="btnSettleNext" type="button" style="width:100%;">
+        ${isFinalStage ? '🏆 查看整局總結' : '▶ 前往下一關商店'}
+      </button>
+    `;
+
+    settleCard.querySelector('#btnSettleNext')?.addEventListener('click', () => {
+      settleModal.classList.remove('show');
+      onProceedNextShop?.();
+    });
+    settleModal.classList.add('show');
+  }
+
+  function showRunSummary(summary) {
+    const rowsHtml = summary.history.map((h) => `
+      <div class="summary-row">
+        <strong>${h.stageCode}</strong>
+        <span>${h.score.toLocaleString()} / ${h.target.toLocaleString()}</span>
+        <span>${h.feverWaves ? `W${h.feverWaves}` : '—'}</span>
+        <span class="${h.actualCleared ? 'tag-ok' : 'tag-pass'}">${h.actualCleared ? '達標' : '放行'}</span>
+      </div>
+    `).join('');
+
+    summaryCard.innerHTML = `
+      <div class="modal-hdr">
+        <div class="modal-title">🏆 15 關整局總結</div>
+      </div>
+      <div class="settle-grid">
+        <div class="settle-stat"><span class="lbl">總累積得分</span><span class="val">${summary.totalScore.toLocaleString()}</span></div>
+        <div class="settle-stat"><span class="lbl">實際達標關數</span><span class="val">${summary.actualClearedCount} / ${summary.totalStages}</span></div>
+        <div class="settle-stat" style="grid-column:span 2;"><span class="lbl">隨機種子 (Seed)</span><span class="val" style="font-size:12px;">${summary.seed}</span></div>
+      </div>
+      <div class="summary-list">${rowsHtml}</div>
+      <button class="shop-act-btn primary" id="btnRestartRun" type="button" style="width:100%;">↻ 再來一局</button>
+    `;
+    summaryCard.querySelector('#btnRestartRun')?.addEventListener('click', () => {
+      summaryModal.classList.remove('show');
+      onRestartRun?.();
+    });
+    summaryModal.classList.add('show');
+  }
+
+  function renderHookLogText() {
+    const log = hookBus.getLog().slice(-30).reverse();
+    if (!log.length) return '尚無鉤子事件紀錄';
+    return log.map((e) => `#${e.seq} [${e.phase}] ${e.hook} ${e.summary}`).join('\n');
+  }
+
+  function openMenu() {
+    const currStage = run.getCurrentStage();
+    const stageOptions = run.stages.map((s) =>
+      `<option value="${s.index}" ${s.index === run.currentStageIndex ? 'selected' : ''}>${s.code} (${s.type === 'boss' ? 'Boss' : s.type === 'mid' ? '中關' : '小關'}${s.modifier ? `・${s.modifier.name}` : ''})</option>`
+    ).join('');
+
+    const modPool = currStage.type === 'boss' ? BOSS_HAZARDS : currStage.type === 'mid' ? MID_MODIFIERS : [];
+    const modOptions = modPool.map((m) =>
+      `<option value="${m.key}" ${currStage.modifier?.key === m.key ? 'selected' : ''}>${m.icon} ${m.name}</option>`
+    ).join('');
+
+    menuCard.innerHTML = `
+      <div class="modal-hdr">
+        <div class="modal-title">☰ 選單 / 原型除錯</div>
+        <button class="modal-close" id="btnMenuClose" type="button">關閉</button>
+      </div>
+
+      <div class="dbg-row">
+        <button class="dbg-btn ${!synth.isMuted() ? 'active' : ''}" id="btnMuteToggle" type="button">
+          ${synth.isMuted() ? '🔇 音效：關' : '🔊 音效：開'}
+        </button>
+        <button class="dbg-btn" id="btnSeedCopy" type="button">Seed: ${run.seed}</button>
+      </div>
+
+      <div class="dbg-section">
+        <div class="dbg-lbl">跳轉關卡（立即進入 P0）</div>
+        <div class="dbg-row">
+          <select class="dbg-select" id="dbgStageSelect">${stageOptions}</select>
+          <button class="dbg-btn active" id="btnJumpStage" type="button">跳關</button>
+        </div>
+      </div>
+
+      <div class="dbg-section">
+        <div class="dbg-lbl">當前關卡階段 / 狂熱</div>
+        <div class="dbg-row">
+          <button class="dbg-btn" data-phase="ready" type="button">P0 投料</button>
+          <button class="dbg-btn" data-phase="catalyst" type="button">P2 催化</button>
+          <button class="dbg-btn" data-phase="fever" type="button">P3 狂熱</button>
+          <button class="dbg-btn" data-phase="settle" type="button">結算</button>
+          <button class="dbg-btn" id="btnToggleHighFever" type="button">切換高級狂熱</button>
+        </div>
+      </div>
+
+      <div class="dbg-section">
+        <div class="dbg-lbl">資源調整</div>
+        <div class="dbg-row">
+          <button class="dbg-btn" id="btnAddGold" type="button">金彈 +20</button>
+          <button class="dbg-btn" id="btnAddStageStone" type="button">機台內石 +1</button>
+          <button class="dbg-btn" id="btnAddCurrStone" type="button">機台外石 +2</button>
+          <button class="dbg-btn" id="btnAddScore" type="button">分數 +500</button>
+        </div>
+      </div>
+
+      ${modPool.length ? `
+      <div class="dbg-section">
+        <div class="dbg-lbl">指定本關干擾（立即重設 P0）</div>
+        <div class="dbg-row">
+          <select class="dbg-select" id="dbgModSelect">${modOptions}</select>
+          <button class="dbg-btn" id="btnApplyMod" type="button">套用</button>
+        </div>
+      </div>` : ''}
+
+      <div class="dbg-section">
+        <div class="dbg-lbl">指定種子重開</div>
+        <div class="dbg-row">
+          <input class="dbg-input" id="dbgSeedInput" type="text" placeholder="輸入數字或文字種子" value="${run.seed}" />
+          <button class="dbg-btn warn" id="btnRestartSeed" type="button">重開</button>
+        </div>
+      </div>
+
+      <div class="dbg-section">
+        <div class="dbg-lbl">事件鉤子 Log（最新 30 筆）</div>
+        <div class="dbg-log" id="dbgHookLog">${renderHookLogText()}</div>
+      </div>
+    `;
+
+    menuCard.querySelector('#btnMenuClose')?.addEventListener('click', closeMenu);
+    menuCard.querySelector('#btnMuteToggle')?.addEventListener('click', () => {
+      synth.setMuted(!synth.isMuted());
+      openMenu();
+    });
+    menuCard.querySelector('#btnSeedCopy')?.addEventListener('click', () => {
+      navigator.clipboard?.writeText(String(run.seed)).catch(() => {});
+    });
+    menuCard.querySelector('#btnJumpStage')?.addEventListener('click', () => {
+      const idx = Number(menuCard.querySelector('#dbgStageSelect').value);
+      closeMenu();
+      debugActions.jumpToStage(idx);
+    });
+    menuCard.querySelectorAll('[data-phase]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const p = btn.dataset.phase;
+        closeMenu();
+        debugActions.jumpToPhase(p);
+      });
+    });
+    menuCard.querySelector('#btnToggleHighFever')?.addEventListener('click', () => {
+      debugActions.toggleHighFever();
+      closeMenu();
+    });
+    menuCard.querySelector('#btnAddGold')?.addEventListener('click', () => {
+      debugActions.addGold(20);
+      openMenu();
+    });
+    menuCard.querySelector('#btnAddStageStone')?.addEventListener('click', () => {
+      debugActions.addStageStone(1);
+      openMenu();
+    });
+    menuCard.querySelector('#btnAddCurrStone')?.addEventListener('click', () => {
+      debugActions.addCurrStone(2);
+      openMenu();
+    });
+    menuCard.querySelector('#btnAddScore')?.addEventListener('click', () => {
+      debugActions.addScore(500);
+      openMenu();
+    });
+    menuCard.querySelector('#btnApplyMod')?.addEventListener('click', () => {
+      const key = menuCard.querySelector('#dbgModSelect').value;
+      closeMenu();
+      debugActions.applyModifier(key);
+    });
+    menuCard.querySelector('#btnRestartSeed')?.addEventListener('click', () => {
+      const val = menuCard.querySelector('#dbgSeedInput').value.trim();
+      closeMenu();
+      onRestartRun?.(val || undefined);
+    });
+
+    menuModal.classList.add('show');
+  }
+
+  function closeMenu() {
+    menuModal.classList.remove('show');
+  }
+
+  function hideAll() {
+    inspectBackdrop.classList.remove('show');
+    settleModal.classList.remove('show');
+    summaryModal.classList.remove('show');
+    menuModal.classList.remove('show');
+  }
+
+  return {
+    openStageInspect,
+    showSettlement,
+    showRunSummary,
+    openMenu,
+    closeMenu,
+    hideAll,
+    isMenuOpen: () => menuModal.classList.contains('show')
+  };
+}

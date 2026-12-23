@@ -1,0 +1,483 @@
+/**
+ * Pachinchemy Prototype Entry Point (15-stage Prima Materia cabinet, no cards, all hooks active).
+ */
+import { createBoard } from './engine/board.js';
+import { World } from './engine/world.js';
+import { CLASSIC_CABINET } from './cabinets/classic.js';
+import { createHookBus } from './cards/hooks.js';
+import { createStageController } from './rules/stage.js';
+import { createRun } from './run/run.js';
+import { createSynth } from './audio/synth.js';
+import { createBoardPainter } from './render/board-painter.js';
+import { createEffects } from './render/effects.js';
+import { createHudController } from './ui/hud.js';
+import { createStatusBarController } from './ui/status-bar.js';
+import { createDockController } from './ui/dock.js';
+import { createLaunchControl } from './ui/launch-control.js';
+import { createShopView } from './ui/shop-view.js';
+import { createOverlays } from './ui/overlays.js';
+
+const phoneScreen = document.getElementById('phoneScreen');
+const phoneShell = document.getElementById('phoneShell');
+const boardCanvas = document.getElementById('boardCanvas');
+const shopLayer = document.getElementById('shopLayer');
+const btnSkip = document.getElementById('btnSkip');
+const speedBadge = document.getElementById('speedBadge');
+const pauseBadge = document.getElementById('pauseBadge');
+const toastEl = document.getElementById('toast');
+
+let run = createRun({ cabinet: CLASSIC_CABINET });
+let board = createBoard(CLASSIC_CABINET);
+let world = new World(board, { seed: run.seed });
+const synth = createSynth();
+
+let stage = null;
+let drawerOpen = true; // Buy phase defaults to Shop open
+let pausedByDrawer = false;
+let fast2x = false;
+let toastTimer = null;
+
+function showToast(msg, ms = 1800) {
+  toastEl.textContent = msg;
+  toastEl.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toastEl.classList.remove('show'), ms);
+}
+
+function getPhoneScale() {
+  if (window.innerWidth <= 520) return 1;
+  return parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--phone-scale')) || 1;
+}
+
+function getPhoneDims() {
+  if (window.innerWidth <= 520) {
+    return { w: window.innerWidth, h: 70 };
+  }
+  return { w: 390, h: 70 };
+}
+
+function autoScalePhone() {
+  if (window.innerWidth <= 520) {
+    document.documentElement.style.setProperty('--phone-scale', '1');
+    return;
+  }
+  const availH = window.innerHeight - 24;
+  const availW = window.innerWidth - 24;
+  const s = Math.min(1.0, availH / 864, availW / 410);
+  document.documentElement.style.setProperty('--phone-scale', Math.max(0.5, s).toFixed(3));
+}
+
+const hookBus = createHookBus(
+  () => run.equippedCards,
+  (idx) => stage?.isSlotSealed(idx) ?? false
+);
+
+const painter = createBoardPainter(boardCanvas, board);
+
+const hud = createHudController({
+  run,
+  onInspectStage: (s) => overlays.openStageInspect(s),
+  getPhoneDims,
+  getStageSnapshot: () => stage?.state ?? null
+});
+
+const statusBar = createStatusBarController({ getPhoneDims });
+
+const effects = createEffects({
+  onBossBeamHit: (dmg) => {
+    hud.applyVisualBossDamage(dmg);
+    synth.bossHit();
+  }
+});
+
+const overlays = createOverlays({
+  run,
+  synth,
+  hookBus,
+  onProceedNextShop: () => {
+    const hasMore = run.advanceToNextShop();
+    if (!hasMore) {
+      overlays.showRunSummary(run.getSummary());
+      return;
+    }
+    enterBuyPhase();
+  },
+  onRestartRun: (seed) => restartRun(seed),
+  debugActions: {
+    jumpToStage(idx) {
+      run.jumpToStage(idx);
+      enterPlayStage();
+      showToast(`已跳至 ${run.getCurrentStage().code}`);
+    },
+    jumpToPhase(phase) {
+      if (run.macroMode !== 'play') enterPlayStage();
+      stage.debugJumpPhase(phase);
+      if (phase === 'settle' && stage.state.settlement) {
+        overlays.showSettlement(stage.state.settlement, run.currentStageIndex === 14);
+      }
+      effects.clear();
+      if (stage.state.boss) hud.syncBossVisualHp(stage.state.boss.hp, stage.state.boss.maxHp);
+      syncUI();
+    },
+    toggleHighFever() {
+      if (!stage) return;
+      const hf = stage.debugToggleHighFever();
+      if (hf) synth.highFeverAwaken();
+      showToast(hf ? '已開啟高級鍊成狂熱' : '已關閉高級鍊成狂熱');
+      syncUI();
+    },
+    addGold(n) {
+      run.gold += n;
+      syncUI();
+    },
+    addStageStone(n) {
+      if (!stage) return;
+      stage.economy.state.stageRedStone += n;
+      syncUI();
+    },
+    addCurrStone(n) {
+      run.redStoneCurrency += n;
+      syncUI();
+    },
+    addScore(n) {
+      if (!stage) return;
+      stage.state.score += n;
+      if (stage.state.boss) {
+        stage.state.boss.hp = Math.max(stage.state.boss.hpLocked ? 1 : 0, stage.state.boss.hp - n);
+        hud.syncBossVisualHp(stage.state.boss.hp, stage.state.boss.maxHp);
+      }
+      syncUI();
+    },
+    applyModifier(key) {
+      run.setStageModifier(run.currentStageIndex, key);
+      enterPlayStage();
+      showToast(`已套用干擾並重設 ${run.getCurrentStage().code}`);
+    }
+  }
+});
+
+const shopView = createShopView({
+  onEnterStage: () => enterPlayStage(),
+  onPreviewBoard: () => setDrawerOpen(false),
+  onInspectStage: (s) => overlays.openStageInspect(s)
+});
+
+const launchControl = createLaunchControl({
+  isP0Active: () => run.macroMode === 'play' && stage?.state.phase === 'ready' && !drawerOpen,
+  getPhoneScale,
+  onPullStart: () => {
+    synth.unlock();
+    if (hud.isMapOpen()) hud.setMapOpen(false);
+  },
+  onRatchetTick: (pct) => synth.tick(pct),
+  onFire: (power) => {
+    if (!stage) return;
+    if (stage.startLaunch(power)) {
+      synth.launch();
+      showToast(`以 ${Math.round(power * 100)}% 力道發射！`);
+      syncUI();
+    }
+  }
+});
+
+const dock = createDockController({
+  run,
+  statusBar,
+  canSlideDrawer: () => {
+    if (run.macroMode === 'buy') return true;
+    return stage?.state.phase !== 'ready';
+  },
+  isDrawerOpen: () => drawerOpen,
+  setDrawerOpen: (open) => setDrawerOpen(open),
+  onDragPauseChange: (paused) => {
+    pausedByDrawer = paused;
+    pauseBadge.classList.toggle('show', paused && run.macroMode === 'play');
+  },
+  getDragLockUntil: () => launchControl.state.dragLockUntil
+});
+
+shopView.bindCallbacks({
+  onReturnShop: () => setDrawerOpen(true),
+  onCloseBackpack: () => setDrawerOpen(false)
+});
+
+function handleVisualEvent(ev) {
+  switch (ev.type) {
+    case 'launch':
+      synth.launch();
+      break;
+    case 'pinHit':
+      synth.pinHit(ev.impact);
+      break;
+    case 'padHit':
+      synth.padHit();
+      break;
+    case 'valveOpen':
+      synth.valveOpen();
+      showToast('蒸氣閥門開啟！');
+      break;
+    case 'furnaceEnter':
+      synth.furnaceEnter();
+      effects.addFurnaceRipple(world.furnace.x, world.furnace.y);
+      break;
+    case 'goldScored':
+      synth.goldDrop();
+      break;
+    case 'stoneProduced':
+      showToast(`賢者之石 +${ev.count}`);
+      break;
+    case 'currencyStoneGained':
+      showToast('機台外賢者之石 +1');
+      break;
+    case 'armorBreak':
+      synth.armorBreak();
+      showToast(ev.armor === 0 ? 'Boss 裝甲完全擊碎！' : `Boss 破甲！剩餘 ${ev.armor} 層`);
+      hud.update();
+      break;
+    case 'bossBreak':
+      showToast('Boss 鎖血已解除！');
+      hud.update();
+      break;
+    case 'highFeverAwaken':
+      synth.highFeverAwaken();
+      showToast('✨ 高級鍊成狂熱覺醒！');
+      break;
+    case 'burstHit':
+      synth.burstHit();
+      effects.addBurstEffect(ev.x, ev.y);
+      showToast('💥 命中爆爐口！');
+      break;
+    case 'slotScore': {
+      const color = ev.isNullAlchemy
+        ? '#8b909e'
+        : ev.isBurst
+          ? '#ff7c8c'
+          : ev.highFever
+            ? '#ffe582'
+            : ev.ballKind === 'gold'
+              ? '#ffd866'
+              : ev.ballKind === 'core'
+                ? '#ff9d5c'
+                : '#f5efe0';
+      effects.addScorePopup({
+        x: ev.x,
+        y: ev.y,
+        text: ev.isNullAlchemy ? '0' : `+${ev.score}${ev.combo > 1 ? ` (${ev.combo})` : ''}`,
+        color,
+        size: ev.score >= 100 ? 18 : 14,
+        combo: ev.combo
+      });
+      synth.slotScore(ev.score, ev.combo, ev.highFever);
+      if (stage.state.isBoss && ev.damage > 0) {
+        effects.addBossBeam({
+          x: ev.x,
+          y: ev.y,
+          damage: ev.damage,
+          color: ev.highFever ? '#ffe582' : '#ff7b54'
+        });
+      }
+      break;
+    }
+    case 'phaseChange':
+      if (ev.phase === 'catalyst' && ev.extra > 0) {
+        showToast(`Boss 戰：機台外賢者之石 +${ev.extra} 全部投入！`, 2400);
+      }
+      syncUI();
+      break;
+    case 'stageSettle':
+      synth.stageClear();
+      if (stage.state.boss) hud.syncBossVisualHp(stage.state.boss.hp, stage.state.boss.maxHp);
+      syncUI();
+      overlays.showSettlement(ev, run.currentStageIndex === 14);
+      break;
+  }
+}
+
+function buildStageInstance() {
+  const stageDef = run.getCurrentStage();
+  world.reset(run.getStageRng(stageDef.index).nextUint32());
+  effects.clear();
+  stage = createStageController({
+    world,
+    run,
+    stageDef,
+    hookBus,
+    rng: run.getStageRng(stageDef.index).fork('rules'),
+    onVisualEvent: handleVisualEvent
+  });
+  if (stage.state.boss) {
+    hud.syncBossVisualHp(stage.state.boss.hp, stage.state.boss.maxHp);
+  }
+}
+
+function enterBuyPhase() {
+  run.macroMode = 'buy';
+  drawerOpen = true;
+  pausedByDrawer = false;
+  fast2x = false;
+  buildStageInstance();
+  shopView.render(run.getCurrentStage());
+  hud.setMapOpen(true);
+  syncUI();
+}
+
+function enterPlayStage() {
+  run.macroMode = 'play';
+  drawerOpen = false;
+  pausedByDrawer = false;
+  fast2x = false;
+  buildStageInstance();
+  hud.setMapOpen(false);
+  syncUI();
+}
+
+function restartRun(seed) {
+  overlays.hideAll();
+  hookBus.clearLog();
+  run.reset(seed);
+  world.reset(run.seed);
+  hud.rebuild();
+  enterBuyPhase();
+  showToast(`已開新局 Seed: ${run.seed}`);
+}
+
+function setDrawerOpen(open) {
+  if (run.macroMode === 'play' && stage?.state.phase === 'ready' && open) return;
+  drawerOpen = Boolean(open);
+  pausedByDrawer = run.macroMode === 'play' && drawerOpen;
+  syncUI();
+}
+
+function syncUI() {
+  const buy = run.macroMode === 'buy';
+  phoneScreen.classList.toggle('drawer-open', drawerOpen);
+  phoneScreen.classList.toggle('phase-buy', buy);
+  shopLayer.classList.toggle('show-backpack', !buy);
+
+  document.getElementById('targetBanner').classList.toggle('show', buy && !drawerOpen);
+  pauseBadge.classList.toggle('show', pausedByDrawer);
+  speedBadge.classList.toggle('show', fast2x && !buy && !drawerOpen);
+
+  const canSkip = Boolean(!buy && !drawerOpen && stage?.canSkipFever());
+  btnSkip.classList.toggle('show', canSkip);
+
+  const isP0 = !buy && stage?.state.phase === 'ready' && !drawerOpen;
+  launchControl.syncMode(isP0);
+
+  dock.update(stage?.state ?? null);
+  dock.syncDrawerPosition();
+  hud.update();
+  statusBar.update({
+    stageState: stage?.state ?? null,
+    drawerOpen,
+    activeBallsCount: world.getActiveCount()
+  });
+}
+
+// Press-and-hold playfield for 2x simulation speed during active ball phases
+function bindSpeedHold() {
+  let holdTimer = null;
+  const startHold = (e) => {
+    if (e.target.closest('#btnSkip') || e.target.closest('#plungerHitZone')) return;
+    if (run.macroMode !== 'play' || drawerOpen) return;
+    if (!stage || stage.state.phase === 'ready' || stage.state.phase === 'settle') return;
+    synth.unlock();
+    clearTimeout(holdTimer);
+    holdTimer = setTimeout(() => {
+      fast2x = true;
+      speedBadge.classList.add('show');
+    }, 160);
+  };
+  const endHold = () => {
+    clearTimeout(holdTimer);
+    fast2x = false;
+    speedBadge.classList.remove('show');
+  };
+  boardCanvas.addEventListener('pointerdown', startHold);
+  window.addEventListener('pointerup', endHold);
+  window.addEventListener('pointercancel', endHold);
+}
+
+btnSkip.addEventListener('click', (e) => {
+  e.stopPropagation();
+  if (!stage || !stage.canSkipFever()) return;
+  stage.fastForwardFever();
+  effects.clear();
+  if (stage.state.boss) hud.syncBossVisualHp(stage.state.boss.hp, stage.state.boss.maxHp);
+  syncUI();
+  if (stage.state.settlement) {
+    overlays.showSettlement(stage.state.settlement, run.currentStageIndex === 14);
+  }
+});
+
+// Clicking outside top HUD closes arc map when in combat
+phoneScreen.addEventListener('click', (e) => {
+  if (run.macroMode === 'play' && hud.isMapOpen() && !e.target.closest('#topHud') && !e.target.closest('#inspectBackdrop')) {
+    hud.setMapOpen(false);
+  }
+});
+
+// Unlock WebAudio on first gesture
+window.addEventListener('pointerdown', () => synth.unlock(), { once: true });
+
+window.addEventListener('resize', () => {
+  autoScalePhone();
+  painter.resize();
+  dock.measureCardSize();
+  hud.layoutArcMap(false);
+});
+
+// Main animation loop
+let lastTs = performance.now();
+function frame(ts) {
+  const rawDt = Math.min(0.05, Math.max(0, (ts - lastTs) / 1000));
+  lastTs = ts;
+
+  const isRunning = run.macroMode === 'play' && !pausedByDrawer && !overlays.isMenuOpen();
+  if (isRunning && stage && stage.state.phase !== 'ready' && stage.state.phase !== 'settle') {
+    const mult = fast2x ? 2 : 1;
+    for (let i = 0; i < mult; i++) {
+      stage.tick(rawDt);
+    }
+    effects.update(rawDt * mult);
+    hud.update();
+    statusBar.update({
+      stageState: stage.state,
+      drawerOpen,
+      activeBallsCount: world.getActiveCount()
+    });
+    const canSkip = stage.canSkipFever();
+    btnSkip.classList.toggle('show', canSkip && !drawerOpen);
+    document.getElementById('walletGold').textContent = String(run.gold);
+    document.getElementById('walletStone').textContent = String(run.redStoneCurrency);
+  } else {
+    effects.update(rawDt);
+  }
+
+  painter.render({
+    world,
+    stageState: stage
+      ? { ...stage.state, slotPotionBonus: run.slotPotionBonus }
+      : null,
+    elementSnap: stage?.elements?.getSnapshot?.() ?? null,
+    plunger: launchControl.state,
+    effects,
+    isP0: run.macroMode === 'play' && stage?.state.phase === 'ready' && !drawerOpen
+  });
+
+  requestAnimationFrame(frame);
+}
+
+// Note: keep a reference to phoneShell so it isn't unused if queried later
+void phoneShell;
+
+// Boot!
+autoScalePhone();
+bindSpeedHold();
+enterBuyPhase();
+requestAnimationFrame(() => {
+  painter.resize();
+  dock.measureCardSize();
+  hud.layoutArcMap(false);
+});
+requestAnimationFrame(frame);

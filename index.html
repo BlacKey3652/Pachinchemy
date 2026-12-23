@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Pachinchemy — 原質機台原型 (15關)</title>
+  <link rel="stylesheet" href="./src/styles.css" />
+</head>
+<body>
+  <main class="app-stage">
+    <div class="phone-shell" id="phoneShell">
+      <div class="phone-screen text-minimal phase-buy drawer-open" id="phoneScreen">
+
+        <!-- 1. TOP HUD (Combat <-> Arc Map <-> Boss Phase 3 Banner) -->
+        <header class="top-hud hud-map-mode" id="topHud">
+          <div class="boss-banner-bg" id="bossBannerBg" aria-hidden="true">
+            <svg viewBox="0 0 390 70" preserveAspectRatio="xMidYMid slice">
+              <defs>
+                <radialGradient id="bbAura" cx="50%" cy="46%" r="55%">
+                  <stop offset="0%" stop-color="#ff6a33" stop-opacity="0.72"/>
+                  <stop offset="45%" stop-color="#a8172b" stop-opacity="0.58"/>
+                  <stop offset="100%" stop-color="#1c0609" stop-opacity="0.96"/>
+                </radialGradient>
+                <linearGradient id="bbArmor" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#5c2824"/>
+                  <stop offset="50%" stop-color="#2c1012"/>
+                  <stop offset="100%" stop-color="#170709"/>
+                </linearGradient>
+                <linearGradient id="bbBrass" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0%" stop-color="#ffd585"/>
+                  <stop offset="50%" stop-color="#c27b2d"/>
+                  <stop offset="100%" stop-color="#5e3210"/>
+                </linearGradient>
+              </defs>
+              <rect width="390" height="70" fill="url(#bbAura)"/>
+              <path d="M 62 70 L 94 22 L 138 14 L 160 28 L 230 28 L 252 14 L 296 22 L 328 70 Z" fill="url(#bbArmor)" stroke="#c75d42" stroke-width="1.4" opacity="0.88"/>
+              <path d="M 105 56 Q 124 30 156 32 M 285 56 Q 266 30 234 32" fill="none" stroke="url(#bbBrass)" stroke-width="3" opacity="0.72"/>
+              <polygon points="164,62 156,18 178,6 212,6 234,18 226,62" fill="#230b0e" stroke="url(#bbBrass)" stroke-width="2"/>
+              <path d="M 158 20 L 136 6 L 154 30 Z M 232 20 L 254 6 L 236 30 Z" fill="url(#bbBrass)" opacity="0.9"/>
+              <rect x="172" y="34" width="46" height="20" rx="5" fill="#470c12" stroke="#e36d42" stroke-width="1.2"/>
+              <line x1="181" y1="35" x2="181" y2="53" stroke="#ff9d47" stroke-width="1.5" opacity="0.75"/>
+              <line x1="195" y1="35" x2="195" y2="53" stroke="#ffcf6b" stroke-width="2" opacity="0.9"/>
+              <line x1="209" y1="35" x2="209" y2="53" stroke="#ff9d47" stroke-width="1.5" opacity="0.75"/>
+              <polygon points="170,22 188,26 174,30" fill="#ffdf6e"/>
+              <polygon points="220,22 202,26 216,30" fill="#ffdf6e"/>
+            </svg>
+            <div class="boss-banner-scrim"></div>
+          </div>
+
+          <div class="hud-combat-layer">
+            <div class="combat-upper-band">
+              <span class="score-now" id="scoreNow">0</span>
+              <div class="boss-avatar-wrap" id="bossAvatar">
+                <svg viewBox="0 0 44 44">
+                  <defs>
+                    <linearGradient id="baBrass" x1="0" y1="0" x2="1" y2="1">
+                      <stop offset="0%" stop-color="#ffd585"/>
+                      <stop offset="100%" stop-color="#9e5c1f"/>
+                    </linearGradient>
+                  </defs>
+                  <path d="M 10 15 L 4 6 L 13 21 Z M 34 15 L 40 6 L 31 21 Z" fill="url(#baBrass)"/>
+                  <polygon points="12,38 9,15 17,8 27,8 35,15 32,38" fill="#2c0d12" stroke="url(#baBrass)" stroke-width="1.6"/>
+                  <polygon points="13,18 20,21 15,23" fill="#ffdf6e"/>
+                  <polygon points="31,18 24,21 29,23" fill="#ffdf6e"/>
+                  <rect x="15" y="26" width="14" height="8" rx="2.5" fill="#5e1018" stroke="#ff7c4d" stroke-width="1"/>
+                  <line x1="19" y1="27" x2="19" y2="33" stroke="#ffb85c" stroke-width="1.2"/>
+                  <line x1="22" y1="27" x2="22" y2="33" stroke="#ffe184" stroke-width="1.4"/>
+                  <line x1="25" y1="27" x2="25" y2="33" stroke="#ffb85c" stroke-width="1.2"/>
+                </svg>
+              </div>
+            </div>
+            <div class="hp-track" id="hpTrack">
+              <div class="hp-fill" id="hpFill"></div>
+            </div>
+          </div>
+
+          <span class="combat-stage-code" id="anteText" title="點擊切換地圖">1-1</span>
+          <button class="hud-left-btn" id="btnHudLeft" type="button" title="返回／回到當前關卡">⌖</button>
+
+          <div class="hud-arc-stage" id="arcStage" title="左右滑動瀏覽關卡；長按關卡球查看干擾">
+            <div id="arcNodes"></div>
+          </div>
+
+          <button class="hud-menu-btn" id="btnHudMenu" type="button" title="選單與測試除錯">
+            <span class="hud-menu-btn-vis">☰</span>
+          </button>
+
+          <div class="hud-right-col" id="hudRightCol">
+            <div class="right-target-val" id="rightTargetVal">
+              <span id="targetIcon" style="font-size:0.65em;opacity:0.78">🎯</span><span id="scoreTarget">120</span>
+            </div>
+          </div>
+        </header>
+
+        <!-- 2. MAIN STAGE -->
+        <section class="main-stage" id="mainStage">
+          <!-- Pinned Top Status Bar -> Slim 18px Peek Bar -->
+          <div class="board-status-bar phase-p1" id="boardStatusBar">
+            <div class="bsb-phase-slot"><div class="bsb-phase" id="bsbPhase">投料</div></div>
+            <div class="bsb-center" id="bsbCenter">
+              <div class="gold-bar-wrap" id="bsbGoldBar"></div>
+              <div class="stone-pouch" id="bsbStonePouch"></div>
+              <div class="shop-stone-wrap hidden" id="bsbShopStones"></div>
+              <div class="fever-lights-wrap hidden" id="bsbFeverLights"></div>
+            </div>
+            <div class="bsb-right" id="bsbRight"></div>
+          </div>
+
+          <!-- Unified Vertical Cabinet Slider -->
+          <div class="cabinet-slider" id="cabinetSlider">
+
+            <!-- PLAYFIELD -->
+            <div class="playfield-wrap" id="playfieldWrap">
+              <div class="board-canvas-box" id="boardCanvasBox">
+                <canvas class="board-canvas" id="boardCanvas"></canvas>
+                <span class="speed-badge" id="speedBadge">2× 加速</span>
+                <span class="pause-badge" id="pauseBadge">⏸ 已暫停</span>
+                <button class="skip-btn" id="btnSkip" type="button">⏩ Skip</button>
+                <div class="plunger-hit-zone hidden" id="plungerHitZone"></div>
+                <div class="target-banner" id="targetBanner">
+                  <span>👁 預覽盤面（原質機台）</span>
+                  <button class="target-cancel" id="btnCancelTarget" type="button">返回商店</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- LOWER DRAWER: Buy Phase = Minimal Shop | Play Phase = Read-only Empty Backpack -->
+            <div class="shop-layer" id="shopLayer">
+              <div class="shop-view" id="shopView"></div>
+              <div class="backpack-view" id="backpackView">
+                <div class="bp-grid" id="bpGrid">
+                  <div class="bp-empty-slot">空</div>
+                  <div class="bp-empty-slot">空</div>
+                  <div class="bp-empty-slot">空</div>
+                  <div class="bp-empty-slot">空</div>
+                </div>
+                <button class="shop-act-btn primary" id="btnCloseBackpack" type="button" style="width:100%;">▼ 返回盤面</button>
+              </div>
+            </div>
+
+            <!-- 3. BOTTOM UNIFIED DOCK (4 ROWS) -->
+            <div class="bottom-dock" id="bottomDock">
+              <div class="dock-row-elements" id="rowElements">
+                <div class="dock-row-elements-inner" id="rowElementsInner">
+                  <div class="el-counter el-earth" data-g="0"><span>⛰</span><span>+0</span></div>
+                  <div class="el-counter el-metal" data-g="1"><span>⚔</span><span>+0</span></div>
+                  <div class="el-counter el-water" data-g="2"><span>💧</span><span>+0</span></div>
+                  <div class="el-counter el-wood"  data-g="3"><span>🌿</span><span>+0</span></div>
+                  <div class="el-counter el-fire"  data-g="4"><span>🔥</span><span>+0</span></div>
+                </div>
+                <div class="dock-chute-socket" id="chuteSocket"></div>
+                <div class="plunger-knob-btn" id="plungerKnob" title="拉桿：P0 下拉蓄力發射；非 P0 滑動抽屜">T1</div>
+              </div>
+
+              <div class="dock-row-gauge" id="rowGauge">
+                <div class="gauge-pill" title="鉛彈基礎分"><span class="ico-lead"></span><span id="gaugeLead">1</span></div>
+                <div class="gauge-pill" title="賢者之石基礎分"><span class="ico-stone"></span><span id="gaugeStone">5</span></div>
+                <div class="gauge-pill" title="爐心彈基礎分"><span class="ico-core"></span><span id="gaugeCore">10</span></div>
+                <div class="gauge-pill mult" title="機台倍率"><span id="gaugeMult">×1.0</span></div>
+              </div>
+
+              <div class="dock-row-cards" id="rowCards"></div>
+
+              <div class="dock-row-wallet" id="rowWallet">
+                <div class="wallet-item gold" title="金彈貨幣"><span class="ico-gold"></span><span id="walletGold">20</span></div>
+                <div class="wallet-sep"></div>
+                <div class="wallet-item stone" title="機台外賢者之石貨幣"><span class="ico-stone"></span><span id="walletStone">1</span></div>
+              </div>
+            </div>
+
+          </div><!-- /.cabinet-slider -->
+
+          <!-- Fixed Bottom Wallet Bar in Buy Phase -->
+          <div class="fixed-buy-wallet" id="fixedBuyWallet">
+            <div class="dock-row-wallet">
+              <div class="wallet-item gold" title="金彈貨幣"><span class="ico-gold"></span><span id="fixedWalletGold">20</span></div>
+              <div class="wallet-sep"></div>
+              <div class="wallet-item stone" title="機台外賢者之石貨幣"><span class="ico-stone"></span><span id="fixedWalletStone">1</span></div>
+            </div>
+          </div>
+
+          <!-- Unified Large Inspection Floating Card -->
+          <div class="inspect-backdrop" id="inspectBackdrop">
+            <div class="inspect-card" id="inspectCard">
+              <span class="inspect-badge" id="inspectBadge"></span>
+              <div class="inspect-art" id="inspectArt"></div>
+              <div class="inspect-title" id="inspectTitle"></div>
+              <div class="inspect-sub" id="inspectSub"></div>
+              <div class="inspect-desc" id="inspectDesc"></div>
+              <div class="inspect-hint">點擊任意處關閉</div>
+            </div>
+          </div>
+
+          <!-- Settlement Modal -->
+          <div class="modal-backdrop" id="settleModal">
+            <div class="modal-card" id="settleCard"></div>
+          </div>
+
+          <!-- 15-Stage Run Summary Modal -->
+          <div class="modal-backdrop" id="summaryModal">
+            <div class="modal-card" id="summaryCard"></div>
+          </div>
+
+          <!-- Menu & Debug Modal -->
+          <div class="modal-backdrop" id="menuModal">
+            <div class="modal-card menu-card" id="menuCard"></div>
+          </div>
+
+          <div class="toast" id="toast"></div>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

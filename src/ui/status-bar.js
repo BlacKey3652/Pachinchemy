@@ -1,0 +1,235 @@
+/**
+ * Top playfield status bar <-> slim 18px peek strip controller.
+ * Includes adaptive narrow-screen pip compression and smooth P1 -> P2 stone pouch glide.
+ */
+export function createStatusBarController({ getPhoneDims }) {
+  const bar = document.getElementById('boardStatusBar');
+  const phaseEl = document.getElementById('bsbPhase');
+  const goldEl = document.getElementById('bsbGoldBar');
+  const pouchEl = document.getElementById('bsbStonePouch');
+  const shopStonesEl = document.getElementById('bsbShopStones');
+  const feverEl = document.getElementById('bsbFeverLights');
+  const rightEl = document.getElementById('bsbRight');
+
+  let lastPouchHtml = '';
+  let lastRightHtml = '';
+  let lastFeverHtml = '';
+  let lastShopStoneHtml = '';
+
+  function ensureGoldPips(req) {
+    if (Number(goldEl.dataset.req) === req) return;
+    goldEl.dataset.req = String(req);
+    goldEl.innerHTML = '';
+    for (let i = 0; i < req; i++) {
+      const pip = document.createElement('span');
+      pip.className = 'gold-pip';
+      goldEl.appendChild(pip);
+    }
+  }
+
+  function updateGoldPips(req, lit) {
+    ensureGoldPips(req);
+    const kids = goldEl.children;
+    for (let i = 0; i < kids.length; i++) {
+      kids[i].classList.toggle('on', i < lit);
+    }
+  }
+
+  function renderStonePouch(stageState, isCatalystRelease) {
+    const econ = stageState.economy;
+    const cap = econ.stageRedStoneCap;
+    const isUnlimited = cap === null || (isCatalystRelease && stageState.catalystDisplayUnlimited);
+    const isFull = !isUnlimited && !isCatalystRelease && econ.stageRedStone >= cap;
+
+    pouchEl.classList.toggle('at-cap', isFull);
+
+    let html = '';
+    if (isUnlimited) {
+      const val = isCatalystRelease ? stageState.catalystRemaining : econ.stageRedStone;
+      html = `<span class="ruby-pip filled"></span><span>${val}</span>`;
+    } else if (cap === 3) {
+      const lit = isCatalystRelease ? stageState.catalystRemaining : econ.stageRedStone;
+      html = [0, 1, 2].map((i) => `<span class="ruby-pip${i < lit ? ' filled' : ''}"></span>`).join('');
+    } else {
+      const cur = isCatalystRelease ? stageState.catalystRemaining : econ.stageRedStone;
+      const denom = isCatalystRelease ? stageState.catalystTotal : cap;
+      html = `<span class="ruby-pip filled"></span><span>${cur}<span class="bsb-dim">/${denom}</span></span>`;
+    }
+
+    if (isCatalystRelease && stageState.bossAllInAmount > 0 && stageState.bossAllInFlashTimer > 0) {
+      html += `<span class="extra-stone-flash">+${stageState.bossAllInAmount} 額外投入</span>`;
+    }
+    if (html !== lastPouchHtml) {
+      lastPouchHtml = html;
+      pouchEl.innerHTML = html;
+    }
+  }
+
+  function renderShopStones(stageState) {
+    const cap = stageState?.economy?.stageRedStoneCap;
+    let html;
+    let width;
+    if (cap === null) {
+      html = `<div class="shop-stone-inf"><span class="shop-stone-dot lit"></span><span>∞</span></div>`;
+      width = 24;
+    } else {
+      const total = cap || 3;
+      let dots = '';
+      for (let i = 0; i < total; i++) {
+        dots += `<span class="shop-stone-dot${i === 0 ? ' lit' : ''}"></span>`;
+      }
+      html = `<div class="shop-stone-dots">${dots}</div>`;
+      width = total * 7 + (total - 1) * 3;
+    }
+    if (html !== lastShopStoneHtml) {
+      lastShopStoneHtml = html;
+      shopStonesEl.innerHTML = html;
+    }
+    return width;
+  }
+
+  function update({ stageState, drawerOpen, activeBallsCount }) {
+    const p = stageState?.phase ?? 'ready';
+    const isHigh = Boolean(stageState?.highFever && p === 'fever');
+    const basePhase = p === 'fever' ? 'p3' : p === 'catalyst' ? 'p2' : 'p1';
+    bar.className = `board-status-bar phase-${basePhase}${isHigh && !drawerOpen ? ' high-fever' : ''}`;
+
+    const barW = getPhoneDims().w;
+    const req = stageState?.economy?.goldPerRedStone ?? 10;
+    const groupGap = 9;
+    const pouchW = 62;
+    const leftSafePlay = 90;
+    const rightSafePlay = 72;
+
+    if (drawerOpen) {
+      const shopStoneW = renderShopStones(stageState);
+      const availW = barW - 24 - groupGap - shopStoneW;
+      let pipW = 6;
+      let pipGap = 2.5;
+      if (req * pipW + (req - 1) * pipGap > availW) {
+        pipGap = 1.6;
+        pipW = Math.max(3.6, (availW - (req - 1) * pipGap) / req);
+      }
+      goldEl.style.setProperty('--gold-pip-w', `${pipW.toFixed(2)}px`);
+      goldEl.style.gap = `${pipGap}px`;
+      const goldW = req * pipW + Math.max(0, req - 1) * pipGap;
+
+      updateGoldPips(req, req);
+      const totalW = goldW + groupGap + shopStoneW;
+      const startX = Math.max(12, (barW - totalW) / 2);
+
+      goldEl.classList.remove('hidden');
+      goldEl.style.transform = `translate3d(${startX.toFixed(1)}px, -50%, 0)`;
+
+      pouchEl.classList.add('hidden');
+      shopStonesEl.classList.remove('hidden');
+      shopStonesEl.style.transform = `translate3d(${(startX + goldW + groupGap).toFixed(1)}px, -50%, 0)`;
+
+      feverEl.classList.add('hidden');
+      rightEl.innerHTML = '';
+      return;
+    }
+
+    shopStonesEl.classList.add('hidden');
+
+    if (p === 'ready' || p === 'launch' || p === 'settle') {
+      phaseEl.textContent = p === 'settle' ? '結算' : '投料';
+      const econ = stageState?.economy;
+      const isAtCap = econ && econ.stageRedStoneCap !== null && econ.stageRedStone >= econ.stageRedStoneCap;
+      const lit = isAtCap ? req : (econ?.goldForStone ?? 0);
+
+      const availMid = Math.max(120, barW - leftSafePlay - rightSafePlay - groupGap - pouchW);
+      let pipW = 6;
+      let pipGap = 2.5;
+      if (req * pipW + (req - 1) * pipGap > availMid) {
+        pipGap = 1.6;
+        pipW = Math.max(3.6, (availMid - (req - 1) * pipGap) / req);
+      }
+      goldEl.style.setProperty('--gold-pip-w', `${pipW.toFixed(2)}px`);
+      goldEl.style.gap = `${pipGap}px`;
+      const goldW = req * pipW + Math.max(0, req - 1) * pipGap;
+
+      updateGoldPips(req, lit);
+      if (stageState) renderStonePouch(stageState, false);
+
+      const totalW = goldW + groupGap + pouchW;
+      const startX = Math.max(leftSafePlay, (barW - totalW) / 2);
+
+      goldEl.classList.remove('hidden');
+      goldEl.style.transform = `translate3d(${startX.toFixed(1)}px, -50%, 0)`;
+
+      pouchEl.classList.remove('hidden');
+      pouchEl.style.transform = `translate3d(${(startX + goldW + groupGap).toFixed(1)}px, -50%, 0)`;
+
+      feverEl.classList.add('hidden');
+
+      const rem = stageState?.leadsRemaining ?? 20;
+      const tot = stageState?.leadsTotal ?? 20;
+      const rightHtml = rem > 0
+        ? `<div class="bsb-right-pill"><span class="ico-lead"></span><span>${rem}</span><span class="bsb-dim">/${tot}</span></div>`
+        : `<div class="bsb-right-pill is-gold"><span class="ico-gold sm"></span><span>${econ?.goldEarned ?? 0}</span></div>`;
+      if (rightHtml !== lastRightHtml) {
+        lastRightHtml = rightHtml;
+        rightEl.innerHTML = rightHtml;
+      }
+    } else if (p === 'catalyst') {
+      phaseEl.textContent = '催化';
+      renderStonePouch(stageState, true);
+
+      goldEl.classList.add('hidden');
+      pouchEl.classList.remove('hidden');
+      const centerX = (barW - pouchW) / 2;
+      pouchEl.style.transform = `translate3d(${centerX.toFixed(1)}px, -50%, 0)`;
+
+      feverEl.classList.add('hidden');
+      rightEl.innerHTML = '';
+    } else if (p === 'fever') {
+      phaseEl.textContent = `狂熱 W${stageState.wave}`;
+      goldEl.classList.add('hidden');
+      pouchEl.classList.add('hidden');
+
+      const unlaunched = stageState.waveBallsRemaining;
+      const pocketed = stageState.waveBallsPocketed;
+      const inflight = Math.max(0, Math.min(activeBallsCount, stageState.waveBallsTotal - unlaunched - pocketed));
+      let lights = '';
+      for (let i = 0; i < unlaunched; i++) lights += `<span class="fever-light st-unlaunched"></span>`;
+      for (let i = 0; i < inflight; i++) lights += `<span class="fever-light st-inflight"></span>`;
+      for (let i = 0; i < pocketed; i++) lights += `<span class="fever-light st-pocketed"></span>`;
+      const feverHtml = `<div class="fever-lights-row">${lights}</div>`;
+      if (feverHtml !== lastFeverHtml) {
+        lastFeverHtml = feverHtml;
+        feverEl.innerHTML = feverHtml;
+      }
+      feverEl.classList.remove('hidden');
+      if (lastRightHtml !== '') { lastRightHtml = ''; rightEl.innerHTML = ''; }
+    }
+  }
+
+  function applyDragVisual(p, boardBarH, peekH = 18) {
+    const clamped = Math.max(0, Math.min(1, p));
+    bar.classList.add('is-dragging');
+    bar.style.height = `${(boardBarH - clamped * (boardBarH - peekH)).toFixed(1)}px`;
+    phaseEl.style.opacity = String(Math.max(0, 1 - clamped * 2.2));
+    rightEl.style.opacity = String(Math.max(0, 1 - clamped * 2.2));
+    const pipH = 17 - clamped * 10;
+    bar.querySelectorAll('.gold-pip').forEach((pip) => {
+      pip.style.height = `${pipH.toFixed(1)}px`;
+    });
+  }
+
+  function clearDragVisual() {
+    bar.classList.remove('is-dragging');
+    bar.style.height = '';
+    phaseEl.style.opacity = '';
+    rightEl.style.opacity = '';
+    bar.querySelectorAll('.gold-pip').forEach((pip) => {
+      pip.style.height = '';
+    });
+  }
+
+  return {
+    update,
+    applyDragVisual,
+    clearDragVisual
+  };
+}

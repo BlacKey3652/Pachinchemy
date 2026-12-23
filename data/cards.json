@@ -1,0 +1,1346 @@
+{
+  "schemaVersion": 3,
+  "meta": {
+    "updatedAt": "2026-12-23",
+    "rarityOrder": [
+      "N",
+      "R",
+      "SR",
+      "UR",
+      "LR"
+    ],
+    "rarities": {
+      "N": {
+        "label": "N（灰）",
+        "baseWeight": 100,
+        "color": "#b4bec8",
+        "unlockRequired": false,
+        "unlockNote": ""
+      },
+      "R": {
+        "label": "R（藍）",
+        "baseWeight": 40,
+        "color": "#58b4f0",
+        "unlockRequired": false,
+        "unlockNote": ""
+      },
+      "SR": {
+        "label": "SR（紫）",
+        "baseWeight": 15,
+        "color": "#c084fc",
+        "unlockRequired": false,
+        "unlockNote": ""
+      },
+      "UR": {
+        "label": "UR（金）",
+        "baseWeight": 5,
+        "color": "#f6c453",
+        "unlockRequired": false,
+        "unlockNote": ""
+      },
+      "LR": {
+        "label": "LR（紅）",
+        "baseWeight": 2,
+        "color": "#f25f5c",
+        "unlockRequired": true,
+        "unlockNote": "具嚴苛解鎖條件（細項待補），未解鎖前不進入抽池"
+      }
+    },
+    "priceTiers": {
+      "card": {
+        "label": "卡槽煉金卡",
+        "prices": {
+          "N": 8,
+          "R": 13,
+          "SR": 21,
+          "UR": 34,
+          "LR": 55
+        }
+      },
+      "part": {
+        "label": "煉金零件",
+        "prices": {
+          "N": 5,
+          "R": 8,
+          "SR": 13,
+          "UR": 20,
+          "LR": 32
+        }
+      },
+      "potion": {
+        "label": "煉金藥水",
+        "prices": {
+          "N": 4,
+          "R": 7,
+          "SR": 10,
+          "UR": 15,
+          "LR": 20
+        }
+      }
+    },
+    "cabinets": [
+      {
+        "id": "prima_materia",
+        "name": "原質",
+        "subtitle": "黃銅鍋爐偶"
+      },
+      {
+        "id": "nigredo",
+        "name": "黑化",
+        "subtitle": "黑煙鴉醫"
+      },
+      {
+        "id": "albedo",
+        "name": "白化",
+        "subtitle": "瓷偶修女"
+      },
+      {
+        "id": "citrinitas",
+        "name": "黃化",
+        "subtitle": "太陽君主"
+      },
+      {
+        "id": "rubedo",
+        "name": "紅化",
+        "subtitle": "赤紅賢者"
+      },
+      {
+        "id": "ouroboros",
+        "name": "終局",
+        "subtitle": "銜尾蛇"
+      }
+    ],
+    "categories": [
+      {
+        "id": "hardware",
+        "group": "modify",
+        "groupLabel": "機台改造",
+        "label": "常駐規則與硬體"
+      },
+      {
+        "id": "fuse",
+        "group": "modify",
+        "groupLabel": "機台改造",
+        "label": "防爆裝置"
+      },
+      {
+        "id": "bullet",
+        "group": "modify",
+        "groupLabel": "機台改造",
+        "label": "彈藥替換"
+      },
+      {
+        "id": "array_chance",
+        "group": "array",
+        "groupLabel": "鍊成陣",
+        "label": "機率觸發"
+      },
+      {
+        "id": "array_launch",
+        "group": "array",
+        "groupLabel": "鍊成陣",
+        "label": "條件觸發—投料與通用"
+      },
+      {
+        "id": "array_fever",
+        "group": "array",
+        "groupLabel": "鍊成陣",
+        "label": "條件觸發—狂熱"
+      },
+      {
+        "id": "array_score",
+        "group": "array",
+        "groupLabel": "鍊成陣",
+        "label": "條件觸發—分數結算"
+      }
+    ],
+    "consumableTypes": [
+      {
+        "id": "part",
+        "label": "煉金零件（盤面改裝）"
+      },
+      {
+        "id": "potion",
+        "label": "煉金藥水（基礎數值強化）"
+      }
+    ],
+    "tagPool": [
+      {
+        "group": "entity",
+        "label": "連動實體",
+        "weightHint": "主關聯",
+        "tags": [
+          "彈藥",
+          "轉化熔爐",
+          "蒸氣閥門",
+          "彈簧墊",
+          "元素",
+          "化合槽",
+          "爆爐口"
+        ]
+      },
+      {
+        "group": "mechanic",
+        "label": "玩法機制",
+        "weightHint": "主關聯",
+        "tags": [
+          "經濟",
+          "賢者之石",
+          "物理碰撞",
+          "分裂",
+          "噴射",
+          "防爆復活",
+          "分流",
+          "空間落點",
+          "倍率成長",
+          "機率"
+        ]
+      },
+      {
+        "group": "phase",
+        "label": "運作階段",
+        "weightHint": "輔助低權重",
+        "tags": [
+          "投料",
+          "催化",
+          "狂熱",
+          "結算",
+          "全局"
+        ]
+      }
+    ],
+    "hooks": [
+      "onStageStart",
+      "onLaunch",
+      "onPinHit",
+      "onPadHit",
+      "onValveOpen",
+      "onValvePass",
+      "onFurnaceEnter",
+      "onBallSplit",
+      "onElementActivate",
+      "onElementExpire",
+      "onResonanceTrigger",
+      "onCatalystEnd",
+      "onWaveStart",
+      "onSlotScore",
+      "onBurstHit",
+      "onWaveEnd",
+      "onBossBreak",
+      "onStageClear"
+    ]
+  },
+  "cards": [
+    {
+      "id": "red_stone_pocket",
+      "name": "紅石口袋",
+      "rarity": "N",
+      "category": "hardware",
+      "tags": [],
+      "alchemyEncouraged": false,
+      "isBullet": false,
+      "isFuse": false,
+      "isScaling": false,
+      "hooks": [
+        "onStageStart"
+      ],
+      "description": "提升機台內賢者之石持有上限 [5 / 10 / 無上限]。",
+      "refineNote": "Lv.1 上限 5 ／ Lv.2 上限 10 ／ Lv.3 無上限",
+      "params": {
+        "stageStoneCap": [
+          5,
+          10,
+          null
+        ]
+      },
+      "cabinetWeights": {
+        "prima_materia": 1,
+        "nigredo": 1,
+        "albedo": 1,
+        "citrinitas": 1,
+        "rubedo": 1,
+        "ouroboros": 1
+      },
+      "status": "draft",
+      "notes": ""
+    },
+    {
+      "id": "high_pressure_spring",
+      "name": "高壓彈簧",
+      "rarity": "N",
+      "category": "hardware",
+      "tags": [],
+      "alchemyEncouraged": false,
+      "isBullet": false,
+      "isFuse": false,
+      "isScaling": false,
+      "hooks": [
+        "onStageStart",
+        "onPadHit"
+      ],
+      "description": "加強彈簧墊彈力 [40 / 60 / 80]，每次珠子接觸觸發反彈時該珠子基礎分 +[5 / 10 / 15]。",
+      "refineNote": "彈力 [40/60/80]，每次觸發反彈基礎分 +[5/10/15]",
+      "params": {
+        "padBoost": [
+          40,
+          60,
+          80
+        ],
+        "baseAdd": [
+          5,
+          10,
+          15
+        ]
+      },
+      "cabinetWeights": {
+        "prima_materia": 1,
+        "nigredo": 1,
+        "albedo": 1,
+        "citrinitas": 1,
+        "rubedo": 1,
+        "ouroboros": 1
+      },
+      "status": "draft",
+      "notes": ""
+    },
+    {
+      "id": "gold_reserve",
+      "name": "黃金儲蓄",
+      "rarity": "R",
+      "category": "hardware",
+      "tags": [],
+      "alchemyEncouraged": false,
+      "isBullet": false,
+      "isFuse": false,
+      "isScaling": false,
+      "hooks": [
+        "onSlotScore"
+      ],
+      "description": "每 10 顆未花費的金彈，為基礎機台 +0.01 的倍率（局內動態計算）。",
+      "refineNote": "測試強度後再設計升級曲線",
+      "params": {
+        "goldStep": 10,
+        "multPerStep": 0.01
+      },
+      "cabinetWeights": {
+        "prima_materia": 1,
+        "nigredo": 1,
+        "albedo": 1,
+        "citrinitas": 1.5,
+        "rubedo": 1,
+        "ouroboros": 1
+      },
+      "status": "draft",
+      "notes": "測試強度再設計升級。"
+    },
+    {
+      "id": "valve_artisan",
+      "name": "閥門工匠",
+      "rarity": "R",
+      "category": "hardware",
+      "tags": [],
+      "alchemyEncouraged": false,
+      "isBullet": false,
+      "isFuse": false,
+      "isScaling": false,
+      "hooks": [
+        "onStageStart",
+        "onValveOpen",
+        "onValvePass"
+      ],
+      "description": "延長蒸氣閥門開啟時間，升級的最終型態永久開啟蒸氣閥門（優先級大於中關干擾《閥門鏽死》，暗道內同時仍限 1 顆彈珠運行）。",
+      "refineNote": "Lv.1～2 延長開啟時間 ／ 最終型態：永久開啟蒸氣閥門",
+      "params": {
+        "extraOpenSeconds": [
+          1,
+          2,
+          null
+        ],
+        "permanentOpenAtMax": true
+      },
+      "cabinetWeights": {
+        "prima_materia": 1,
+        "nigredo": 2,
+        "albedo": 0,
+        "citrinitas": 1,
+        "rubedo": 1,
+        "ouroboros": 1
+      },
+      "status": "draft",
+      "notes": "白化機台無蒸氣閥門故權重為 0。"
+    },
+    {
+      "id": "forbidden_stone",
+      "name": "禁忌賢者石",
+      "rarity": "SR",
+      "category": "hardware",
+      "tags": [],
+      "alchemyEncouraged": false,
+      "isBullet": false,
+      "isFuse": false,
+      "isScaling": false,
+      "hooks": [
+        "onStageStart",
+        "onCatalystEnd",
+        "onSlotScore"
+      ],
+      "description": "裝備生效時，本關投料不產出普通賢者之石（且屏蔽保底與 Boss 額外投入），催化改投入 1 顆禁忌賢者石：落底以負基礎分扣分／幫 Boss 溢補回血並從頂部重生直到進入熔爐。支援複數裝備投入多顆。",
+      "refineNote": "待補充",
+      "params": {
+        "baseScore": -5
+      },
+      "cabinetWeights": {
+        "prima_materia": 1,
+        "nigredo": 1,
+        "albedo": 1,
+        "citrinitas": 1,
+        "rubedo": 1.5,
+        "ouroboros": 1
+      },
+      "status": "confirmed",
+      "notes": "依核心規則書 §2、§4 排他與複數疊加規則生效；紅化開局發放 1 張至背包（不強制裝備）；對應中關干擾《禁忌賢者》。"
+    },
+    {
+      "id": "fuse",
+      "name": "保險絲",
+      "rarity": "N",
+      "category": "fuse",
+      "tags": [],
+      "alchemyEncouraged": false,
+      "isBullet": false,
+      "isFuse": true,
+      "isScaling": false,
+      "hooks": [
+        "onBurstHit"
+      ],
+      "description": "鍊成狂熱踩到爆爐口時，即時消耗並復活。",
+      "refineNote": "待補充",
+      "params": {
+        "durability": 1,
+        "breakChances": [
+          1
+        ]
+      },
+      "cabinetWeights": {
+        "prima_materia": 1,
+        "nigredo": 1.2,
+        "albedo": 1,
+        "citrinitas": 1,
+        "rubedo": 1,
+        "ouroboros": 1
+      },
+      "status": "draft",
+      "notes": "復活優先順位第 1（即時觸發）；同波多顆撞擊爆爐口會由左至右持續順延消耗。"
+    },
+    {
+      "id": "advanced_fuse",
+      "name": "高級保險絲",
+      "rarity": "R",
+      "category": "fuse",
+      "tags": [],
+      "alchemyEncouraged": false,
+      "isBullet": false,
+      "isFuse": true,
+      "isScaling": false,
+      "hooks": [
+        "onBurstHit"
+      ],
+      "description": "鍊成狂熱踩到爆爐口時，損耗自身耐久度復活，耐久度耗完報廢，有機率提早壞掉（即使當次損毀仍先完成該次復活）；同一波多顆撞到爆爐口會重複耗損保險絲。第 1～5 次擋爆爐損壞機率依序為 20%/40%/60%/80%/100%。",
+      "refineNote": "待補充",
+      "params": {
+        "breakChances": [
+          0.2,
+          0.4,
+          0.6,
+          0.8,
+          1
+        ]
+      },
+      "cabinetWeights": {
+        "prima_materia": 1,
+        "nigredo": 1.3,
+        "albedo": 1,
+        "citrinitas": 1,
+        "rubedo": 1,
+        "ouroboros": 1
+      },
+      "status": "confirmed",
+      "notes": "期望擋下次數 2.5104 次（保底 1 次、最多 5 次；80% 擋 ≥2 次、48% 擋 ≥3 次）。"
+    },
+    {
+      "id": "super_fuse",
+      "name": "超導保險絲",
+      "rarity": "SR",
+      "category": "fuse",
+      "tags": [],
+      "alchemyEncouraged": false,
+      "isBullet": false,
+      "isFuse": true,
+      "isScaling": false,
+      "hooks": [
+        "onStageStart",
+        "onBurstHit"
+      ],
+      "description": "類似高級保險絲，裝備時額外增加分數倍率，但耗損機率提高（即使當次損毀仍先完成該次復活）。第 1～4 次擋爆爐損壞機率依序為 25%/50%/75%/100%。",
+      "refineNote": "待補充",
+      "params": {
+        "multBonus": 0.3,
+        "breakChances": [
+          0.25,
+          0.5,
+          0.75,
+          1
+        ]
+      },
+      "cabinetWeights": {
+        "prima_materia": 1,
+        "nigredo": 1.3,
+        "albedo": 1,
+        "citrinitas": 1,
+        "rubedo": 1,
+        "ouroboros": 1
+      },
+      "status": "draft",
+      "notes": "multBonus 數值待調參；期望擋下次數 2.2188 次（保底 1 次、最多 4 次；75% 擋 ≥2 次、37.5% 擋 ≥3 次）。"
+    },
+    {
+      "id": "ice_bullet",
+      "name": "冰彈",
+      "rarity": "R",
+      "category": "bullet",
+      "tags": [],
+      "alchemyEncouraged": false,
+      "isBullet": true,
+      "isFuse": false,
+      "isScaling": false,
+      "hooks": [
+        "onStageStart",
+        "onLaunch",
+        "onPinHit",
+        "onBallSplit",
+        "onFurnaceEnter"
+      ],
+      "description": "更換起始鉛彈為冰彈：撞擊時有 25% 機率碎裂成兩塊碎冰球，碎冰球撞擊又有 10% 機率再分裂成小碎冰球（不再分裂）。分裂後彈珠基礎分數除 2、重量除 2；進轉化熔爐時碎冰球產 2 顆金彈，小碎冰球產 1 顆金彈。",
+      "refineNote": "待補充",
+      "params": {
+        "splitChance1": 0.25,
+        "splitChance2": 0.1,
+        "furnaceGold": [
+          3,
+          2,
+          1
+        ]
+      },
+      "cabinetWeights": {
+        "prima_materia": 1,
+        "nigredo": 1,
+        "albedo": 1,
+        "citrinitas": 1,
+        "rubedo": 1,
+        "ouroboros": 1
+      },
+      "status": "draft",
+      "notes": "子球完整繼承一般碰撞次數，分裂階層各自獨立，具極短互碰免疫與微張角。"
+    },
+    {
+      "id": "flame_bullet",
+      "name": "炎彈",
+      "rarity": "N",
+      "category": "bullet",
+      "tags": [],
+      "alchemyEncouraged": false,
+      "isBullet": true,
+      "isFuse": false,
+      "isScaling": false,
+      "hooks": [
+        "onStageStart",
+        "onLaunch",
+        "onSlotScore"
+      ],
+      "description": "更換起始鉛彈為炎彈，彈珠基礎分數 3 倍（套用於單球狀態倍率 ball_temp_mult，不影響金彈基準分）。",
+      "refineNote": "待補充",
+      "params": {
+        "tempMult": 3
+      },
+      "cabinetWeights": {
+        "prima_materia": 1,
+        "nigredo": 1,
+        "albedo": 1,
+        "citrinitas": 1,
+        "rubedo": 1,
+        "ouroboros": 1
+      },
+      "status": "draft",
+      "notes": ""
+    },
+    {
+      "id": "flint_bullet",
+      "name": "打火石",
+      "rarity": "R",
+      "category": "bullet",
+      "tags": [],
+      "alchemyEncouraged": false,
+      "isBullet": true,
+      "isFuse": false,
+      "isScaling": false,
+      "hooks": [
+        "onStageStart",
+        "onLaunch",
+        "onPinHit",
+        "onSlotScore"
+      ],
+      "description": "更換起始鉛彈為打火石：單顆撞擊一定次數會起火，互撞或未起火撞到起火球皆直接起火。起火後倒數 2 秒，結束轉為熄火（永久不復燃），途中碰到起火球重置倒數。起火期間入袋基礎分 5 倍，熄火入袋只剩 0.5 倍。",
+      "refineNote": "待補充",
+      "params": {
+        "igniteHits": 4,
+        "burnSeconds": 2,
+        "litMult": 5,
+        "extinguishedMult": 0.5
+      },
+      "cabinetWeights": {
+        "prima_materia": 1,
+        "nigredo": 1,
+        "albedo": 1,
+        "citrinitas": 1,
+        "rubedo": 1,
+        "ouroboros": 1
+      },
+      "status": "draft",
+      "notes": "igniteHits 門檻數值待調參；狀態倍率走 ball_temp_mult，不影響金彈基準分。"
+    },
+    {
+      "id": "steam_bullet",
+      "name": "蒸氣彈",
+      "rarity": "SR",
+      "category": "bullet",
+      "tags": [],
+      "alchemyEncouraged": true,
+      "isBullet": true,
+      "isFuse": false,
+      "isScaling": false,
+      "hooks": [
+        "onStageStart",
+        "onLaunch",
+        "onPinHit",
+        "onSlotScore"
+      ],
+      "description": "更換起始鉛彈為蒸氣彈：彈珠基礎分數 3 倍，初次碰撞後延遲 1 秒開始朝當前自轉角方向噴氣移動 2 秒。",
+      "refineNote": "待補充",
+      "params": {
+        "tempMult": 3,
+        "jetDelay": 1,
+        "jetDuration": 2
+      },
+      "cabinetWeights": {
+        "prima_materia": 1,
+        "nigredo": 1.2,
+        "albedo": 1,
+        "citrinitas": 1,
+        "rubedo": 1,
+        "ouroboros": 1.2
+      },
+      "status": "draft",
+      "notes": "指定配方：炎彈 + 冰彈。"
+    },
+    {
+      "id": "heavy_lead",
+      "name": "重鉛彈",
+      "rarity": "N",
+      "category": "bullet",
+      "tags": [],
+      "alchemyEncouraged": false,
+      "isBullet": true,
+      "isFuse": false,
+      "isScaling": false,
+      "hooks": [
+        "onStageStart",
+        "onLaunch",
+        "onValveOpen",
+        "onFurnaceEnter"
+      ],
+      "description": "更換起始鉛彈為重鉛彈：重量為普通鉛彈 1.5 倍（擊開蒸氣閥門開放時間增加 1.5 秒），進轉化熔爐產生金彈額外 +2。",
+      "refineNote": "待補充",
+      "params": {
+        "mass": 1.5,
+        "valveExtraSeconds": 1.5,
+        "furnaceBonusGold": 2
+      },
+      "cabinetWeights": {
+        "prima_materia": 1,
+        "nigredo": 1.5,
+        "albedo": 0.7,
+        "citrinitas": 1.3,
+        "rubedo": 1,
+        "ouroboros": 1
+      },
+      "status": "draft",
+      "notes": ""
+    },
+    {
+      "id": "forged_bullet",
+      "name": "鍛造彈",
+      "rarity": "R",
+      "category": "bullet",
+      "tags": [],
+      "alchemyEncouraged": false,
+      "isBullet": true,
+      "isFuse": false,
+      "isScaling": false,
+      "hooks": [
+        "onStageStart",
+        "onLaunch",
+        "onPinHit",
+        "onPadHit"
+      ],
+      "description": "更換起始鉛彈為鍛造彈：每次大於一定力度的撞擊，會為基礎分數乘上與撞擊力度相關的倍率（每次乘不大於 1.2 以壓低膨脹倍率，可再調整）。",
+      "refineNote": "待補充",
+      "params": {
+        "minImpact": 120,
+        "maxHitMult": 1.2
+      },
+      "cabinetWeights": {
+        "prima_materia": 1,
+        "nigredo": 1,
+        "albedo": 1,
+        "citrinitas": 1,
+        "rubedo": 1,
+        "ouroboros": 1
+      },
+      "status": "draft",
+      "notes": "仰賴物理事件回報之 impact／impulse。"
+    },
+    {
+      "id": "lucky_stone",
+      "name": "幸運之石",
+      "rarity": "R",
+      "category": "array_chance",
+      "tags": [],
+      "alchemyEncouraged": false,
+      "isBullet": false,
+      "isFuse": false,
+      "isScaling": false,
+      "hooks": [
+        "onStageStart"
+      ],
+      "description": "[10% / 20% / 40%] 機率直接以 3 顆機台內賢者之石開局（會被禁忌賢者石排他規則覆蓋）。",
+      "refineNote": "機率 [10% / 20% / 40%]",
+      "params": {
+        "triggerChance": [
+          0.1,
+          0.2,
+          0.4
+        ],
+        "startStageStones": 3
+      },
+      "cabinetWeights": {
+        "prima_materia": 1,
+        "nigredo": 1,
+        "albedo": 1,
+        "citrinitas": 1,
+        "rubedo": 0.8,
+        "ouroboros": 1.5
+      },
+      "status": "draft",
+      "notes": ""
+    },
+    {
+      "id": "split_array",
+      "name": "分流鍊成陣",
+      "rarity": "R",
+      "category": "array_chance",
+      "tags": [],
+      "alchemyEncouraged": false,
+      "isBullet": false,
+      "isFuse": false,
+      "isScaling": false,
+      "hooks": [
+        "onWaveStart"
+      ],
+      "description": "鍊成狂熱期間機率觸發（每波單獨抽取 10% × wave，觸發後本關持續存在），底部化合槽由 5 大槽全盤分裂為 10 半槽（爆爐口維持 1 槽）。",
+      "refineNote": "待補充",
+      "params": {
+        "chancePerWave": 0.1
+      },
+      "cabinetWeights": {
+        "prima_materia": 1,
+        "nigredo": 0,
+        "albedo": 1,
+        "citrinitas": 1,
+        "rubedo": 1,
+        "ouroboros": 1.2
+      },
+      "status": "draft",
+      "notes": "黑化機台內建 10 半槽狂熱，故 nigredo 權重為 0。"
+    },
+    {
+      "id": "advanced_split_array",
+      "name": "黃金鍊成陣",
+      "rarity": "SR",
+      "category": "array_chance",
+      "tags": [],
+      "alchemyEncouraged": true,
+      "isBullet": false,
+      "isFuse": false,
+      "isScaling": false,
+      "hooks": [
+        "onWaveStart"
+      ],
+      "description": "保留分流鍊成陣功能；觸發當波展開「黃金鍊成陣」：沒有爆爐口、固定釋放 5 顆爐心彈＋套用固定高分十半槽分布 [10,20,30,50,100,100,50,30,20,10]（若處於高級鍊成狂熱則成為「高級黃金鍊成陣」，底部槽分金光翻倍），後續波次比照分流鍊成陣。",
+      "refineNote": "待補充",
+      "params": {
+        "chancePerWave": 0.1,
+        "goldenBalls": 5,
+        "goldenTable": [
+          10,
+          20,
+          30,
+          50,
+          100,
+          100,
+          50,
+          30,
+          20,
+          10
+        ]
+      },
+      "cabinetWeights": {
+        "prima_materia": 1,
+        "nigredo": 1,
+        "albedo": 1,
+        "citrinitas": 1,
+        "rubedo": 1,
+        "ouroboros": 1
+      },
+      "status": "draft",
+      "notes": "原「高級分流鍊成陣／黃金十門」正式定名為《黃金鍊成陣》；黑化機台保留此卡。"
+    },
+    {
+      "id": "compound_chamber",
+      "name": "大化合槽",
+      "rarity": "SR",
+      "category": "array_chance",
+      "tags": [],
+      "alchemyEncouraged": false,
+      "isBullet": false,
+      "isFuse": false,
+      "isScaling": false,
+      "hooks": [
+        "onWaveStart",
+        "onSlotScore",
+        "onWaveEnd"
+      ],
+      "description": "鍊成狂熱每波有 40% 機率將相鄰 [3 / 4 / 5] 半槽（爆爐口以外）合併為大化合槽，同波吸入第 3 顆以上時額外加碼基礎分（同波疊加）。",
+      "refineNote": "寬度 [3 / 4 / 5] 半槽",
+      "params": {
+        "baseChance": 0.4,
+        "halfWidth": [
+          3,
+          4,
+          5
+        ],
+        "bonusStartBall": 3
+      },
+      "cabinetWeights": {
+        "prima_materia": 1,
+        "nigredo": 1.5,
+        "albedo": 1,
+        "citrinitas": 1,
+        "rubedo": 1,
+        "ouroboros": 1.5
+      },
+      "status": "draft",
+      "notes": "詳細外擴與阻擋規則見 core_rules §8.6。"
+    },
+    {
+      "id": "element_array",
+      "name": "元素鍊成陣",
+      "rarity": "R",
+      "category": "array_launch",
+      "tags": [],
+      "alchemyEncouraged": false,
+      "isBullet": false,
+      "isFuse": false,
+      "isScaling": true,
+      "hooks": [
+        "onResonanceTrigger"
+      ],
+      "description": "每次觸發元素共鳴，本張卡牌為基礎機台 +0.01 的倍率。只有裝備在卡槽才會持續累積，但卸下放回背包不會歸零。",
+      "refineNote": "待補充",
+      "params": {
+        "multPerResonance": 0.01
+      },
+      "cabinetWeights": {
+        "prima_materia": 1,
+        "nigredo": 1,
+        "albedo": 1,
+        "citrinitas": 1,
+        "rubedo": 1,
+        "ouroboros": 2
+      },
+      "status": "draft",
+      "notes": "原概念「元素共鳴石」正式定名為《元素鍊成陣》。"
+    },
+    {
+      "id": "chain_array",
+      "name": "連鎖鍊成陣",
+      "rarity": "R",
+      "category": "array_launch",
+      "tags": [],
+      "alchemyEncouraged": false,
+      "isBullet": false,
+      "isFuse": false,
+      "isScaling": false,
+      "hooks": [
+        "onFurnaceEnter"
+      ],
+      "description": "投料階段短時間內連續進轉化熔爐，額外追加金彈（結合原版黃金雨概念，效果強度待定）。",
+      "refineNote": "待補充",
+      "params": {
+        "windowSeconds": 3,
+        "streakCount": 3,
+        "bonusGoldBalls": 3
+      },
+      "cabinetWeights": {
+        "prima_materia": 1,
+        "nigredo": 1.5,
+        "albedo": 1,
+        "citrinitas": 1.5,
+        "rubedo": 1,
+        "ouroboros": 1
+      },
+      "status": "todo",
+      "notes": "跟黃金雨結合，詳細觸發次數與追加顆數待定。"
+    },
+    {
+      "id": "death_alchemy",
+      "name": "死亡鍊成",
+      "rarity": "SR",
+      "category": "array_fever",
+      "tags": [],
+      "alchemyEncouraged": false,
+      "isBullet": false,
+      "isFuse": false,
+      "isScaling": false,
+      "hooks": [
+        "onWaveEnd"
+      ],
+      "description": "鍊成狂熱同波完全避開爆爐口，且爐心彈同時命中爆爐口正左與正右兩側時，獲得 +1 次復活庫存（可附加高級鍊成狂熱倍率增益）。爆爐口在角落時無法觸發；多個爆爐口可各自觸發一次累加，前提是完全避開所有爆爐口。",
+      "refineNote": "待補充",
+      "params": {
+        "livesGain": 1,
+        "scalesWithHighFever": true
+      },
+      "cabinetWeights": {
+        "prima_materia": 1,
+        "nigredo": 1.5,
+        "albedo": 1,
+        "citrinitas": 1,
+        "rubedo": 1,
+        "ouroboros": 0
+      },
+      "status": "confirmed",
+      "notes": "終局機台改用廢料口故 ouroboros 抽池權重設為 0。"
+    },
+    {
+      "id": "high_purity_alchemy",
+      "name": "高純度鍊成",
+      "rarity": "R",
+      "category": "array_fever",
+      "tags": [],
+      "alchemyEncouraged": false,
+      "isBullet": false,
+      "isFuse": false,
+      "isScaling": false,
+      "hooks": [
+        "onWaveEnd"
+      ],
+      "description": "鍊成狂熱同波 3 顆以上爐心彈落入同一化合槽時，觸發三倍額外得分（數值待定）。",
+      "refineNote": "待補充",
+      "params": {
+        "minBallsSameSlot": 3,
+        "extraMult": 2
+      },
+      "cabinetWeights": {
+        "prima_materia": 1,
+        "nigredo": 1,
+        "albedo": 1,
+        "citrinitas": 1,
+        "rubedo": 1,
+        "ouroboros": 1.2
+      },
+      "status": "todo",
+      "notes": "同槽多球判定需落入同一小槽（含大化合槽內）。"
+    },
+    {
+      "id": "perfect_alchemy",
+      "name": "完美鍊成",
+      "rarity": "UR",
+      "category": "array_fever",
+      "tags": [],
+      "alchemyEncouraged": true,
+      "isBullet": false,
+      "isFuse": false,
+      "isScaling": false,
+      "hooks": [
+        "onWaveEnd"
+      ],
+      "description": "高純度鍊成升級版（保留舊版神話降臨功能）：鍊成狂熱同波 5 顆爐心彈落入同一化合槽時，觸發巨額爆發額外得分（數值待定）。",
+      "refineNote": "待補充",
+      "params": {
+        "minBallsSameSlot": 5,
+        "flatBonus": 30000,
+        "scalesWithHighFever": true
+      },
+      "cabinetWeights": {
+        "prima_materia": 1,
+        "nigredo": 1,
+        "albedo": 1,
+        "citrinitas": 1,
+        "rubedo": 1,
+        "ouroboros": 1.3
+      },
+      "status": "todo",
+      "notes": "高純度鍊成升級版，可考慮加入指定配方。"
+    }
+  ],
+  "consumables": [
+    {
+      "id": "part_fire_stone",
+      "name": "火元素石",
+      "type": "part",
+      "rarity": "N",
+      "duration": "permanent",
+      "tags": [],
+      "alchemyEncouraged": false,
+      "description": "為銅釘賦予火元素（Lv.1），或升級既有火元素釘（Lv.1→2→3，延長激活持續時間 [5.0 / 8.5 / 13.0 秒]，不放大半徑與反彈係數）。四元素同時激活觸發共鳴擴大轉化熔爐；亦可直接作為卡牌鍊成素材。",
+      "params": {
+        "element": "fire",
+        "durations": [
+          5,
+          8.5,
+          13
+        ]
+      },
+      "cabinetWeights": {
+        "prima_materia": 1,
+        "nigredo": 1,
+        "albedo": 1,
+        "citrinitas": 1,
+        "rubedo": 1,
+        "ouroboros": 1
+      },
+      "status": "confirmed",
+      "notes": "可與強化齒輪並存於同一顆釘子；可參與卡牌鍊成。"
+    },
+    {
+      "id": "part_water_stone",
+      "name": "水元素石",
+      "type": "part",
+      "rarity": "N",
+      "duration": "permanent",
+      "tags": [],
+      "alchemyEncouraged": false,
+      "description": "為銅釘賦予水元素（Lv.1），或升級既有水元素釘（Lv.1→2→3，延長激活持續時間 [5.0 / 8.5 / 13.0 秒]，不放大半徑與反彈係數）。四元素同時激活觸發共鳴擴大轉化熔爐；亦可直接作為卡牌鍊成素材。",
+      "params": {
+        "element": "water",
+        "durations": [
+          5,
+          8.5,
+          13
+        ]
+      },
+      "cabinetWeights": {
+        "prima_materia": 1,
+        "nigredo": 1,
+        "albedo": 1,
+        "citrinitas": 1,
+        "rubedo": 1,
+        "ouroboros": 1
+      },
+      "status": "confirmed",
+      "notes": "可與強化齒輪並存於同一顆釘子；可參與卡牌鍊成。"
+    },
+    {
+      "id": "part_air_stone",
+      "name": "風元素石",
+      "type": "part",
+      "rarity": "N",
+      "duration": "permanent",
+      "tags": [],
+      "alchemyEncouraged": false,
+      "description": "為銅釘賦予風元素（Lv.1），或升級既有風元素釘（Lv.1→2→3，延長激活持續時間 [5.0 / 8.5 / 13.0 秒]，不放大半徑與反彈係數）。四元素同時激活觸發共鳴擴大轉化熔爐；亦可直接作為卡牌鍊成素材。",
+      "params": {
+        "element": "air",
+        "durations": [
+          5,
+          8.5,
+          13
+        ]
+      },
+      "cabinetWeights": {
+        "prima_materia": 1,
+        "nigredo": 1,
+        "albedo": 1,
+        "citrinitas": 1,
+        "rubedo": 1,
+        "ouroboros": 1
+      },
+      "status": "confirmed",
+      "notes": "可與強化齒輪並存於同一顆釘子；可參與卡牌鍊成。"
+    },
+    {
+      "id": "part_earth_stone",
+      "name": "土元素石",
+      "type": "part",
+      "rarity": "N",
+      "duration": "permanent",
+      "tags": [],
+      "alchemyEncouraged": false,
+      "description": "為銅釘賦予土元素（Lv.1），或升級既有土元素釘（Lv.1→2→3，延長激活持續時間 [5.0 / 8.5 / 13.0 秒]，不放大半徑與反彈係數）。四元素同時激活觸發共鳴擴大轉化熔爐；亦可直接作為卡牌鍊成素材。",
+      "params": {
+        "element": "earth",
+        "durations": [
+          5,
+          8.5,
+          13
+        ]
+      },
+      "cabinetWeights": {
+        "prima_materia": 1,
+        "nigredo": 1,
+        "albedo": 1,
+        "citrinitas": 1,
+        "rubedo": 1,
+        "ouroboros": 1
+      },
+      "status": "confirmed",
+      "notes": "可與強化齒輪並存於同一顆釘子；可參與卡牌鍊成。"
+    },
+    {
+      "id": "reinforced_gear",
+      "name": "強化齒輪",
+      "type": "part",
+      "rarity": "R",
+      "duration": "permanent",
+      "tags": [],
+      "alchemyEncouraged": false,
+      "description": "將銅釘套上一個會自轉的小齒輪（微幅調整碰撞／視覺半徑），撞上齒輪的珠子增加基礎分數並獲得切線偏折。同釘可縱向疊加最多 3 層，碰一次基礎分 +[1 / 2 / 3]。",
+      "params": {
+        "maxLevel": 3,
+        "omega": 8,
+        "radiusDelta": 0.9,
+        "baseAdd": [
+          1,
+          2,
+          3
+        ]
+      },
+      "cabinetWeights": {
+        "prima_materia": 1,
+        "nigredo": 1,
+        "albedo": 1,
+        "citrinitas": 1,
+        "rubedo": 1,
+        "ouroboros": 1
+      },
+      "status": "confirmed",
+      "notes": "可與四元素石並存於同一顆釘子；拔釘鉗會一併移除。"
+    },
+    {
+      "id": "pin_puller",
+      "name": "拔釘鉗",
+      "type": "part",
+      "rarity": "R",
+      "duration": "permanent",
+      "tags": [],
+      "alchemyEncouraged": false,
+      "description": "指定盤面一顆釘子永久移除（不限釘種；移除特殊釘時跳出確認提示，該釘既有之元素石與強化齒輪一併移除）。",
+      "params": {},
+      "cabinetWeights": {
+        "prima_materia": 1,
+        "nigredo": 1,
+        "albedo": 1,
+        "citrinitas": 1,
+        "rubedo": 1,
+        "ouroboros": 1
+      },
+      "status": "confirmed",
+      "notes": ""
+    },
+    {
+      "id": "split_divider",
+      "name": "分流隔板",
+      "type": "part",
+      "rarity": "R",
+      "duration": "permanent",
+      "tags": [],
+      "alchemyEncouraged": false,
+      "description": "對底部單一大槽（五行化合槽）進行永久分流改裝（isSplit = true），風險槽（爆爐口／廢料口）落於該槽時覆蓋面積減半。",
+      "params": {},
+      "cabinetWeights": {
+        "prima_materia": 1,
+        "nigredo": 0,
+        "albedo": 1,
+        "citrinitas": 1,
+        "rubedo": 1,
+        "ouroboros": 1
+      },
+      "status": "confirmed",
+      "notes": "黑化機台狂熱全盤已分割，預設 nigredo 權重設為 0（可再依投料期需求調整）。"
+    },
+    {
+      "id": "steam_jet",
+      "name": "蒸氣噴射",
+      "type": "part",
+      "rarity": "N",
+      "duration": "temporary",
+      "tags": [],
+      "alchemyEncouraged": false,
+      "description": "為底部單一半槽（小化合槽）空間安裝蒸氣噴射機關（臨時效期，僅持續本關）：落入該半槽的彈珠不會入袋，而是被附帶隨機偏角向上吹起彈走（具單球連續吹飛次數上限防死循環）。",
+      "params": {
+        "maxJetBounces": 3
+      },
+      "cabinetWeights": {
+        "prima_materia": 1,
+        "nigredo": 1,
+        "albedo": 1,
+        "citrinitas": 1,
+        "rubedo": 1,
+        "ouroboros": 1
+      },
+      "status": "confirmed",
+      "notes": "臨時效期（僅限本關有效，過關後移除）。"
+    },
+    {
+      "id": "potion_earth",
+      "name": "土之藥水",
+      "type": "potion",
+      "rarity": "N",
+      "duration": "permanent",
+      "tags": [],
+      "alchemyEncouraged": false,
+      "description": "永久強化底部「土化合槽」（最左，group 0）：基礎槽分 +1（先加後乘，高級鍊成狂熱時一起翻倍並帶金光文字；若該大槽已分流為兩半槽，左右兩小化合槽皆享有此加值；底部顯示強化視覺標記）。亦可作為卡牌鍊成素材。",
+      "params": {
+        "targetGroup": 0,
+        "slotBaseAdd": 1
+      },
+      "cabinetWeights": {
+        "prima_materia": 1,
+        "nigredo": 1,
+        "albedo": 1,
+        "citrinitas": 1,
+        "rubedo": 1,
+        "ouroboros": 1
+      },
+      "status": "confirmed",
+      "notes": "五行化合槽藥水由左至右依序對應 5 個五行化合槽（土／金／水／木／火化合槽）；可參與卡牌鍊成。"
+    },
+    {
+      "id": "potion_metal",
+      "name": "金之藥水",
+      "type": "potion",
+      "rarity": "N",
+      "duration": "permanent",
+      "tags": [],
+      "alchemyEncouraged": false,
+      "description": "永久強化底部「金化合槽」（中左，group 1）：基礎槽分 +1（先加後乘，高級鍊成狂熱時一起翻倍並帶金光文字；若該大槽已分流為兩半槽，左右兩小化合槽皆享有此加值；底部顯示強化視覺標記）。亦可作為卡牌鍊成素材。",
+      "params": {
+        "targetGroup": 1,
+        "slotBaseAdd": 1
+      },
+      "cabinetWeights": {
+        "prima_materia": 1,
+        "nigredo": 1,
+        "albedo": 1,
+        "citrinitas": 1,
+        "rubedo": 1,
+        "ouroboros": 1
+      },
+      "status": "confirmed",
+      "notes": "五行化合槽藥水由左至右依序對應 5 個五行化合槽（土／金／水／木／火化合槽）；可參與卡牌鍊成。"
+    },
+    {
+      "id": "potion_water",
+      "name": "水之藥水",
+      "type": "potion",
+      "rarity": "N",
+      "duration": "permanent",
+      "tags": [],
+      "alchemyEncouraged": false,
+      "description": "永久強化底部「水化合槽」（中央，group 2）：基礎槽分 +1（先加後乘，高級鍊成狂熱時一起翻倍並帶金光文字；若該大槽已分流為兩半槽，左右兩小化合槽皆享有此加值；底部顯示強化視覺標記）。亦可作為卡牌鍊成素材。",
+      "params": {
+        "targetGroup": 2,
+        "slotBaseAdd": 1
+      },
+      "cabinetWeights": {
+        "prima_materia": 1,
+        "nigredo": 1,
+        "albedo": 1,
+        "citrinitas": 1,
+        "rubedo": 1,
+        "ouroboros": 1
+      },
+      "status": "confirmed",
+      "notes": "五行化合槽藥水由左至右依序對應 5 個五行化合槽（土／金／水／木／火化合槽）；可參與卡牌鍊成。"
+    },
+    {
+      "id": "potion_wood",
+      "name": "木之藥水",
+      "type": "potion",
+      "rarity": "N",
+      "duration": "permanent",
+      "tags": [],
+      "alchemyEncouraged": false,
+      "description": "永久強化底部「木化合槽」（中右，group 3）：基礎槽分 +1（先加後乘，高級鍊成狂熱時一起翻倍並帶金光文字；若該大槽已分流為兩半槽，左右兩小化合槽皆享有此加值；底部顯示強化視覺標記）。亦可作為卡牌鍊成素材。",
+      "params": {
+        "targetGroup": 3,
+        "slotBaseAdd": 1
+      },
+      "cabinetWeights": {
+        "prima_materia": 1,
+        "nigredo": 1,
+        "albedo": 1,
+        "citrinitas": 1,
+        "rubedo": 1,
+        "ouroboros": 1
+      },
+      "status": "confirmed",
+      "notes": "五行化合槽藥水由左至右依序對應 5 個五行化合槽（土／金／水／木／火化合槽）；可參與卡牌鍊成。"
+    },
+    {
+      "id": "potion_fire",
+      "name": "火之藥水",
+      "type": "potion",
+      "rarity": "N",
+      "duration": "permanent",
+      "tags": [],
+      "alchemyEncouraged": false,
+      "description": "永久強化底部「火化合槽」（最右，group 4）：基礎槽分 +1（先加後乘，高級鍊成狂熱時一起翻倍並帶金光文字；若該大槽已分流為兩半槽，左右兩小化合槽皆享有此加值；底部顯示強化視覺標記）。亦可作為卡牌鍊成素材。",
+      "params": {
+        "targetGroup": 4,
+        "slotBaseAdd": 1
+      },
+      "cabinetWeights": {
+        "prima_materia": 1,
+        "nigredo": 1,
+        "albedo": 1,
+        "citrinitas": 1,
+        "rubedo": 1,
+        "ouroboros": 1
+      },
+      "status": "confirmed",
+      "notes": "五行化合槽藥水由左至右依序對應 5 個五行化合槽（土／金／水／木／火化合槽）；可參與卡牌鍊成。"
+    }
+  ],
+  "recipes": [
+    {
+      "id": "recipe_steam_bullet",
+      "inputs": [
+        "flame_bullet",
+        "ice_bullet"
+      ],
+      "output": "steam_bullet",
+      "notes": "炎彈 ＋ 冰彈 ➜ 蒸氣彈"
+    }
+  ]
+}

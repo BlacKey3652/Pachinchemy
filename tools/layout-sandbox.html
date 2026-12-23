@@ -1,0 +1,4089 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Pachinchemy — 直式 UI 動態佈局沙盒 (方案甲)</title>
+<style>
+  :root {
+    --bg-app: #111216;
+    --bg-panel: #191b22;
+    --bg-card: #222530;
+    --border: #2f3442;
+    --brass: #d4a454;
+    --brass-dim: #8c6b32;
+    --copper: #b8693c;
+    --ruby: #e34a5f;
+    --gold: #f5c84c;
+    --cyan: #57c7e8;
+    --text: #ece7dc;
+    --muted: #9398a6;
+
+    /* Dynamic phone layout variables (User-tuned defaults!) */
+    --phone-w: 390px;
+    --phone-h: 844px;
+    --phone-scale: 0.88;
+    --hud-h: 70px;          /* 8.3% (+8px reclaimed from playfield shift!) */
+    --board-bar-h: 28px;    /* playfield top phase & stone bar */
+    --shop-peek-h: 18px;    /* slim gold/stone peek bar retained in Shop */
+    --dock-pct: 26%;        /* bottom dock height % (~203px) */
+    --r1-h: 22px;           /* 5-element counters */
+    --r2-h: 26px;           /* base score & mult gauge */
+    --r4-h: 28px;           /* wallet strip (positioned above cards by default) */
+    --card-gap: 4px;
+    --card-font: 0.9;
+    --dock-pad: 6px;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+  body {
+    font-family: "Segoe UI", "Noto Sans TC", "Microsoft JhengHei", system-ui, sans-serif;
+    background: var(--bg-app);
+    color: var(--text);
+    height: 100vh;
+    overflow: hidden;
+    display: flex;
+  }
+
+  /* ==================== LEFT STAGE (PHONE PREVIEW) ==================== */
+  .stage-area {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    background:
+      radial-gradient(circle at 50% 35%, rgba(212,164,84,0.08), transparent 60%),
+      repeating-linear-gradient(45deg, rgba(255,255,255,0.012) 0 1px, transparent 1px 16px);
+    overflow: hidden;
+    padding: 12px;
+  }
+
+  .stage-metrics {
+    position: absolute;
+    top: 12px;
+    left: 16px;
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    z-index: 20;
+  }
+  .metric-pill {
+    background: rgba(25,27,34,0.92);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    padding: 4px 10px;
+    font-size: 12px;
+    color: var(--muted);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .metric-pill strong { color: var(--brass); font-weight: 600; font-variant-numeric: tabular-nums; }
+
+  .phone-shell {
+    transform: scale(var(--phone-scale));
+    transform-origin: center center;
+    padding: 10px;
+    border-radius: 36px;
+    background: linear-gradient(145deg, #2b2620, #161412);
+    box-shadow:
+      0 24px 64px rgba(0,0,0,0.7),
+      inset 0 0 0 2px rgba(212,164,84,0.28);
+    transition: transform 0.15s ease;
+  }
+
+  .phone-screen {
+    width: var(--phone-w);
+    height: var(--phone-h);
+    border-radius: 26px;
+    background: #141210;
+    position: relative;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    border: 1px solid #3c3224;
+  }
+
+  /* ==================== 1. TOP HUD (UNIFIED ORB-GLIDE + DETENT ARC DIAL + PERSISTENT RIGHT) ==================== */
+  .top-hud {
+    height: var(--hud-h);
+    flex: 0 0 var(--hud-h);
+    background: linear-gradient(180deg, #251e18, #1a1511);
+    border-bottom: 1.5px solid #594326;
+    position: relative;
+    z-index: 30;
+    overflow: hidden;
+    transition: background 0.28s ease, border-color 0.28s ease;
+  }
+
+  /* Combat-only elements (center big live score / Boss portrait + bottom HP bar) */
+  .hud-combat-layer {
+    position: absolute;
+    inset: 0;
+    z-index: 5;
+    padding: 4px 10px 6px;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    pointer-events: none;
+    transition: opacity 0.24s ease, transform 0.28s ease;
+  }
+  .top-hud.hud-map-mode .hud-combat-layer {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  .combat-upper-band {
+    position: absolute;
+    left: 10px;
+    right: 10px;
+    top: 4px;
+    bottom: 18px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .score-now {
+    font-size: 28px;
+    font-weight: 900;
+    color: #fff6df;
+    letter-spacing: 0.4px;
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
+    text-shadow: 0 1px 8px rgba(245,200,76,0.28);
+    white-space: nowrap;
+  }
+  .top-hud.is-boss-combat .score-now {
+    display: none;
+  }
+
+  /* Centered Boss Portrait Medallion (shown in Boss Combat P0~P2; fades into full-HUD banner in P3!) */
+  .boss-avatar-wrap {
+    display: none;
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    border: 2px solid #e35a6d;
+    background: radial-gradient(circle at 50% 35%, #5e1824 0%, #24090e 75%, #120407 100%);
+    box-shadow: 0 0 12px rgba(227,74,95,0.52), inset 0 0 8px rgba(255,160,120,0.28);
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    transition: opacity 0.28s ease, transform 0.28s ease, border-color 0.24s ease;
+  }
+  .top-hud.is-boss-combat .boss-avatar-wrap {
+    display: flex;
+  }
+  .top-hud.is-boss-combat.boss-shielded .boss-avatar-wrap {
+    border-color: #7cd8f5;
+    box-shadow: 0 0 10px rgba(124,216,245,0.45), inset 0 0 8px rgba(124,216,245,0.22);
+  }
+  .top-hud.is-boss-combat.boss-shielded-2 .boss-avatar-wrap {
+    border: 2.5px double #ffe184;
+    box-shadow: 0 0 0 2px rgba(124,216,245,0.75), 0 0 12px rgba(255,215,110,0.55);
+  }
+  .top-hud.boss-fever .boss-avatar-wrap {
+    opacity: 0;
+    transform: scale(1.22);
+  }
+  .boss-avatar-wrap svg {
+    width: 38px;
+    height: 38px;
+    display: block;
+  }
+
+  /* Progress / Boss HP Bar:
+     - Small/Mid stages: fills LEFT -> RIGHT (score toward target)
+     - Boss stage: percentage (remaining / maxHP) depleting RIGHT -> LEFT!
+     - Pre-Shield-Break Boss:
+       * 1-layer armor (0.8x): steel-cyan border
+       * 2-layer Reinforced Armor (0.5x): heavy double gold + steel-cyan border! */
+  .hp-track {
+    width: 100%;
+    height: 11px;
+    background: #0d0b09;
+    border-radius: 999px;
+    border: 1.5px solid #493823;
+    overflow: hidden;
+    position: relative;
+    transition: border-color 0.24s ease, box-shadow 0.24s ease;
+  }
+  .hp-track.is-boss {
+    border-color: #6b222e;
+    background: rgba(14, 6, 8, 0.88);
+  }
+  .hp-track.boss-armored {
+    border: 2px solid #7ee0ff;
+    box-shadow: 0 0 8px rgba(126, 224, 255, 0.6), inset 0 0 4px rgba(126, 224, 255, 0.35);
+  }
+  .hp-track.boss-armored::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: repeating-linear-gradient(
+      -55deg,
+      rgba(170, 236, 255, 0.24) 0 4px,
+      transparent 4px 10px
+    );
+    pointer-events: none;
+  }
+  .hp-track.boss-armored-2 {
+    border: 2px solid #ffd970;
+    box-shadow: 0 0 0 1.5px #7ee0ff, 0 0 10px rgba(255, 217, 112, 0.72), inset 0 0 5px rgba(126, 224, 255, 0.5);
+  }
+  .hp-track.boss-armored-2::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: repeating-linear-gradient(
+      -55deg,
+      rgba(255, 225, 130, 0.32) 0 4px,
+      rgba(126, 224, 255, 0.22) 4px 7px,
+      transparent 7px 12px
+    );
+    pointer-events: none;
+  }
+  .hp-fill {
+    height: 100%;
+    width: 62%;
+    background: linear-gradient(90deg, #b88332, #f5c84c);
+    border-radius: 999px;
+    transition: width 0.3s ease, background 0.3s ease;
+  }
+  .hp-fill.boss {
+    background: linear-gradient(90deg, #8e1e2d 0%, #d9384e 75%, #ff7a6b 100%);
+    box-shadow: inset -2px 0 6px rgba(255, 225, 195, 0.65);
+    border-radius: 999px 3px 3px 999px;
+  }
+  .hp-track.boss-armored .hp-fill.boss {
+    background: linear-gradient(90deg, #7a2335 0%, #ba3850 75%, #d6677a 100%);
+    box-shadow: inset -2px 0 4px rgba(160, 232, 255, 0.55);
+  }
+  .hp-track.boss-armored-2 .hp-fill.boss {
+    background: linear-gradient(90deg, #5e2234 0%, #983650 75%, #c77b63 100%);
+    box-shadow: inset -2px 0 5px rgba(255, 225, 130, 0.75);
+  }
+
+  /* Combat-mode top-left stage code / Boss name vertically centered alongside the glided orb */
+  .combat-stage-code {
+    position: absolute;
+    left: 44px;
+    top: calc((var(--hud-h) - 18px) / 2 + 2px);
+    transform: translateY(-50%);
+    font-size: 13px;
+    font-weight: 800;
+    color: var(--brass);
+    font-variant-numeric: tabular-nums;
+    cursor: pointer;
+    z-index: 10;
+    white-space: nowrap;
+    transition: opacity 0.18s ease, transform 0.22s ease, color 0.2s ease;
+  }
+  .top-hud.is-boss-combat .combat-stage-code {
+    left: 46px;
+    font-size: 13.5px;
+    letter-spacing: 0.4px;
+    color: #ffd8de;
+    text-shadow: 0 1px 6px rgba(0, 0, 0, 0.9);
+  }
+  .top-hud.hud-map-mode .combat-stage-code {
+    opacity: 0;
+    transform: translate(14px, -50%);
+    pointer-events: none;
+  }
+
+  /* Left icon-only button in Map Mode (Play: ◀ back; Shop/Target: ⌖ re-center current stage) */
+  .hud-left-btn {
+    position: absolute;
+    left: 8px;
+    top: 50%;
+    transform: translateY(-50%) scale(0.8);
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    background: #2b2219;
+    border: 1px solid var(--brass-dim);
+    color: var(--brass);
+    font-size: 14px;
+    font-weight: 800;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 12;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.22s ease, transform 0.24s ease, border-color 0.2s ease, color 0.2s ease;
+  }
+  .top-hud.hud-map-mode .hud-left-btn {
+    opacity: 1;
+    pointer-events: auto;
+    transform: translateY(-50%) scale(1);
+  }
+  .hud-left-btn:hover { background: #3b2f22; border-color: var(--gold); }
+  .hud-left-btn.at-current {
+    opacity: 0.36;
+    border-color: #4a3c2c;
+    color: var(--muted);
+  }
+
+  /* Arc Carousel Stage Layer (no connecting line — pure orb size + subtle arc drop + detent snap) */
+  .hud-arc-stage {
+    position: absolute;
+    inset: 0;
+    z-index: 8;
+    pointer-events: none;
+  }
+  .top-hud.hud-map-mode .hud-arc-stage {
+    pointer-events: auto;
+    cursor: grab;
+    touch-action: pan-y;
+  }
+  .top-hud.hud-map-mode .hud-arc-stage.dragging { cursor: grabbing; }
+
+  .arc-node {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 38px;
+    height: 38px;
+    margin-left: -19px;
+    margin-top: -19px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    pointer-events: auto;
+    will-change: transform, opacity;
+  }
+  .arc-node.animating {
+    transition: transform 0.34s cubic-bezier(0.2, 1.15, 0.34, 1), opacity 0.24s ease;
+  }
+
+  .stage-orb {
+    border-radius: 50%;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    line-height: 1;
+    border: 1.5px solid var(--brass);
+    background: radial-gradient(circle at 35% 30%, #4d3e2c, #241c14);
+    box-shadow: 0 0 8px rgba(212,164,84,0.28);
+    transition: border-color 0.2s ease, box-shadow 0.2s ease;
+  }
+  .stage-orb.orb-small {
+    width: 14px;
+    height: 14px;
+    font-size: 8px;
+    border-color: #a69274;
+    background: radial-gradient(circle at 35% 30%, #6b5840, #2b2218);
+  }
+  .stage-orb.orb-mid {
+    width: 30px;
+    height: 30px;
+    font-size: 14px;
+    border-color: #e69550;
+    background: radial-gradient(circle at 35% 30%, #5c331a, #26140b);
+    box-shadow: 0 0 8px rgba(230,149,80,0.45);
+  }
+  .stage-orb.orb-boss {
+    width: 36px;
+    height: 36px;
+    font-size: 17px;
+    border-color: #ff6b80;
+    background: radial-gradient(circle at 35% 30%, #6b1726, #29090f);
+    box-shadow: 0 0 11px rgba(227,74,95,0.68);
+  }
+  .arc-node.done .stage-orb {
+    border-color: #5ea872;
+    box-shadow: none;
+  }
+  /* Current stage: warm gold highlight; Focused non-current stage: gentle silver-brass distinction */
+  .arc-node.curr-stage .stage-orb {
+    outline: 2px solid var(--gold);
+    outline-offset: 2px;
+  }
+  .arc-node.preview-focus:not(.curr-stage) .stage-orb {
+    outline: 1.5px dashed rgba(216, 224, 238, 0.65);
+    outline-offset: 2px;
+  }
+  .top-hud:not(.hud-map-mode) .arc-node.curr-stage .stage-orb {
+    outline: none;
+  }
+
+  .arc-node-code {
+    position: absolute;
+    bottom: -8px;
+    font-size: 9px;
+    font-weight: 800;
+    color: var(--gold);
+    background: rgba(20, 16, 12, 0.9);
+    border: 1px solid rgba(212, 164, 84, 0.4);
+    border-radius: 999px;
+    padding: 0 4px;
+    line-height: 1.3;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    pointer-events: none;
+    transition: opacity 0.16s ease, color 0.16s ease, border-color 0.16s ease;
+  }
+  .arc-node.preview-focus:not(.curr-stage) .arc-node-code {
+    color: #c8d1e0;
+    border-color: rgba(200, 209, 224, 0.4);
+  }
+
+  /* Persistent Right Column: Target Score / Boss HP ONLY (no text modifier tag!)
+     In Map mode: vertically centered, LARGER font aligned with Left button & Center orb
+     In Combat mode: shrinks cleanly down to hug right above HP bar (with generous gap below ☰ menu button!) */
+  .hud-right-col {
+    position: absolute;
+    right: 10px;
+    top: 50%;
+    transform: translateY(-50%);
+    z-index: 11;
+    display: flex;
+    align-items: baseline;
+    justify-content: flex-end;
+    pointer-events: none;
+    transition: top 0.3s cubic-bezier(0.22, 1, 0.36, 1), transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .top-hud:not(.hud-map-mode) .hud-right-col {
+    /* Sits cleanly 2px above the 10px HP bar (bottom: 18px) -> 10px clear gap below top-right ☰ menu button! */
+    top: calc(var(--hud-h) - 18px);
+    transform: translateY(-100%);
+  }
+
+  .right-target-val {
+    font-size: 12px;
+    font-weight: 800;
+    color: var(--brass);
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
+    display: inline-flex;
+    align-items: baseline;
+    gap: 3px;
+    transition: font-size 0.28s cubic-bezier(0.22, 1, 0.36, 1), color 0.2s ease, opacity 0.2s ease;
+  }
+  .top-hud.hud-map-mode .right-target-val {
+    font-size: 19px;
+    color: #fff3d1;
+  }
+  .top-hud.hud-map-mode .right-target-val.is-preview {
+    color: #d6dde8;
+    opacity: 0.9;
+  }
+  .right-target-val.is-boss { color: #ff8c9a; }
+  .top-hud.is-boss-combat .right-target-val {
+    color: #ffe3e7;
+    font-size: 12.5px;
+    text-shadow: 0 1px 5px rgba(0, 0, 0, 0.92);
+  }
+  .hp-max-dim {
+    font-size: 0.84em;
+    font-weight: 700;
+    color: rgba(255, 195, 205, 0.78);
+  }
+
+  /* Enlarged Menu Icon Button sitting cleanly above Target Score / Boss HP in Combat HUD
+     Visual: 28x22px (reclaimed +8px Top HUD gives generous clearance); touch hit-box: 44x34px! */
+  .hud-menu-btn {
+    position: absolute;
+    right: 0;
+    top: 0;
+    width: 44px;
+    height: 34px;
+    background: transparent;
+    border: none;
+    display: flex;
+    align-items: flex-start;
+    justify-content: flex-end;
+    padding: 5px 8px 0 0;
+    cursor: pointer;
+    z-index: 13;
+    transition: opacity 0.2s ease, transform 0.2s ease;
+  }
+  .hud-menu-btn-vis {
+    width: 28px;
+    height: 22px;
+    border-radius: 6px;
+    background: rgba(43, 34, 25, 0.8);
+    border: 1px solid rgba(176, 134, 62, 0.58);
+    color: var(--brass);
+    font-size: 14px;
+    line-height: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+    transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease;
+  }
+  .hud-menu-btn:hover .hud-menu-btn-vis { border-color: var(--gold); color: var(--gold); background: rgba(62, 47, 32, 0.92); }
+  .top-hud.boss-fever .hud-menu-btn-vis {
+    background: rgba(34, 10, 15, 0.78);
+    border-color: rgba(255, 148, 162, 0.55);
+    color: #ffd3da;
+  }
+  .top-hud.hud-map-mode .hud-menu-btn {
+    opacity: 0;
+    transform: translateY(-6px);
+    pointer-events: none;
+  }
+
+  /* ==================== UNIFIED CURRENCY & BALL VISUAL ICONS ==================== */
+  .ico-gold {
+    display: inline-block;
+    width: 11px;
+    height: 11px;
+    border-radius: 50%;
+    flex-shrink: 0;
+    background: radial-gradient(circle at 32% 28%, #fff8cf 0%, #f5c84c 52%, #b57a14 100%);
+    border: 1px solid #ffe999;
+    box-shadow: 0 0 5px rgba(245, 200, 76, 0.55);
+    vertical-align: -1px;
+  }
+  .ico-gold.sm { width: 9px; height: 9px; }
+
+  .ico-stone {
+    display: inline-block;
+    width: 11px;
+    height: 11px;
+    flex-shrink: 0;
+    background: radial-gradient(circle at 35% 28%, #ffb8c6 0%, #e02847 58%, #7a0d22 100%);
+    border: 1px solid #ff9eb0;
+    border-radius: 50%;
+    box-shadow: 0 0 5px rgba(227, 74, 95, 0.7);
+    vertical-align: -1px;
+  }
+  .ico-stone.sm { width: 9px; height: 9px; }
+
+  /* Core Ball (爐心彈): Obsidian Black + Molten Orange-Red Core (distinct from Gold Ball & Ruby Stone!) */
+  .ico-core {
+    display: inline-block;
+    width: 11px;
+    height: 11px;
+    border-radius: 50%;
+    flex-shrink: 0;
+    background: radial-gradient(circle at 38% 34%, #ff8238 0%, #c91c2b 44%, #240709 78%, #0c0405 100%);
+    border: 1px solid #ff6a33;
+    box-shadow: 0 0 6px rgba(255, 86, 40, 0.78);
+    vertical-align: -1px;
+  }
+
+  .ico-lead {
+    display: inline-block;
+    width: 11px;
+    height: 11px;
+    border-radius: 50%;
+    flex-shrink: 0;
+    background: radial-gradient(circle at 32% 28%, #eef3fa 0%, #9ca6b5 55%, #4a515e 100%);
+    border: 1px solid #cfd8e6;
+    vertical-align: -1px;
+  }
+
+  /* Boss Phase 3 Full-HUD Banner (Strictly confined inside 70px Top HUD; NEVER covers Playfield Status Bar!)
+     All HUD elements (Boss Orb + Boss Name, ☰, Remaining/Max HP, HP Bar) stay clearly visible on top! */
+  .boss-banner-bg {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    opacity: 0;
+    transform: scale(1.06);
+    pointer-events: none;
+    transition: opacity 0.32s ease, transform 0.36s cubic-bezier(0.22, 1, 0.36, 1);
+    overflow: hidden;
+  }
+  .boss-banner-bg svg {
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+  .boss-banner-scrim {
+    position: absolute;
+    inset: 0;
+    background:
+      linear-gradient(90deg, rgba(22, 6, 10, 0.72) 0%, rgba(22, 6, 10, 0.12) 32%, rgba(22, 6, 10, 0.12) 64%, rgba(22, 6, 10, 0.74) 100%),
+      linear-gradient(180deg, rgba(16, 4, 7, 0.15) 0%, rgba(16, 4, 7, 0.62) 100%);
+  }
+  .top-hud.boss-fever .boss-banner-bg {
+    opacity: 1;
+    transform: scale(1);
+  }
+  .top-hud.is-boss-combat {
+    background: linear-gradient(180deg, #2b1418, #190c0f);
+    border-bottom-color: #7d2c3a;
+  }
+  .top-hud.boss-fever {
+    background: #1d070b;
+    border-bottom-color: #ff566e;
+    box-shadow: inset 0 -1px 12px rgba(255, 86, 110, 0.45);
+  }
+  .top-hud.boss-fever .combat-stage-code { color: #ffe6ea; }
+
+  /* ==================== MAIN BODY (UNIFIED VERTICAL CABINET ELEVATOR) ==================== */
+  .main-stage {
+    flex: 1;
+    position: relative;
+    overflow: hidden;
+  }
+
+  /* Single continuous vertical stack: [Playfield] -> [Bottom Dock] -> [Shop/Backpack]
+     Supports real 1:1 finger-tracking drag (except in P0!) */
+  .cabinet-slider {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    transform: translateY(0);
+    transition: transform 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+    will-change: transform;
+  }
+  .cabinet-slider.is-dragging {
+    transition: none !important;
+  }
+
+  /* Playfield occupies top portion above dock (leaves space at top for pinned board-status-bar) */
+  .playfield-wrap {
+    position: absolute;
+    top: var(--board-bar-h);
+    left: 0;
+    right: 0;
+    height: calc(100% - var(--dock-pct) - var(--board-bar-h));
+    background:
+      radial-gradient(ellipse at 50% 62%, #2b221a 0%, #16120f 75%, #0f0d0b 100%);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* ==================== PINNED PLAYFIELD TOP STATUS BAR -> MORPHS TO SLIM PEEK BAR ==================== */
+  .board-status-bar {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: var(--board-bar-h);
+    background: linear-gradient(180deg, #1f1a15, #15110e);
+    border-bottom: 1px solid #443524;
+    padding: 0 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 28;
+    overflow: visible; /* allows oversized left phase emblem to overhang into empty top-left arch! */
+    transition: height 0.34s cubic-bezier(0.22, 1, 0.36, 1), background 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
+  }
+  .board-status-bar.is-dragging {
+    transition: none !important;
+  }
+  .phone-screen.drawer-open .board-status-bar {
+    height: var(--shop-peek-h);
+    background: linear-gradient(180deg, #211b15, #14100d);
+    border-bottom-color: #6b512e;
+    cursor: ns-resize;
+    overflow: visible; /* never clip .bsb-phase during fade/slide transition! */
+  }
+
+  /* High Fever golden visual aura (no extra text!) */
+  .board-status-bar.high-fever {
+    background:
+      radial-gradient(circle at 18% 50%, rgba(245,200,76,0.38), transparent 56%),
+      linear-gradient(180deg, #3b290f, #221608);
+    border-bottom-color: #f5c84c;
+    box-shadow: inset 0 0 14px rgba(245,200,76,0.38), 0 2px 12px rgba(245,200,76,0.28);
+  }
+
+  /* ENLARGED Oversized Phase Emblem nestled lower inside the empty top-left corner of the arch! */
+  .bsb-phase-slot {
+    position: absolute;
+    left: 8px;
+    top: 0;
+    display: flex;
+    align-items: flex-start;
+    z-index: 4;
+  }
+  .bsb-phase {
+    position: relative;
+    top: 10px; /* shifted further downward into open top-left arch space! */
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    min-width: 76px;
+    height: 46px;
+    padding: 0 12px;
+    border-radius: 10px 10px 18px 10px;
+    font-size: 16.5px;
+    font-weight: 900;
+    letter-spacing: 0.6px;
+    background: linear-gradient(180deg, #382a1d, #1f1710);
+    border: 2px solid var(--brass);
+    color: #fff4dd;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+    box-shadow: 0 5px 14px rgba(0,0,0,0.62);
+    transition: opacity 0.2s ease, transform 0.28s ease, background 0.25s ease, border-color 0.25s ease;
+  }
+  .board-status-bar.is-dragging .bsb-phase { transition: none !important; }
+  .phone-screen.drawer-open .bsb-phase {
+    opacity: 0;
+    transform: translateY(-12px) scale(0.72);
+    pointer-events: none;
+  }
+  .board-status-bar.phase-p2 .bsb-phase {
+    border-color: #d9465f;
+    background: linear-gradient(180deg, #421720, #230c11);
+    color: #ffc2cc;
+  }
+  .board-status-bar.phase-p3 .bsb-phase {
+    border-color: #e87a2e;
+    background: linear-gradient(180deg, #47200e, #261107);
+    color: #ffd8b5;
+  }
+  .board-status-bar.high-fever .bsb-phase {
+    border-color: #ffe891;
+    background: linear-gradient(135deg, #d98c14, #ffe066 55%, #cf7b12);
+    color: #241403;
+    box-shadow: 0 0 14px rgba(245,200,76,0.85), 0 4px 12px rgba(0,0,0,0.5);
+  }
+
+  .bsb-center {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+
+  /* Persistent Gold Bar (horizontal variable-length growth, single color, no vertical stacking!)
+     Smoothly positioned via transform so P1 -> P2 Stone Pouch glides smoothly to center! */
+  .gold-bar-wrap {
+    position: absolute;
+    left: 0;
+    top: 50%;
+    display: flex;
+    align-items: center;
+    gap: 2.5px;
+    transform-origin: left center;
+    transition: transform 0.34s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.22s ease;
+    pointer-events: auto;
+  }
+  .gold-bar-wrap.hidden {
+    opacity: 0;
+    pointer-events: none;
+  }
+  .gold-pip {
+    width: var(--gold-pip-w, 6px);
+    flex: 0 0 var(--gold-pip-w, 6px);
+    height: 17px; /* crisp tall frameless gold outline bar! */
+    border-radius: 2px;
+    background: transparent;
+    border: 1.5px solid rgba(245, 200, 76, 0.72);
+    transition: height 0.34s cubic-bezier(0.22, 1, 0.36, 1), background 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+  }
+  .gold-pip.on {
+    background: linear-gradient(180deg, #ffe999, #e6a825);
+    border-color: #fff0b3;
+    box-shadow: 0 0 5px rgba(245,200,76,0.6);
+  }
+  /* Shop/Drawer slim-strip morph: crisp hollow golden outlines showing requirement count! */
+  .board-status-bar.is-dragging .gold-pip { transition: none !important; }
+  .phone-screen.drawer-open .gold-pip,
+  .phone-screen.drawer-open .gold-pip.on {
+    height: 7px;
+    border-radius: 2px;
+    background: transparent;
+    border: 1.5px solid rgba(245, 200, 76, 0.88);
+    box-shadow: 0 0 3px rgba(245,200,76,0.28);
+  }
+
+  /* Persistent In-Machine Philosopher's Stone Pouch: FIXED TOTAL WIDTH + SMOOTH P1 -> P2 CENTER GLIDE! */
+  .stone-pouch {
+    position: absolute;
+    left: 0;
+    top: 50%;
+    width: 62px;
+    height: 21px;
+    border-radius: 999px;
+    background: rgba(24, 12, 15, 0.85);
+    border: 1.5px solid #75303c;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    font-size: 11px;
+    font-weight: 900;
+    color: #ff9aaa;
+    font-variant-numeric: tabular-nums;
+    pointer-events: auto;
+    transition: transform 0.36s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.22s ease, border-color 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
+  }
+  .stone-pouch.hidden {
+    opacity: 0;
+    pointer-events: none;
+  }
+  .shop-stone-wrap {
+    position: absolute;
+    left: 0;
+    top: 50%;
+    display: flex;
+    align-items: center;
+    pointer-events: auto;
+    transition: transform 0.34s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.22s ease;
+  }
+  .shop-stone-wrap.hidden {
+    opacity: 0;
+    pointer-events: none;
+  }
+  .fever-lights-wrap {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    display: flex;
+    align-items: center;
+    pointer-events: auto;
+    transition: opacity 0.22s ease;
+  }
+  .fever-lights-wrap.hidden {
+    opacity: 0;
+    pointer-events: none;
+  }
+  .stone-pouch.at-cap {
+    border-color: #f5c84c;
+    background: linear-gradient(180deg, rgba(168,36,56,0.55), rgba(66,14,22,0.9));
+    box-shadow: 0 0 10px rgba(245,200,76,0.55), inset 0 0 6px rgba(255,154,170,0.45);
+    color: #ffe7a3;
+  }
+  .stone-pouch.restricted {
+    border-color: #9e5be8;
+    background: rgba(42, 16, 56, 0.88);
+    color: #d8b2ff;
+  }
+  .ruby-pip {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    border: 1.5px solid rgba(235, 92, 115, 0.85); /* clear hollow ruby outline when empty */
+    background: transparent;
+    transition: all 0.25s ease;
+  }
+  .ruby-pip.filled {
+    background: radial-gradient(circle at 35% 30%, #ffa8b6, #dc2844 65%, #750f20);
+    border-color: #ffb8c4;
+    box-shadow: 0 0 5px rgba(227,74,95,0.85);
+  }
+  .ruby-pip.restricted {
+    background: radial-gradient(circle at 35% 30%, #d49eff, #6d28b5 70%, #2a0d47);
+    border-color: #d49eff;
+    box-shadow: 0 0 5px rgba(173,99,255,0.85);
+  }
+  .stone-pouch.at-cap .ruby-pip.filled {
+    border-color: #ffe27a;
+    box-shadow: 0 0 7px rgba(245,200,76,0.85);
+  }
+
+  /* Shop Slim Stone Row (3 / 5 / 10 crisp hollow ruby outlines; 1st guaranteed stone solid lit, or restricted) */
+  .shop-stone-dots {
+    display: flex;
+    align-items: center;
+    gap: 3px;
+  }
+  .shop-stone-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    border: 1.5px solid rgba(235, 92, 115, 0.85);
+    background: transparent;
+  }
+  .shop-stone-dot.lit {
+    background: #ff4d6a;
+    border-color: #ffb3c0;
+    box-shadow: 0 0 5px rgba(255,77,106,0.9);
+  }
+  .shop-stone-dot.restricted {
+    background: #8f4be0;
+    border-color: #d9b5ff;
+    box-shadow: 0 0 5px rgba(164,92,245,0.85);
+  }
+  .shop-stone-inf {
+    font-size: 10px;
+    font-weight: 900;
+    color: #ff8c9e;
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+  }
+
+  /* Boss Phase 2 brief extra-stones toast floating on status bar */
+  .extra-stone-flash {
+    position: absolute;
+    right: -52px;
+    top: 50%;
+    transform: translateY(-50%);
+    font-size: 10px;
+    font-weight: 900;
+    color: #ffe27a;
+    background: rgba(160, 26, 48, 0.92);
+    border: 1px solid #f5c84c;
+    border-radius: 999px;
+    padding: 1px 6px;
+    white-space: nowrap;
+    animation: extraPop 1.3s ease forwards;
+  }
+  @keyframes extraPop {
+    0%   { opacity: 0; transform: translate(12px, -50%) scale(0.85); }
+    20%  { opacity: 1; transform: translate(0, -50%) scale(1.06); }
+    75%  { opacity: 1; transform: translate(-8px, -50%) scale(1); }
+    100% { opacity: 0; transform: translate(-24px, -50%) scale(0.8); }
+  }
+
+  /* Phase 3 Fever Core Ball 3-State Indicator Row (Obsidian Black-Orange-Red palette!):
+     Left = Solid Bright Molten Core (Unlaunched) | Middle = Crisp Glowing Hollow Orange-Red Ring (In-Flight) | Right = Solid Dark Crimson-Charcoal (Pocketed by quantity!) */
+  .fever-lights-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .fever-light {
+    width: 13.5px;
+    height: 13.5px;
+    border-radius: 50%;
+    transition: all 0.2s ease;
+  }
+  /* Tier 1: Unlaunched — Blazing Black-Orange-Red Solid Core */
+  .fever-light.st-unlaunched {
+    background: radial-gradient(circle at 38% 34%, #ffae5c 0%, #ff4524 42%, #7a0c18 72%, #180507 100%);
+    border: 1.5px solid #ff8c42;
+    box-shadow: 0 0 9px rgba(255, 78, 36, 0.95), inset 0 0 3px rgba(255, 200, 120, 0.7);
+  }
+  /* Tier 2: Launched / In-flight — Crisp Bright Hollow Fiery Orange-Red Outline */
+  .fever-light.st-inflight {
+    background: rgba(18, 5, 6, 0.55);
+    border: 2px solid #ff5e36;
+    box-shadow: 0 0 7px rgba(255, 82, 42, 0.78), inset 0 0 3px rgba(255, 96, 48, 0.45);
+  }
+  /* Tier 3: Pocketed — Solid Half-Dim Dark Charcoal-Crimson */
+  .fever-light.st-pocketed {
+    background: radial-gradient(circle at 38% 35%, #5c2224 0%, #2b0e10 68%, #140708 100%);
+    border: 1.5px solid #6e2a2d;
+    box-shadow: none;
+    opacity: 0.78;
+  }
+  .board-status-bar.high-fever .fever-light.st-unlaunched {
+    border-color: #ffe07d;
+    box-shadow: 0 0 12px #ff6e2e, 0 0 5px #ffe27a;
+  }
+
+  /* Far Right Zone (Phase 1: unlaunched / total -> switches to Spawned Gold once 0/total!) */
+  .bsb-right {
+    position: absolute;
+    right: 8px;
+    top: 0;
+    bottom: 0;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    min-width: 58px;
+    transition: opacity 0.2s ease;
+  }
+  .phone-screen.drawer-open .bsb-right {
+    opacity: 0;
+    pointer-events: none;
+  }
+  .bsb-right-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: rgba(14,12,10,0.75);
+    border: 1px solid #443728;
+    font-size: 11px;
+    font-weight: 800;
+    color: #f3ece0;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .bsb-right-pill.is-gold {
+    border-color: rgba(245,200,76,0.55);
+    background: rgba(245,200,76,0.14);
+    color: var(--gold);
+  }
+  .bsb-dim { color: var(--muted); font-weight: 700; }
+
+  /* Canvas box underneath the dedicated playfield top bar: BOTTOM-ALIGNED flush with Bottom Dock! */
+  .board-canvas-box {
+    flex: 1;
+    min-height: 0;
+    position: relative;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    overflow: hidden;
+  }
+
+  /* Board SVG */
+  .board-svg {
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+
+  /* Unified Floating Brass Plunger Knob (Always keeps its consistent pressure-plunger form!)
+     - In P0: pulls ALL THE WAY DOWN to bottom of phone screen (longer travel than push-rod; high tension past rod stop!)
+     - Outside P0: same plunger knob mechanically locks into the 1:1 vertical cabinet drag handle! */
+  .plunger-hit-zone {
+    position: absolute;
+    z-index: 34;
+    cursor: ns-resize;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-end;
+    pointer-events: auto;
+  }
+  .plunger-hit-zone.hidden { display: none; }
+
+  @keyframes tensionShake {
+    0%, 100% { margin-left: 0px; }
+    25% { margin-left: -1.6px; }
+    75% { margin-left: 1.6px; }
+  }
+  .plunger-knob-btn {
+    position: absolute;
+    top: -4px;
+    bottom: -2px;
+    left: var(--chute-left, calc(100% - 34px));
+    width: var(--chute-width, 28px);
+    border-radius: 6px 6px 8px 8px;
+    background: linear-gradient(180deg, #e5b768 0%, #a8742b 58%, #6e4816 100%);
+    border: 1.5px solid #ffe2a3;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.68), inset 0 1px 1px rgba(255,255,255,0.45);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 10px;
+    font-weight: 900;
+    color: #241505;
+    cursor: ns-resize;
+    z-index: 35;
+    will-change: transform;
+    transition: transform 0.24s cubic-bezier(0.2, 1.25, 0.35, 1), box-shadow 0.2s ease, left 0.24s ease;
+  }
+  .plunger-knob-btn.pulling {
+    transition: none !important;
+    box-shadow: 0 8px 20px rgba(245,200,76,0.45), 0 0 0 2px rgba(255,226,163,0.45);
+  }
+  .plunger-knob-btn.overdrive {
+    animation: tensionShake 0.08s linear infinite;
+    box-shadow: 0 0 18px rgba(235, 77, 98, 0.85), 0 0 0 2px #ff9aa8;
+    border-color: #ffd0d6;
+  }
+  .phone-screen.drawer-open .dock-row-elements-inner {
+    left: 2px;
+    width: calc(100% - 36px); /* leaves room on right for the brass plunger handle! */
+  }
+  .phone-screen.drawer-open .plunger-knob-btn {
+    left: calc(100% - 30px);
+    width: 28px;
+  }
+
+  /* Skip button (Phase 3) */
+  .skip-btn {
+    position: absolute;
+    right: 8px;
+    top: 8px;
+    z-index: 16;
+    background: rgba(245,200,76,0.18);
+    border: 1px solid var(--gold);
+    color: var(--gold);
+    border-radius: 999px;
+    padding: 3px 9px;
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+    display: none;
+    align-items: center;
+    gap: 4px;
+  }
+  .skip-btn.show { display: inline-flex; }
+
+  /* Part Target Mode Banner */
+  .target-banner {
+    position: absolute;
+    bottom: 46px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 22;
+    background: rgba(20, 29, 38, 0.94);
+    border: 1.5px solid var(--cyan);
+    color: #d6f4ff;
+    border-radius: 999px;
+    padding: 5px 12px;
+    font-size: 11px;
+    font-weight: 700;
+    display: none;
+    align-items: center;
+    gap: 8px;
+    box-shadow: 0 6px 20px rgba(0,0,0,0.6);
+  }
+  .target-banner.show { display: inline-flex; }
+  .target-cancel {
+    background: rgba(255,255,255,0.12);
+    border: none;
+    color: #fff;
+    border-radius: 999px;
+    padding: 1px 7px;
+    font-size: 11px;
+    cursor: pointer;
+  }
+
+  /* ==================== SHOP LAYER (RESERVES FIXED BOTTOM WALLET SPACE IN BUY PHASE!) ==================== */
+  .shop-layer {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 100%;
+    height: calc(100% - var(--dock-pct) - var(--shop-peek-h));
+    background: linear-gradient(180deg, #1b1714 0%, #12100e 100%);
+    z-index: 18;
+    padding: 8px 10px 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    overflow-y: auto;
+  }
+  /* Buy Phase Unified Geometry (BOTH Shop & Preview!):
+     - Internal Row 4 wallet is ALWAYS display:none in Buy Phase (replaced by Fixed Bottom Wallet at bottom:0!)
+     - bottom-dock shrinks by EXACTLY (var(--r4-h) + 4px flex gap) so Row 3 card height stays 0.0px identical across Play / Preview / Shop!
+     - shop-layer ALWAYS sits flush at bottom of bottom-dock -> ZERO 32px gap while dragging Preview <-> Shop! */
+  .phone-screen.phase-buy .bottom-dock .dock-row-wallet {
+    display: none;
+  }
+  .phone-screen.phase-buy .bottom-dock {
+    height: calc(var(--dock-pct) - var(--r4-h) - 4px);
+    border-bottom-color: transparent;
+  }
+  .phone-screen.phase-buy.drawer-open .bottom-dock {
+    border-bottom-color: var(--brass);
+  }
+  .phone-screen.phase-buy .shop-layer {
+    top: calc(100% - var(--r4-h) - 4px);
+    height: calc(100% - var(--dock-pct) - var(--shop-peek-h) - 7px);
+  }
+
+  /* Fixed Bottom Wallet Bar — ONLY shown in Buy Phase; matches Gameplay Row 4 (5px pad + 2px dock border = 7px from bottom!) to 0.0px! */
+  .fixed-buy-wallet {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: calc(var(--r4-h) + 11px);
+    padding: 4px var(--dock-pad) 7px;
+    background: #161310;
+    border-top: 1px solid transparent;
+    border-bottom: 2px solid var(--brass-dim);
+    z-index: 33;
+    display: none;
+    align-items: center;
+    justify-content: center;
+  }
+  .phone-screen.phase-buy.drawer-open .fixed-buy-wallet {
+    background: linear-gradient(180deg, rgba(22,19,16,0.96), #12100d);
+    border-top-color: #493926;
+  }
+  .phone-screen.phase-buy .fixed-buy-wallet {
+    display: flex;
+  }
+  .fixed-buy-wallet .dock-row-wallet {
+    width: 100%;
+    height: var(--r4-h);
+    flex: 0 0 auto;
+  }
+
+  /* P0 Plunger pulling lockout: prevents accidental card tap/long-press while pulling plunger */
+  .phone-screen.plunger-pulling .dock-row-cards {
+    pointer-events: none;
+  }
+
+  .shop-top-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: rgba(255,255,255,0.03);
+    border: 1px solid #3c3023;
+    border-radius: 8px;
+    padding: 5px 8px;
+    font-size: 12px;
+  }
+  .shop-hazard-chip {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    color: #ffb199;
+    font-weight: 700;
+  }
+  .mini-cost-btn {
+    background: #2b211a;
+    border: 1px solid var(--brass-dim);
+    color: var(--text);
+    border-radius: 6px;
+    padding: 3px 8px;
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .mini-cost-btn:hover { background: #3b2d22; }
+
+  .shop-section-hdr {
+    font-size: 10px;
+    color: var(--muted);
+    letter-spacing: 0.6px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .shop-grid-4 {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px;
+  }
+  .shop-grid-3 {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 7px;
+  }
+  /* Shop & Backpack Cards: EXACT SAME FIXED PIXEL DIMENSIONS (--card-w x --card-h) as Bottom Slot Cards! */
+  .shop-card {
+    width: var(--card-w, 72px);
+    height: var(--card-h, 106px);
+    flex: 0 0 var(--card-w, 72px);
+    background: linear-gradient(180deg, #27211b, #1d1814);
+    border: 1.5px solid #4d3e2d;
+    border-radius: 8px;
+    padding: 5px 4px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+    gap: 2px;
+    cursor: pointer;
+    position: relative;
+    transition: transform 0.12s ease, border-color 0.15s ease;
+  }
+  .shop-card:hover { transform: translateY(-2px); border-color: var(--brass); }
+  .shop-card.r-R { border-color: #4c86d6; }
+  .shop-card.r-SR { border-color: #9b59d0; }
+  .shop-card.r-UR { border-color: #e5b83b; }
+  .shop-tag {
+    position: absolute;
+    top: 3px;
+    right: 3px;
+    font-size: 8px;
+    padding: 1px 4px;
+    border-radius: 4px;
+    background: rgba(0,0,0,0.55);
+    color: var(--cyan);
+  }
+  .shop-tag.temp { color: #ffb366; }
+  .shop-ico { font-size: 20px; line-height: 1.1; }
+  .shop-name {
+    font-size: 10px;
+    font-weight: 700;
+    text-align: center;
+    color: #f0e6d2;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 100%;
+  }
+  .price-pill {
+    font-size: 11px;
+    font-weight: 800;
+    color: var(--gold);
+    background: rgba(245,200,76,0.12);
+    border: 1px solid rgba(245,200,76,0.35);
+    border-radius: 999px;
+    padding: 1px 7px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .pack-card {
+    background: linear-gradient(155deg, #2d2318, #1a1510);
+    border: 1.5px solid var(--brass-dim);
+    border-radius: 10px;
+    padding: 8px 6px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    cursor: pointer;
+  }
+  .pack-card:hover { border-color: var(--gold); }
+
+  .shop-actions {
+    margin-top: auto;
+    display: grid;
+    grid-template-columns: 0.9fr 0.9fr 0.9fr 0.9fr 1.35fr;
+    gap: 5px;
+    padding-top: 4px;
+  }
+  .shop-act-btn {
+    background: #26211c;
+    border: 1px solid #4e3f2f;
+    color: var(--text);
+    border-radius: 8px;
+    padding: 8px 4px;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+  }
+  .shop-act-btn:hover { background: #342c24; }
+  .shop-act-btn.primary {
+    background: linear-gradient(180deg, #d4a454, #9b6c26);
+    border-color: #f3d28c;
+    color: #1c1205;
+  }
+
+  /* Shop View (Buy Phase only) & Backpack View (Gameplay Phase: cards + bottom return ONLY!) */
+  .shop-view {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    height: 100%;
+  }
+  .backpack-view {
+    display: none;
+    flex-direction: column;
+    gap: 10px;
+    height: 100%;
+  }
+  .shop-layer.show-backpack .shop-view { display: none; }
+  .shop-layer.show-backpack .backpack-view { display: flex; }
+  .bp-grid {
+    flex: 1;
+    overflow-y: auto;
+    display: grid;
+    grid-template-columns: repeat(4, var(--card-w, 72px));
+    justify-content: center;
+    align-content: start;
+    gap: 8px;
+    padding-top: 2px;
+  }
+
+  /* ==================== 2. BOTTOM UNIFIED DOCK (RIDES WITH CABINET SLIDER!) ==================== */
+  .bottom-dock {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: calc(100% - var(--dock-pct));
+    height: var(--dock-pct);
+    background: linear-gradient(180deg, #221c16 0%, #161310 100%);
+    border-top: 2px solid var(--brass-dim);
+    border-bottom: 2px solid var(--brass-dim);
+    z-index: 26;
+    display: flex;
+    flex-direction: column;
+    padding: 4px var(--dock-pad) 5px;
+    gap: 4px;
+    box-shadow: 0 -8px 24px rgba(0,0,0,0.55), 0 8px 24px rgba(0,0,0,0.55);
+  }
+  .phone-screen.drawer-open .bottom-dock {
+    border-bottom-color: var(--brass);
+  }
+
+  /* Row 1: Five-element enhancement counters aligned pixel-for-pixel with board pockets (x=12..355) */
+  .dock-row-elements {
+    height: var(--r1-h);
+    flex: 0 0 var(--r1-h);
+    position: relative;
+    width: 100%;
+  }
+  .dock-row-elements-inner {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: var(--pockets-left, 8px);
+    width: var(--pockets-width, calc(100% - 44px));
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 3px;
+    transition: left 0.28s ease, width 0.28s ease;
+  }
+  /* Right launch chute socket (recessed track behind the floating unified plunger knob) */
+  .dock-chute-socket {
+    position: absolute;
+    top: -6px;
+    bottom: 0;
+    left: var(--chute-left, calc(100% - 34px));
+    width: var(--chute-width, 28px);
+    background: rgba(10, 8, 6, 0.72);
+    border: 1px solid #594326;
+    border-top: none;
+    border-radius: 0 0 7px 7px;
+    pointer-events: none;
+  }
+  .phone-screen.drawer-open .dock-chute-socket {
+    opacity: 0;
+  }
+  .el-counter {
+    background: rgba(12,10,8,0.75);
+    border: 1px solid #3c3124;
+    border-radius: 6px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    font-size: 11px;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    cursor: pointer;
+  }
+  .el-counter:hover { border-color: var(--brass); }
+  .el-earth { color: #d8a657; border-bottom: 2px solid #b58034; }
+  .el-metal { color: #e8e3d5; border-bottom: 2px solid #b8b3a5; }
+  .el-water { color: #67c9f0; border-bottom: 2px solid #3b96c4; }
+  .el-wood  { color: #7cd47c; border-bottom: 2px solid #499c49; }
+  .el-fire  { color: #ff7c5c; border-bottom: 2px solid #d1482c; }
+
+  /* Row 2: Base Score & Mult Gauge Bar */
+  .dock-row-gauge {
+    height: var(--r2-h);
+    flex: 0 0 var(--r2-h);
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    padding: 0 2px;
+  }
+  .gauge-pill {
+    flex: 1;
+    height: 100%;
+    background: rgba(14,12,10,0.72);
+    border: 1px solid #3d3327;
+    border-radius: 7px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    font-size: 12px;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    color: #f3ece0;
+  }
+  .gauge-pill.mult {
+    background: linear-gradient(180deg, rgba(212,164,84,0.22), rgba(140,107,50,0.12));
+    border-color: var(--brass);
+    color: var(--gold);
+  }
+  .gauge-lbl {
+    font-size: 10px;
+    font-weight: 600;
+    color: var(--muted);
+  }
+  .inline-wallet-group {
+    display: none;
+    align-items: center;
+    gap: 4px;
+    padding-left: 4px;
+    border-left: 1px solid #3c3224;
+    height: 100%;
+  }
+  .bottom-dock.wallet-inline .inline-wallet-group { display: flex; }
+  .bottom-dock.wallet-inline .dock-row-wallet { display: none; }
+
+  /* Row 3: Slot Cards (Primary reading space — grows to fill remaining dock height!) */
+  .dock-row-cards {
+    flex: 1;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: var(--card-gap);
+    padding: 2px 0;
+  }
+  .dock-row-cards.slots-4 {
+    grid-template-columns: repeat(4, 1fr);
+    padding: 2px 14px;
+  }
+
+  .slot-card {
+    background: linear-gradient(180deg, #2b2520 0%, #1c1814 100%);
+    border: 1.5px solid #594a38;
+    border-radius: 8px;
+    padding: 4px 3px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+    position: relative;
+    cursor: pointer;
+    overflow: hidden;
+    transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.16s ease;
+  }
+  .slot-card:hover {
+    transform: translateY(-4px);
+    box-shadow: 0 6px 14px rgba(0,0,0,0.55);
+    z-index: 3;
+  }
+  .slot-card.bouncing {
+    transform: translateY(-9px);
+    box-shadow: 0 0 14px rgba(245,200,76,0.65);
+  }
+  .slot-card.r-N  { border-color: #7b808c; }
+  .slot-card.r-R  { border-color: #4f8ee3; }
+  .slot-card.r-SR { border-color: #a964e6; }
+  .slot-card.r-UR { border-color: #f0c243; box-shadow: inset 0 0 10px rgba(240,194,67,0.12); }
+  .slot-card.r-LR { border-color: #eb4d62; box-shadow: inset 0 0 12px rgba(235,77,98,0.18); }
+
+  .slot-card.sealed {
+    opacity: 0.45;
+    filter: grayscale(0.7);
+  }
+  .seal-lock {
+    position: absolute;
+    inset: 0;
+    background: rgba(10,8,8,0.45);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 18px;
+  }
+
+  .sc-cat-dot {
+    position: absolute;
+    top: 4px;
+    left: 4px;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--brass);
+  }
+  .sc-cat-dot.array { background: var(--cyan); }
+  .sc-art-wrap {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+  }
+  .sc-icon {
+    font-size: calc(26px * var(--card-font));
+    line-height: 1;
+    filter: drop-shadow(0 2px 6px rgba(0,0,0,0.45));
+  }
+  .sc-title {
+    font-size: calc(10.5px * var(--card-font));
+    font-weight: 800;
+    color: #f6efe2;
+    text-align: center;
+    line-height: 1.2;
+    width: 100%;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    padding: 0 2px 2px;
+  }
+
+  /* Near Full-Screen Inspect Card: EVEN LARGER, strictly scaling at the exact canonical --card-ratio! */
+  .inspect-backdrop {
+    position: absolute;
+    inset: 0;
+    background: rgba(8, 7, 6, 0.8);
+    backdrop-filter: blur(4px);
+    z-index: 60;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 10px;
+  }
+  .inspect-backdrop.show { display: flex; }
+
+  .inspect-card {
+    width: 93%;
+    max-width: 368px;
+    max-height: 92%;
+    aspect-ratio: var(--card-ratio, 0.68);
+    background: linear-gradient(180deg, #2f261e 0%, #17130f 100%);
+    border: 2.5px solid var(--brass);
+    border-radius: 22px;
+    padding: 24px 20px 18px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    box-shadow: 0 24px 64px rgba(0,0,0,0.9), inset 0 0 36px rgba(212,164,84,0.16);
+    animation: popCardIn 0.2s cubic-bezier(0.2, 1.25, 0.35, 1);
+  }
+  @keyframes popCardIn {
+    0% { opacity: 0; transform: scale(0.86) translateY(12px); }
+    100% { opacity: 1; transform: scale(1) translateY(0); }
+  }
+  .inspect-card.type-hazard {
+    border-color: #e35a6d;
+    background: linear-gradient(180deg, #36191e 0%, #180d0f 100%);
+    box-shadow: 0 24px 64px rgba(0,0,0,0.9), inset 0 0 32px rgba(227,74,95,0.18);
+  }
+  .inspect-card.r-N  { border-color: #8c92a0; }
+  .inspect-card.r-R  { border-color: #4f8ee3; }
+  .inspect-card.r-SR { border-color: #a964e6; }
+  .inspect-card.r-UR { border-color: #f0c243; }
+  .inspect-card.r-LR { border-color: #eb4d62; }
+
+  .inspect-badge {
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: 0.6px;
+    padding: 4px 12px;
+    border-radius: 999px;
+    background: rgba(0,0,0,0.48);
+    border: 1px solid rgba(255,255,255,0.18);
+    color: var(--brass);
+  }
+  .inspect-card.type-hazard .inspect-badge { color: #ff99a6; border-color: rgba(227,74,95,0.5); }
+
+  .inspect-art {
+    width: 136px;
+    height: 136px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, rgba(255,255,255,0.12), rgba(0,0,0,0.5));
+    border: 2px solid rgba(212,164,84,0.45);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 66px;
+    margin: 4px 0;
+  }
+  .inspect-card.type-hazard .inspect-art { border-color: rgba(227,74,95,0.6); }
+
+  .inspect-title {
+    font-size: 24px;
+    font-weight: 900;
+    color: #fff5e0;
+    text-align: center;
+    letter-spacing: 0.5px;
+  }
+  .inspect-sub {
+    font-size: 14px;
+    font-weight: 800;
+    color: var(--gold);
+    background: rgba(245,200,76,0.14);
+    border: 1px solid rgba(245,200,76,0.38);
+    border-radius: 8px;
+    padding: 4px 14px;
+  }
+  .inspect-desc {
+    font-size: 15px;
+    color: #e6dccb;
+    line-height: 1.65;
+    text-align: center;
+    padding: 12px 8px;
+    border-top: 1px solid rgba(255,255,255,0.1);
+    width: 100%;
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .inspect-hint {
+    font-size: 11px;
+    color: var(--muted);
+    margin-top: 4px;
+  }
+
+  .card-pop {
+    position: absolute;
+    top: -12px;
+    left: 50%;
+    transform: translateX(-50%);
+    font-size: 11px;
+    font-weight: 800;
+    color: var(--gold);
+    text-shadow: 0 2px 4px #000;
+    pointer-events: none;
+    animation: floatUp 0.65s ease forwards;
+  }
+  @keyframes floatUp {
+    0% { opacity: 0; transform: translate(-50%, 6px); }
+    25% { opacity: 1; }
+    100% { opacity: 0; transform: translate(-50%, -18px); }
+  }
+
+  /* Row 4: Slim Persistent Currency Wallet Strip */
+  .dock-row-wallet {
+    height: var(--r4-h);
+    flex: 0 0 var(--r4-h);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    background: rgba(10,9,8,0.72);
+    border: 1px solid #352b20;
+    border-radius: 7px;
+    padding: 0 12px;
+  }
+  .wallet-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 13px;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+  }
+  .wallet-item.gold { color: var(--gold); }
+  .wallet-item.stone { color: #ff7a8f; }
+  .wallet-sep {
+    width: 1px;
+    height: 12px;
+    background: #3d3326;
+  }
+  .wallet-lbl {
+    font-size: 10px;
+    color: var(--muted);
+    font-weight: 600;
+  }
+
+  /* Wallet placement reorder */
+  .bottom-dock.wallet-above-cards .dock-row-elements { order: 1; }
+  .bottom-dock.wallet-above-cards .dock-row-gauge    { order: 2; }
+  .bottom-dock.wallet-above-cards .dock-row-wallet   { order: 3; }
+  .bottom-dock.wallet-above-cards .dock-row-cards    { order: 4; }
+
+  /* Minimal-text toggle: hide prose labels outside cards */
+  .text-minimal .opt-lbl { display: none !important; }
+
+  /* ==================== RIGHT PANEL (DYNAMIC CONTROLS) ==================== */
+  .controls-panel {
+    width: 370px;
+    flex: 0 0 370px;
+    background: var(--bg-panel);
+    border-left: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .ctrl-header {
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .ctrl-header h1 { font-size: 15px; color: var(--brass); font-weight: 800; }
+  .ctrl-header span { font-size: 11px; color: var(--muted); }
+
+  .ctrl-scroll {
+    flex: 1;
+    overflow-y: auto;
+    padding: 12px 16px 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .ctrl-group {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 10px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+  }
+  .ctrl-group-title {
+    font-size: 11px;
+    font-weight: 800;
+    color: var(--brass);
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .seg-row {
+    display: flex;
+    gap: 4px;
+    flex-wrap: wrap;
+  }
+  .seg-btn {
+    flex: 1;
+    min-width: 60px;
+    background: #171920;
+    border: 1px solid var(--border);
+    color: var(--muted);
+    border-radius: 6px;
+    padding: 5px 6px;
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+    text-align: center;
+    transition: all 0.12s ease;
+  }
+  .seg-btn:hover { color: var(--text); border-color: #4a5166; }
+  .seg-btn.active {
+    background: rgba(212,164,84,0.18);
+    border-color: var(--brass);
+    color: #fff3d6;
+  }
+
+  .slider-item {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+  .slider-head {
+    display: flex;
+    justify-content: space-between;
+    font-size: 12px;
+    color: #d0d4df;
+  }
+  .slider-val {
+    color: var(--gold);
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+  input[type="range"] {
+    width: 100%;
+    accent-color: var(--brass);
+    cursor: pointer;
+  }
+
+  .ctrl-footer {
+    padding: 10px 16px;
+    border-top: 1px solid var(--border);
+    display: flex;
+    gap: 8px;
+    background: #15171d;
+  }
+  .btn-primary {
+    flex: 1;
+    background: linear-gradient(180deg, #d4a454, #a3742a);
+    color: #1c1205;
+    border: none;
+    border-radius: 8px;
+    padding: 9px 12px;
+    font-size: 12px;
+    font-weight: 800;
+    cursor: pointer;
+  }
+  .btn-primary:hover { filter: brightness(1.08); }
+  .btn-ghost {
+    background: #232632;
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 9px 12px;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .btn-ghost:hover { background: #2d3140; }
+
+  .toast {
+    position: fixed;
+    bottom: 18px;
+    left: 50%;
+    transform: translateX(-50%) translateY(20px);
+    background: #262119;
+    border: 1px solid var(--brass);
+    color: #fff2d4;
+    padding: 7px 14px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 700;
+    opacity: 0;
+    pointer-events: none;
+    transition: all 0.2s ease;
+    z-index: 100;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  /* Element blink animation */
+  @keyframes lowBlink {
+    0%, 100% { opacity: 0.42; }
+    50% { opacity: 0.16; }
+  }
+  .el-blink { animation: lowBlink 0.7s ease-in-out infinite; }
+
+  @keyframes targetPulse {
+    0%, 100% { stroke-opacity: 1; r: 11; }
+    50% { stroke-opacity: 0.3; r: 15; }
+  }
+  .target-ring { animation: targetPulse 1.1s ease-in-out infinite; }
+</style>
+</head>
+<body>
+
+<!-- ==================== LEFT: LIVE MOBILE PREVIEW ==================== -->
+<main class="stage-area" id="stageArea">
+  <div class="stage-metrics" id="stageMetrics">
+    <div class="metric-pill">HUD <strong id="mHud">8.5%</strong></div>
+    <div class="metric-pill">盤面 <strong id="mBoard">60.5%</strong></div>
+    <div class="metric-pill">底部 <strong id="mDock">31.0%</strong></div>
+    <div class="metric-pill">單卡空間 <strong id="mCardSize">71×145 px</strong></div>
+  </div>
+
+  <div class="phone-shell" id="phoneShell">
+    <div class="phone-screen text-minimal card-mode-compact" id="phoneScreen">
+
+      <!-- 1. TOP HUD (SMOOTH ORB GLIDE + DETENT ARC DIAL + BOSS PORTRAIT / P3 FULL-HUD BANNER) -->
+      <header class="top-hud" id="topHud">
+        <!-- Boss Phase 3 Full-HUD Banner Artwork (strictly inside 70px Top HUD, never covers Playfield Status Bar!) -->
+        <div class="boss-banner-bg" id="bossBannerBg" aria-hidden="true">
+          <svg viewBox="0 0 390 70" preserveAspectRatio="xMidYMid slice">
+            <defs>
+              <radialGradient id="bbAura" cx="50%" cy="46%" r="55%">
+                <stop offset="0%" stop-color="#ff6a33" stop-opacity="0.72"/>
+                <stop offset="45%" stop-color="#a8172b" stop-opacity="0.58"/>
+                <stop offset="100%" stop-color="#1c0609" stop-opacity="0.96"/>
+              </radialGradient>
+              <linearGradient id="bbArmor" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#5c2824"/>
+                <stop offset="50%" stop-color="#2c1012"/>
+                <stop offset="100%" stop-color="#170709"/>
+              </linearGradient>
+              <linearGradient id="bbBrass" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="#ffd585"/>
+                <stop offset="50%" stop-color="#c27b2d"/>
+                <stop offset="100%" stop-color="#5e3210"/>
+              </linearGradient>
+            </defs>
+            <rect width="390" height="70" fill="url(#bbAura)"/>
+            <!-- Steampunk Furnace Colossus Wide Silhouette & Shoulders -->
+            <path d="M 62 70 L 94 22 L 138 14 L 160 28 L 230 28 L 252 14 L 296 22 L 328 70 Z" fill="url(#bbArmor)" stroke="#c75d42" stroke-width="1.4" opacity="0.88"/>
+            <!-- Mechanical Pipes & Steam Vents -->
+            <path d="M 105 56 Q 124 30 156 32 M 285 56 Q 266 30 234 32" fill="none" stroke="url(#bbBrass)" stroke-width="3" opacity="0.72"/>
+            <!-- Central Furnace Head / Crown -->
+            <polygon points="164,62 156,18 178,6 212,6 234,18 226,62" fill="#230b0e" stroke="url(#bbBrass)" stroke-width="2"/>
+            <!-- Crown Horns -->
+            <path d="M 158 20 L 136 6 L 154 30 Z M 232 20 L 254 6 L 236 30 Z" fill="url(#bbBrass)" opacity="0.9"/>
+            <!-- Furnace Core Grille & Glowing Eyes -->
+            <rect x="172" y="34" width="46" height="20" rx="5" fill="#470c12" stroke="#e36d42" stroke-width="1.2"/>
+            <line x1="181" y1="35" x2="181" y2="53" stroke="#ff9d47" stroke-width="1.5" opacity="0.75"/>
+            <line x1="195" y1="35" x2="195" y2="53" stroke="#ffcf6b" stroke-width="2" opacity="0.9"/>
+            <line x1="209" y1="35" x2="209" y2="53" stroke="#ff9d47" stroke-width="1.5" opacity="0.75"/>
+            <polygon points="170,22 188,26 174,30" fill="#ffdf6e"/>
+            <polygon points="220,22 202,26 216,30" fill="#ffdf6e"/>
+            <!-- Flying Embers -->
+            <circle cx="118" cy="18" r="2" fill="#ffcf6b" opacity="0.85"/>
+            <circle cx="272" cy="16" r="1.8" fill="#ff9d47" opacity="0.8"/>
+            <circle cx="144" cy="46" r="1.5" fill="#ff6a45" opacity="0.75"/>
+            <circle cx="248" cy="44" r="1.6" fill="#ffdf6e" opacity="0.75"/>
+            <circle cx="312" cy="30" r="1.4" fill="#ff7c52" opacity="0.7"/>
+            <circle cx="80" cy="34" r="1.4" fill="#ff9d47" opacity="0.7"/>
+          </svg>
+          <div class="boss-banner-scrim"></div>
+        </div>
+
+        <!-- Combat-only Score (Small/Mid) OR Boss Portrait (Boss P0~P2) & Progress/HP Bar -->
+        <div class="hud-combat-layer">
+          <div class="combat-upper-band">
+            <span class="score-now" id="scoreNow">1,840</span>
+            <div class="boss-avatar-wrap" id="bossAvatar" title="Boss 頭像（進入 P3 展開為頂部全幅橫幅）">
+              <svg viewBox="0 0 44 44">
+                <defs>
+                  <linearGradient id="baBrass" x1="0" y1="0" x2="1" y2="1">
+                    <stop offset="0%" stop-color="#ffd585"/>
+                    <stop offset="100%" stop-color="#9e5c1f"/>
+                  </linearGradient>
+                </defs>
+                <!-- Horns -->
+                <path d="M 10 15 L 4 6 L 13 21 Z M 34 15 L 40 6 L 31 21 Z" fill="url(#baBrass)"/>
+                <!-- Helmet -->
+                <polygon points="12,38 9,15 17,8 27,8 35,15 32,38" fill="#2c0d12" stroke="url(#baBrass)" stroke-width="1.6"/>
+                <!-- Eyes -->
+                <polygon points="13,18 20,21 15,23" fill="#ffdf6e"/>
+                <polygon points="31,18 24,21 29,23" fill="#ffdf6e"/>
+                <!-- Molten Furnace Mouth -->
+                <rect x="15" y="26" width="14" height="8" rx="2.5" fill="#5e1018" stroke="#ff7c4d" stroke-width="1"/>
+                <line x1="19" y1="27" x2="19" y2="33" stroke="#ffb85c" stroke-width="1.2"/>
+                <line x1="22" y1="27" x2="22" y2="33" stroke="#ffe184" stroke-width="1.4"/>
+                <line x1="25" y1="27" x2="25" y2="33" stroke="#ffb85c" stroke-width="1.2"/>
+              </svg>
+            </div>
+          </div>
+          <div class="hp-track" id="hpTrack">
+            <div class="hp-fill" id="hpFill"></div>
+          </div>
+        </div>
+        <span class="combat-stage-code" id="anteText" title="點擊切地圖">2-3</span>
+
+        <!-- Left Icon-Only Button in Map Mode (Play: ◀ back; Shop/Target: ⌖ re-center current stage) -->
+        <button class="hud-left-btn" id="btnHudLeft" title="返回／回到當前關卡">◀</button>
+
+        <!-- Arc Stage Orb Carousel (No connecting line; pure orb size + subtle curve + detent snap; long-press orb for modifier card!) -->
+        <div class="hud-arc-stage" id="arcStage" title="左右滑動吸附瀏覽；長按關卡球查看干擾大卡">
+          <div id="arcNodes"></div>
+        </div>
+
+        <!-- Enlarged Menu Button above Target Score / Boss HP in Gameplay Combat HUD (44x34px invisible touch target!) -->
+        <button class="hud-menu-btn" id="btnHudMenu" title="選單（功能待設計）"><span class="hud-menu-btn-vis">☰</span></button>
+
+        <!-- Persistent Right Column: Target Score (Small/Mid) OR Remaining/Max HP (Boss Combat) -->
+        <div class="hud-right-col" id="hudRightCol">
+          <div class="right-target-val" id="rightTargetVal" title="置中關卡之目標分數／Boss 剩餘與總血量">
+            <span id="targetIcon" style="font-size:0.65em;opacity:0.78">🎯</span><span id="scoreTarget">3,000</span>
+          </div>
+        </div>
+      </header>
+
+      <!-- 2. MAIN STAGE (PINNED STATUS/PEEK BAR + UNIFIED VERTICAL ELEVATOR) -->
+      <section class="main-stage" id="mainStage">
+        <!-- Pinned Playfield Top Status Bar (Persistent elements for smooth P1 -> P2 Pouch Glide!) -->
+        <div class="board-status-bar phase-p1" id="boardStatusBar" title="可上下拖曳拉動機台（除 P0 待發射外）">
+          <div class="bsb-phase-slot"><div class="bsb-phase" id="bsbPhase">投料</div></div>
+          <div class="bsb-center" id="bsbCenter">
+            <div class="gold-bar-wrap" id="bsbGoldBar"></div>
+            <div class="stone-pouch" id="bsbStonePouch"></div>
+            <div class="shop-stone-wrap hidden" id="bsbShopStones"></div>
+            <div class="fever-lights-wrap hidden" id="bsbFeverLights"></div>
+          </div>
+          <div class="bsb-right" id="bsbRight"></div>
+        </div>
+
+        <div class="cabinet-slider" id="cabinetSlider">
+
+        <!-- PLAYFIELD (Bottom-aligned flush with Bottom Dock via xMidYMax meet!) -->
+        <div class="playfield-wrap" id="playfieldWrap">
+          <div class="board-canvas-box" id="boardCanvasBox">
+            <!-- Phase 3 Skip Button -->
+            <button class="skip-btn" id="btnSkip" title="達標／擊破後快速模擬剩餘波次">
+              <span>⏩</span><span class="opt-lbl">Skip</span>
+            </button>
+
+            <!-- Playfield SVG Wireframe (400 x 560 logical coordinates, BOTTOM-ALIGNED!) -->
+            <svg class="board-svg" id="boardSvg" viewBox="0 0 400 560" preserveAspectRatio="xMidYMax meet"></svg>
+
+            <!-- P0 Extended Drag Hit-Zone covering from resting ball down to physical plunger knob -->
+            <div class="plunger-hit-zone" id="plungerHitZone" title="P0 待發射：從彈珠到拉桿區皆可往下拖曳蓄力"></div>
+
+            <!-- Buy-Phase Board Preview / Part Target Banner -->
+            <div class="target-banner" id="targetBanner">
+              <span id="targetBannerText">👁 預覽機台｜點選發亮釘子安裝零件</span>
+              <button class="target-cancel" id="btnCancelTarget">返回商店</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- LOWER DRAWER: Buy Phase = SHOP; Gameplay Phase = BACKPACK (Read-Only Inspect) -->
+        <div class="shop-layer" id="shopLayer">
+          <!-- Buy Phase: Shop View -->
+          <div class="shop-view">
+            <div class="shop-section-hdr">
+              <span class="opt-lbl">單品直購</span>
+              <span style="margin-left:auto;color:#6f7382;">4</span>
+            </div>
+            <div class="shop-grid-4">
+              <div class="shop-card r-SR" data-shop="card">
+                <span class="shop-ico">🔥</span>
+                <span class="shop-name">炎彈</span>
+                <span class="price-pill"><span class="ico-gold sm"></span> 22</span>
+              </div>
+              <div class="shop-card r-R" data-shop="part" id="shopGearCard" title="點擊下滑至預覽機台／選釘">
+                <span class="shop-tag">永久</span>
+                <span class="shop-ico">⚙</span>
+                <span class="shop-name">強化齒輪</span>
+                <span class="price-pill"><span class="ico-gold sm"></span> 8</span>
+              </div>
+              <div class="shop-card r-N" data-shop="part">
+                <span class="shop-tag temp">臨時</span>
+                <span class="shop-ico">💨</span>
+                <span class="shop-name">蒸氣噴射</span>
+                <span class="price-pill"><span class="ico-gold sm"></span> 5</span>
+              </div>
+              <div class="shop-card r-N" data-shop="potion">
+                <span class="shop-ico">🧪</span>
+                <span class="shop-name">水藥水</span>
+                <span class="price-pill"><span class="ico-gold sm"></span> 4</span>
+              </div>
+            </div>
+
+            <div class="shop-section-hdr">
+              <span class="opt-lbl">卡包（多選一）</span>
+            </div>
+            <div class="shop-grid-3">
+              <div class="pack-card">
+                <span class="shop-ico">🃏</span>
+                <span class="shop-name">煉金卡包</span>
+                <span class="price-pill"><span class="ico-gold sm"></span> 18</span>
+              </div>
+              <div class="pack-card">
+                <span class="shop-ico">🧰</span>
+                <span class="shop-name">零件卡包</span>
+                <span class="price-pill"><span class="ico-gold sm"></span> 10</span>
+              </div>
+              <div class="pack-card">
+                <span class="shop-ico">⚗</span>
+                <span class="shop-name">藥水卡包</span>
+                <span class="price-pill"><span class="ico-gold sm"></span> 8</span>
+              </div>
+            </div>
+
+            <div class="shop-actions">
+              <button class="shop-act-btn" id="btnPreviewBoard" title="下滑預覽機台／選釘">
+                <span>👁</span><span class="opt-lbl">盤面</span>
+              </button>
+              <button class="shop-act-btn" id="btnRerollShop" title="刷新商店">
+                <span>↻</span><span style="color:#ff8ea1;display:inline-flex;align-items:center;gap:2px;"><span class="ico-stone sm"></span>1</span>
+              </button>
+              <button class="shop-act-btn" id="btnBackpack" title="背包">
+                <span>🎒</span><span>6</span>
+              </button>
+              <button class="shop-act-btn" id="btnTransmute" title="卡牌鍊成">
+                <span>⚗</span><span class="opt-lbl">鍊成</span>
+              </button>
+              <button class="shop-act-btn primary" id="btnNextStage" title="進入關卡 P0 待發射">
+                <span>▶</span><span class="opt-lbl">進關</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Gameplay Phase: Backpack View (Cards + Bottom Return Button ONLY!) -->
+          <div class="backpack-view" id="backpackView">
+            <div class="bp-grid">
+              <div class="shop-card r-R"><span class="shop-ico">❄</span><span class="shop-name">冰彈</span></div>
+              <div class="shop-card r-SR"><span class="shop-ico">💀</span><span class="shop-name">死亡鍊成</span></div>
+              <div class="shop-card r-N"><span class="shop-ico">🛡</span><span class="shop-name">保險絲</span></div>
+              <div class="shop-card r-R"><span class="shop-tag">永久</span><span class="shop-ico">🔥</span><span class="shop-name">火元素石</span></div>
+              <div class="shop-card r-N"><span class="shop-tag temp">臨時</span><span class="shop-ico">💨</span><span class="shop-name">蒸氣噴射</span></div>
+              <div class="shop-card r-N"><span class="shop-ico">🧪</span><span class="shop-name">土藥水</span></div>
+            </div>
+            <div style="display:flex;justify-content:center;">
+              <button class="shop-act-btn primary" id="btnCloseBackpack" style="width:100%;">▼ 返回盤面</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 3. BOTTOM UNIFIED DOCK (4 ROWS, SLIDES UP IN SHOP) -->
+        <div class="bottom-dock" id="bottomDock">
+          <!-- Row 1: Five-element enhancement counters (土 / 金 / 水 / 木 / 火) aligned to x=12..355 -->
+          <div class="dock-row-elements" id="rowElements">
+            <div class="dock-row-elements-inner" id="rowElementsInner">
+              <div class="el-counter el-earth" data-g="0"><span>⛰</span><span class="opt-lbl">土</span><span>+2</span></div>
+              <div class="el-counter el-metal" data-g="1"><span>⚔</span><span class="opt-lbl">金</span><span>+1</span></div>
+              <div class="el-counter el-water" data-g="2"><span>💧</span><span class="opt-lbl">水</span><span>+3</span></div>
+              <div class="el-counter el-wood"  data-g="3"><span>🌿</span><span class="opt-lbl">木</span><span>+0</span></div>
+              <div class="el-counter el-fire"  data-g="4"><span>🔥</span><span class="opt-lbl">火</span><span>+1</span></div>
+            </div>
+            <div class="dock-chute-socket" id="chuteSocket"></div>
+            <div class="plunger-knob-btn" id="plungerKnob" title="統一拉桿鈕：P0 往下拉蓄力發射；其餘階段鎖死為上下拖曳介面鈕">T3</div>
+          </div>
+
+          <!-- Row 2: Base Score & Mult Gauge Bar (Unified Visual Icons aligned with Status Bar & Wallet!) -->
+          <div class="dock-row-gauge" id="rowGauge">
+            <div class="gauge-pill" title="起始彈基礎分（隨最右側子彈卡切圖示）">
+              <span id="bulletIcon"><span class="ico-lead"></span></span><span class="gauge-lbl opt-lbl">鉛</span><span>1</span>
+            </div>
+            <div class="gauge-pill" title="賢者之石基礎分">
+              <span class="ico-stone"></span><span class="gauge-lbl opt-lbl">石</span><span>5</span>
+            </div>
+            <div class="gauge-pill" title="爐心彈基礎分">
+              <span class="ico-core"></span><span class="gauge-lbl opt-lbl">爐</span><span>10</span>
+            </div>
+            <div class="gauge-pill mult" title="機台倍率">
+              <span class="gauge-lbl opt-lbl">倍</span><span>×1.4</span>
+            </div>
+            <!-- Optional inline wallet mode -->
+            <div class="inline-wallet-group">
+              <span class="wallet-item gold" style="font-size:11px"><span class="ico-gold sm"></span>45</span>
+              <span class="wallet-item stone" style="font-size:11px"><span class="ico-stone sm"></span>2</span>
+            </div>
+          </div>
+
+          <!-- Row 3: Slot Cards (Primary reading area!) -->
+          <div class="dock-row-cards" id="rowCards"></div>
+
+          <!-- Row 4: Slim Persistent Currency Wallet Strip (Follows Dock in Gameplay; Pinned Bottom in Buy Phase!) -->
+          <div class="dock-row-wallet" id="rowWallet">
+            <div class="wallet-item gold" title="金彈貨幣 (gold)">
+              <span class="ico-gold"></span><span class="wallet-lbl opt-lbl">金彈</span><span>45</span>
+            </div>
+            <div class="wallet-sep"></div>
+            <div class="wallet-item stone" title="機台外賢者之石貨幣 (red_stone_currency)">
+              <span class="ico-stone"></span><span class="wallet-lbl opt-lbl">賢者石</span><span>2</span>
+            </div>
+          </div>
+        </div>
+
+        </div><!-- /.cabinet-slider -->
+
+        <!-- Fixed Bottom Currency Wallet Bar (Active in Buy Phase: pinned cleanly at bottom of screen!) -->
+        <div class="fixed-buy-wallet" id="fixedBuyWallet">
+          <div class="dock-row-wallet">
+            <div class="wallet-item gold" title="金彈貨幣 (gold) — 購買階段固定底部">
+              <span class="ico-gold"></span><span class="wallet-lbl opt-lbl">金彈</span><span>45</span>
+            </div>
+            <div class="wallet-sep"></div>
+            <div class="wallet-item stone" title="機台外賢者之石貨幣 (red_stone_currency) — 購買階段固定底部">
+              <span class="ico-stone"></span><span class="wallet-lbl opt-lbl">賢者石</span><span>2</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Unified Large Inspection Floating Card (Long-Press Card OR Stage Modifier Orb) -->
+        <div class="inspect-backdrop" id="inspectBackdrop">
+          <div class="inspect-card" id="inspectCard">
+            <span class="inspect-badge" id="inspectBadge">SR・機台改造</span>
+            <div class="inspect-art" id="inspectArt">💨</div>
+            <div class="inspect-title" id="inspectTitle">蒸氣彈</div>
+            <div class="inspect-sub" id="inspectSub">基礎分 ×3</div>
+            <div class="inspect-desc" id="inspectDesc">詳細效果說明</div>
+            <div class="inspect-hint">點擊任意處關閉</div>
+          </div>
+        </div>
+
+      </section>
+    </div>
+  </div>
+</main>
+
+<!-- ==================== RIGHT: DYNAMIC ADJUSTMENT PANEL ==================== -->
+<aside class="controls-panel">
+  <div class="ctrl-header">
+    <h1>方案甲・動態佈局沙盒</h1>
+    <span>即時調整比例與資訊密度</span>
+  </div>
+
+  <div class="ctrl-scroll">
+    <!-- 4-Row Organized State Switcher (Quick Presets removed!) -->
+    <div class="ctrl-group">
+      <div class="ctrl-group-title">狀態切換測試</div>
+
+      <!-- Row 1: Stage Progression -->
+      <div class="slider-head"><span>1. 關卡進度</span></div>
+      <div class="seg-row" id="grpStage">
+        <button class="seg-btn" data-stage="small">小關</button>
+        <button class="seg-btn active" data-stage="mid">中關</button>
+        <button class="seg-btn" data-stage="boss">尾關</button>
+      </div>
+
+      <!-- Row 2: Buy Phase vs Gameplay Phase -->
+      <div class="slider-head"><span>2. 階段模式</span></div>
+      <div class="seg-row" id="grpMacro">
+        <button class="seg-btn" data-macro="buy">購買階段</button>
+        <button class="seg-btn active" data-macro="play">遊戲階段</button>
+      </div>
+
+      <!-- Row 3: Context-dependent Sub-States -->
+      <div class="slider-head"><span id="row3Title">3. 遊戲階段子狀態</span></div>
+      <div class="seg-row" id="grpBuySub" style="display:none;">
+        <button class="seg-btn active" data-bsub="shop">商店</button>
+        <button class="seg-btn" data-bsub="preview">預覽機台（含選釘）</button>
+      </div>
+      <div class="seg-row" id="grpPlaySub">
+        <button class="seg-btn active" data-psub="p0">P0 待發射</button>
+        <button class="seg-btn" data-psub="p1_run">P1 投料中</button>
+        <button class="seg-btn" data-psub="p1_done">P1 投料完</button>
+        <button class="seg-btn" data-psub="p2">P2 催化</button>
+        <button class="seg-btn" data-psub="p3">P3 狂熱</button>
+        <button class="seg-btn" data-psub="p3h">高級狂熱</button>
+        <button class="seg-btn" data-psub="backpack">背包</button>
+      </div>
+    </div>
+
+    <!-- Row 4: Other Conditions (Reorganized!) -->
+    <div class="ctrl-group">
+      <div class="ctrl-group-title">4. 其他情況與機台測試</div>
+
+      <div class="slider-head"><span>機台與槽位</span></div>
+      <div class="seg-row" id="grpCabinet">
+        <button class="seg-btn active" data-cab="prima">原質 5槽</button>
+        <button class="seg-btn" data-cab="albedo">白化 4槽</button>
+        <button class="seg-btn" data-cab="nigredo">黑化 10槽雙閥</button>
+      </div>
+      <div class="seg-row">
+        <button class="seg-btn" id="btnToggleSplit">5大槽 / 10半槽</button>
+        <button class="seg-btn" id="btnToggleCompound">大化合槽 (低隔板)</button>
+        <button class="seg-btn" id="btnCycleBullet">切子彈圖示</button>
+        <button class="seg-btn" id="btnToggleMap">頂欄切地圖</button>
+      </div>
+
+      <div class="slider-head"><span>紅石袋與階段特例</span></div>
+      <div class="seg-row" id="grpStoneMode">
+        <button class="seg-btn active" data-smode="lights">3紅燈</button>
+        <button class="seg-btn" data-smode="cap5">擴充 5</button>
+        <button class="seg-btn" data-smode="cap10">擴充 10</button>
+        <button class="seg-btn" data-smode="unlimited">無上限</button>
+      </div>
+      <div class="seg-row">
+        <button class="seg-btn" id="btnToggleStoneFull">達上限光效</button>
+        <button class="seg-btn" id="btnToggleRestricted">無保底/禁忌</button>
+        <button class="seg-btn" id="btnToggleGoldReq">金球: 10燈</button>
+      </div>
+      <div class="seg-row">
+        <button class="seg-btn" id="btnToggleCatRelease">催化: 待機</button>
+        <button class="seg-btn" id="btnBossAllIn">尾關額外投入</button>
+        <button class="seg-btn" id="btnStepFever">狂熱掉球步進</button>
+      </div>
+      <div class="seg-row">
+        <button class="seg-btn" id="btnBossHazard">Boss干擾: 強化裝甲</button>
+        <button class="seg-btn" id="btnBossBreak">Boss裝甲: 2層0.5×</button>
+      </div>
+    </div>
+
+    <!-- Minimal Text & Ergonomics -->
+    <div class="ctrl-group">
+      <div class="ctrl-group-title">資訊密度與擺位實驗</div>
+      <div class="slider-head"><span>非卡牌區域文字密度</span></div>
+      <div class="seg-row" id="grpText">
+        <button class="seg-btn active" data-text="minimal">極簡純圖示+數字</button>
+        <button class="seg-btn" data-text="labels">帶短字對照</button>
+      </div>
+
+      <div class="slider-head" style="color:var(--muted);font-size:11px;">💡 長按卡槽或中／尾關卡球跳大卡；除 P0 外皆可直接拖曳底欄／滑動鈕上下抽拉</div>
+
+      <div class="slider-head"><span>雙貨幣條位置（預設：底部；購買固定／遊戲跟隨）</span></div>
+      <div class="seg-row" id="grpWallet">
+        <button class="seg-btn active" data-wallet="bottom">最底緣 (定案)</button>
+        <button class="seg-btn" data-wallet="above">卡槽上方</button>
+        <button class="seg-btn" data-wallet="inline">併入第二排</button>
+      </div>
+
+      <div class="slider-head"><span>四元素場景指示樣式（點擊盤面元素切換亮度）</span></div>
+      <div class="seg-row" id="grpElStyle">
+        <button class="seg-btn active" data-el="strips">場景燈條</button>
+        <button class="seg-btn" data-el="zones">角落紋章</button>
+        <button class="seg-btn" data-el="bulbs">四顆燈泡</button>
+      </div>
+    </div>
+
+    <!-- Proportion Sliders -->
+    <div class="ctrl-group">
+      <div class="ctrl-group-title">
+        <span>即時比例微調</span>
+        <span id="deviceDimLabel" style="color:var(--muted);font-weight:600">390×844</span>
+      </div>
+
+      <div class="seg-row" id="grpDevice">
+        <button class="seg-btn active" data-dev="390x844">390×844</button>
+        <button class="seg-btn" data-dev="360x800">360×800</button>
+        <button class="seg-btn" data-dev="412x915">412×915</button>
+      </div>
+
+      <div class="slider-item">
+        <div class="slider-head"><span>頂部 HUD 高度</span><span class="slider-val" id="vHud">70 px (8.3%)</span></div>
+        <input type="range" id="sHud" min="52" max="110" value="70" />
+      </div>
+
+      <div class="slider-item">
+        <div class="slider-head"><span>機台頂部狀態條高度</span><span class="slider-val" id="vBoardBar">28 px</span></div>
+        <input type="range" id="sBoardBar" min="22" max="44" value="28" />
+      </div>
+
+      <div class="slider-item">
+        <div class="slider-head"><span>底部整合區佔比（其餘歸盤面）</span><span class="slider-val" id="vDock">26%</span></div>
+        <input type="range" id="sDock" min="22" max="44" step="0.5" value="26" />
+      </div>
+
+      <div class="slider-item">
+        <div class="slider-head"><span>排1：五行計數槽高度</span><span class="slider-val" id="vR1">22 px</span></div>
+        <input type="range" id="sR1" min="18" max="40" value="22" />
+      </div>
+
+      <div class="slider-item">
+        <div class="slider-head"><span>排2：基礎分儀表條高度</span><span class="slider-val" id="vR2">26 px</span></div>
+        <input type="range" id="sR2" min="20" max="42" value="26" />
+      </div>
+
+      <div class="slider-item">
+        <div class="slider-head"><span>排4：底部貨幣窄條高度</span><span class="slider-val" id="vR4">28 px</span></div>
+        <input type="range" id="sR4" min="20" max="38" value="28" />
+      </div>
+
+      <div class="slider-item">
+        <div class="slider-head"><span>卡牌槽間距</span><span class="slider-val" id="vGap">4 px</span></div>
+        <input type="range" id="sGap" min="2" max="12" value="4" />
+      </div>
+
+      <div class="slider-item">
+        <div class="slider-head"><span>卡牌字級縮放</span><span class="slider-val" id="vFont">0.90×</span></div>
+        <input type="range" id="sFont" min="0.80" max="1.30" step="0.05" value="0.90" />
+      </div>
+    </div>
+  </div>
+
+  <div class="ctrl-footer">
+    <button class="btn-primary" id="btnCopy">📋 複製目前比例設定</button>
+    <button class="btn-ghost" id="btnReset">重設</button>
+  </div>
+</aside>
+
+<div class="toast" id="toast">已複製到剪貼簿</div>
+
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+
+  // Sample 5 cards demonstrating real reading load
+  const SAMPLE_CARDS = [
+    { id: 'c1', name: '蒸氣彈', rarity: 'SR', cat: 'mod', icon: '💨', stat: '×3 噴射', desc: '基礎分×3，首撞後1s噴氣移動2s', sealed: false },
+    { id: 'c2', name: '高級保險絲', rarity: 'R', cat: 'mod', icon: '⚡', stat: '20%損', desc: '爆爐時復活，遞增損耗檢定', sealed: false },
+    { id: 'c3', name: '元素鍊成陣', rarity: 'SR', cat: 'array', icon: '✨', stat: '+0.14×', desc: '每次元素共鳴機台倍率+0.01', sealed: true },
+    { id: 'c4', name: '大化合槽', rarity: 'UR', cat: 'array', icon: '🧲', stat: '40% 4格', desc: '狂熱合併相鄰槽共用Combo並加分', sealed: false },
+    { id: 'c5', name: '黃金儲蓄', rarity: 'N', cat: 'mod', icon: '🪙', stat: '+0.04×', desc: '每10金彈提供+0.01機台倍率', sealed: false }
+  ];
+
+  const BULLETS = [
+    { icon: '<span class="ico-lead"></span>', name: '鉛彈' },
+    { icon: '🔥', name: '炎彈' },
+    { icon: '❄', name: '冰彈' },
+    { icon: '💨', name: '蒸氣彈' },
+    { icon: '⚙', name: '重鉛彈' }
+  ];
+
+  const STORAGE_KEY = 'pachinchemy_layout_sandbox_v4';
+
+  const DEFAULT_LAYOUT = {
+    phoneW: 390,
+    phoneH: 844,
+    hudH: 70,
+    boardBarH: 28,
+    dockPct: 26,
+    r1H: 22,
+    r2H: 26,
+    r4H: 28,
+    cardGap: 4,
+    cardFont: 0.90,
+    walletPos: 'bottom',
+    textMode: 'minimal',
+    elStyle: 'strips'
+  };
+
+  const state = {
+    ...DEFAULT_LAYOUT,
+    stage: 'mid',        // small | mid | boss
+    macroMode: 'play',   // buy | play
+    buySub: 'shop',      // shop | preview (integrates part targeting!)
+    playSub: 'p0',       // p0 | p1_run | p1_done | p2 | p3 | p3h | backpack
+    lastPlayPhase: 'p1_run', // remembers phase underneath when sliding up to backpack!
+    cabinet: 'prima',    // prima | albedo | nigredo
+    splitSlots: false,
+    compoundSlot: false, // demonstrates lowered internal dividers inside merged Compound Slot!
+    hudMapOpen: false,   // toggled in Play; auto-active in Buy
+    mapFocus: 5,         // 0-based floating index of centered stage in Arc Carousel
+    bulletIdx: 0,
+    stoneMode: 'lights', // lights (3) | cap5 (5) | cap10 (10) | unlimited
+    stoneFull: false,
+    stoneRestricted: false,
+    goldReq: 10,         // 10 or 15 (煉金耗損)
+    catReleasing: false, // P2 catalyst release toggle
+    bossAllInActive: false,
+    bossAllInFlash: false,
+    bossHazardIdx: 0,    // indexes BOSS_HAZARDS (synced directly to core_rules.md §6.3!)
+    bossArmor: 2,        // 2 (強化裝甲 0.5x) | 1 (常規裝甲 0.8x) | 0 (完全破防 1.0x)
+    feverStep: 2,
+    plungerPullPx: 0,    // live P0 downward pull travel (px)
+    plungerPower: 0,     // 0..100% charge
+    dragLockUntil: 0,    // brief anti-misdrag cooldown (0.35s) right after releasing launch plunger
+    elLevels: [3, 2, 1, 0]
+  };
+
+  function isBuyPhase() { return state.macroMode === 'buy'; }
+  function isDrawerOpen() {
+    return (state.macroMode === 'buy' && state.buySub === 'shop')
+        || (state.macroMode === 'play' && state.playSub === 'backpack');
+  }
+  function activePlayPhase() {
+    if (state.macroMode === 'buy') return 'p0';
+    return state.playSub === 'backpack' ? state.lastPlayPhase : state.playSub;
+  }
+  function canSlideCabinet() {
+    // Explicit rule: ONLY P0 (waiting to launch) disables cabinet vertical dragging!
+    return !(state.macroMode === 'play' && state.playSub === 'p0');
+  }
+
+  function saveLayoutPrefs() {
+    try {
+      const toSave = {};
+      Object.keys(DEFAULT_LAYOUT).forEach(k => toSave[k] = state[k]);
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(toSave));
+    } catch {}
+  }
+
+  function loadLayoutPrefs() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return;
+      const parsed = JSON.parse(raw);
+      Object.keys(DEFAULT_LAYOUT).forEach(k => {
+        if (parsed[k] !== undefined) state[k] = parsed[k];
+      });
+    } catch {}
+  }
+
+  function syncSlidersFromState() {
+    $('sHud').value = state.hudH;
+    $('sBoardBar').value = state.boardBarH;
+    $('sDock').value = state.dockPct;
+    $('sR1').value = state.r1H;
+    $('sR2').value = state.r2H;
+    $('sR4').value = state.r4H;
+    $('sGap').value = state.cardGap;
+    $('sFont').value = state.cardFont;
+  }
+
+  // All 7 Boss Hazards synced directly to core_rules.md §6.3!
+  const BOSS_HAZARDS = [
+    { key: 'reinforced_armor',     icon: '🛡', mod: '強化裝甲',     desc: '本關 Boss 初始改為 2 層裝甲（須進熔爐 2 次才完全破甲）；2 層傷害僅剩 0.5×、破 1 層降為 0.8×（鎖血獨立判定：P3 解鎖、無護甲提早於 P2 解鎖）。' },
+    { key: 'double_burst',         icon: '💥', mod: '雙重爆爐',     desc: '鍊成狂熱盤面額外增加 1 個爆爐口（於終局機台特化為《雙重廢料口》）。' },
+    { key: 'narrow_furnace_large', icon: '🧲', mod: '爐口收縮(大)', desc: '本關轉化熔爐基礎捕獲半徑縮小為 0.8 倍。' },
+    { key: 'null_alchemy',         icon: '🚫', mod: '無效鍊成',     desc: '兩側化合槽（土／火化合槽，即半槽 0,1,8,9）效果全面歸零：強制 0 分、不產貨幣、不計入大化合槽累計球數。' },
+    { key: 'sage_gaze',            icon: '👁', mod: '賢者凝視',     desc: '催化階段禁止額外投入機台外賢者之石，但投料階段取消機台內產石上限。' },
+    { key: 'gold_devourer',        icon: '🕳', mod: '吞金爐心',     desc: '投料階段進入轉化熔爐時不再吐出金彈。' },
+    { key: 'cryo_run',             icon: '❄', mod: '低溫運行',     desc: '鍊成狂熱不乘波次倍率（鎖定 1.0×），且風險槽每波必緊鄰大獎槽。' }
+  ];
+
+  // 15-stage schedule synced directly to core_rules.md §6.1 (小・小・中 x4 + 小・小・尾, Boss HP = 40,000!)
+  const STAGES = [
+    { idx: 1,  code: '1-1', type: 'small', icon: '',   mod: '',         desc: '標準小關，達標即通關。',                                 target: '120'    },
+    { idx: 2,  code: '1-2', type: 'small', icon: '',   mod: '',         desc: '標準小關，達標即通關。',                                 target: '180'    },
+    { idx: 3,  code: '1-3', type: 'mid',   icon: '🧲', mod: '爐口收縮', desc: '本關轉化熔爐基礎捕獲半徑縮小為 0.9 倍。',                 target: '300'    },
+    { idx: 4,  code: '2-1', type: 'small', icon: '',   mod: '',         desc: '標準小關，達標即通關。',                                 target: '450'    },
+    { idx: 5,  code: '2-2', type: 'small', icon: '',   mod: '',         desc: '標準小關，達標即通關。',                                 target: '650'    },
+    { idx: 6,  code: '2-3', type: 'mid',   icon: '🔒', mod: '鍊成封印', desc: '本關隨機封印 1 個卡槽的卡牌效果，且該槽於關卡內禁止拖動。', target: '1,000'  },
+    { idx: 7,  code: '3-1', type: 'small', icon: '',   mod: '',         desc: '標準小關，達標即通關。',                                 target: '1,500'  },
+    { idx: 8,  code: '3-2', type: 'small', icon: '',   mod: '',         desc: '標準小關，達標即通關。',                                 target: '2,200'  },
+    { idx: 9,  code: '3-3', type: 'mid',   icon: '⚙',  mod: '閥門鏽死', desc: '本關蒸氣閥門不會開啟（除非被卡牌賦予永久開啟覆蓋）。',       target: '3,500'  },
+    { idx: 10, code: '4-1', type: 'small', icon: '',   mod: '',         desc: '標準小關，達標即通關。',                                 target: '5,000'  },
+    { idx: 11, code: '4-2', type: 'small', icon: '',   mod: '',         desc: '標準小關，達標即通關。',                                 target: '7,500'  },
+    { idx: 12, code: '4-3', type: 'mid',   icon: '❄',  mod: '降溫運行', desc: '本關鍊成狂熱波次倍率基數（wave_base）降低至 1.05。',        target: '12,000' },
+    { idx: 13, code: '5-1', type: 'small', icon: '',   mod: '',         desc: '標準小關，達標即通關。',                                 target: '16,000' },
+    { idx: 14, code: '5-2', type: 'small', icon: '',   mod: '',         desc: '標準小關，達標即通關。',                                 target: '24,000' },
+    { idx: 15, code: '5-3', type: 'boss',  icon: '🛡', mod: '強化裝甲', bossName: '黃銅鍋爐偶', desc: BOSS_HAZARDS[0].desc, target: '40,000' }
+  ];
+
+  function currentBossHazard() {
+    return BOSS_HAZARDS[state.bossHazardIdx % BOSS_HAZARDS.length];
+  }
+  function syncBossStageFromHazard() {
+    const hz = currentBossHazard();
+    STAGES[14].icon = hz.icon;
+    STAGES[14].mod = hz.mod;
+    STAGES[14].desc = hz.desc;
+  }
+
+  function currentStageZeroIdx() {
+    return state.stage === 'boss' ? 14 : state.stage === 'mid' ? 5 : 4;
+  }
+
+  function toast(msg) {
+    const t = $('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    clearTimeout(t._tm);
+    t._tm = setTimeout(() => t.classList.remove('show'), 1800);
+  }
+
+  function autoScalePhone() {
+    const area = $('stageArea').getBoundingClientRect();
+    const availH = area.height - 64;
+    const availW = area.width - 44;
+    const scale = Math.min(1, availH / (state.phoneH + 22), availW / (state.phoneW + 22));
+    document.documentElement.style.setProperty('--phone-scale', scale.toFixed(3));
+  }
+
+  function applyLayoutVars() {
+    const root = document.documentElement.style;
+    root.setProperty('--phone-w', state.phoneW + 'px');
+    root.setProperty('--phone-h', state.phoneH + 'px');
+    root.setProperty('--hud-h', state.hudH + 'px');
+    root.setProperty('--board-bar-h', state.boardBarH + 'px');
+    root.setProperty('--dock-pct', state.dockPct + '%');
+    root.setProperty('--r1-h', state.r1H + 'px');
+    root.setProperty('--r2-h', state.r2H + 'px');
+    root.setProperty('--r4-h', state.r4H + 'px');
+    root.setProperty('--card-gap', state.cardGap + 'px');
+    root.setProperty('--card-font', state.cardFont.toFixed(2));
+
+    const hudPct = (state.hudH / state.phoneH) * 100;
+    const dockPx = Math.round(((state.phoneH - state.hudH) * state.dockPct) / 100);
+    const actualDockPct = (dockPx / state.phoneH) * 100;
+    const boardPct = Math.max(0, 100 - hudPct - actualDockPct);
+
+    $('vHud').textContent = `${state.hudH} px (${hudPct.toFixed(1)}%)`;
+    $('vBoardBar').textContent = `${state.boardBarH} px`;
+    $('vDock').textContent = `${state.dockPct}% (約 ${dockPx}px)`;
+    $('vR1').textContent = `${state.r1H} px`;
+    $('vR2').textContent = `${state.r2H} px`;
+    $('vR4').textContent = `${state.r4H} px`;
+    $('vGap').textContent = `${state.cardGap} px`;
+    $('vFont').textContent = `${state.cardFont.toFixed(2)}×`;
+    $('deviceDimLabel').textContent = `${state.phoneW}×${state.phoneH}`;
+
+    $('mHud').textContent = hudPct.toFixed(1) + '%';
+    $('mBoard').textContent = boardPct.toFixed(1) + '%';
+    $('mDock').textContent = actualDockPct.toFixed(1) + '%';
+
+    autoScalePhone();
+    requestAnimationFrame(() => {
+      measureCardSize();
+      layoutArcMap(false);
+    });
+  }
+
+  function alignPocketsAndPlunger() {
+    // Compute exact rendered rect of the 400x560 SVG content inside boardCanvasBox (BOTTOM-ALIGNED!)
+    const box = $('boardCanvasBox');
+    const dock = $('bottomDock');
+    const rowEl = $('rowElements');
+    const w = box.clientWidth;
+    const h = box.clientHeight;
+    if (!w || !h) return;
+
+    const svgScale = Math.min(w / 400, h / 560);
+    const renderedW = 400 * svgScale;
+    const offsetX = (w - renderedW) / 2;
+    // Bottom-aligned: board bottom sits flush against Bottom Dock!
+
+    // Exact reference/marble_physics.js X bounds: pockets [12..355], shooter chute [355..386]
+    const dockPadLeft = parseFloat(getComputedStyle(dock).paddingLeft) || 6;
+    const pLeft = offsetX + 12 * svgScale - dockPadLeft;
+    const pWidth = (355 - 12) * svgScale;
+    const cLeft = offsetX + 355 * svgScale - dockPadLeft + 2;
+    const cWidth = Math.max(18, (386 - 355) * svgScale - 2);
+
+    rowEl.style.setProperty('--pockets-left', pLeft.toFixed(1) + 'px');
+    rowEl.style.setProperty('--pockets-width', pWidth.toFixed(1) + 'px');
+    rowEl.style.setProperty('--chute-left', cLeft.toFixed(1) + 'px');
+    rowEl.style.setProperty('--chute-width', cWidth.toFixed(1) + 'px');
+
+    // Align P0 extended hit-zone covering from resting ball (y≈485) down to plunger knob at bottom of chute
+    const hitZone = $('plungerHitZone');
+    const laneCenterX = offsetX + 370.5 * svgScale;
+    const laneW = Math.max(26, (386 - 355) * svgScale + 6);
+    const ballTopFromBottom = (560 - 468) * svgScale;
+    hitZone.style.left = (laneCenterX - laneW / 2).toFixed(1) + 'px';
+    hitZone.style.width = laneW.toFixed(1) + 'px';
+    hitZone.style.height = Math.max(64, ballTopFromBottom).toFixed(1) + 'px';
+    hitZone.style.bottom = '0px';
+  }
+
+  function measureCardSize() {
+    alignPocketsAndPlunger();
+    const first = $('rowCards').querySelector('.slot-card');
+    if (!first) return;
+    // Lock exact pixel dimensions (--card-w x --card-h) for Shop & Backpack cards, and exact --card-ratio for Zoom Preview!
+    const cw = first.offsetWidth;
+    const ch = first.offsetHeight;
+    if (cw > 0 && ch > 0) {
+      const ratio = cw / ch;
+      const root = document.documentElement.style;
+      root.setProperty('--card-w', cw + 'px');
+      root.setProperty('--card-h', ch + 'px');
+      root.setProperty('--card-ratio', ratio.toFixed(4));
+      $('mCardSize').textContent = `${cw}×${ch} px (1:${(ch / cw).toFixed(2)})`;
+    }
+  }
+
+  // Fever 5-ball 3-tier brightness demo states: [unlaunched, inFlight, pocketed]
+  const FEVER_STEPS = [
+    [5, 0, 0], // all 5 waiting (brightest)
+    [3, 2, 0], // 3 waiting, 2 in flight
+    [2, 2, 1], // 2 waiting, 2 in flight, 1 pocketed (dark)
+    [1, 1, 3], // 1 waiting, 1 in flight, 3 pocketed
+    [0, 1, 4], // 0 waiting, 1 in flight, 4 pocketed
+    [0, 0, 5]  // all 5 pocketed
+  ];
+
+  function updateStonePouchElement(pouchEl, { isCatalystRelease = false, isStartState = false } = {}) {
+    const mode = (isCatalystRelease && state.bossAllInActive) ? 'unlimited' : state.stoneMode;
+    const isFull = state.stoneFull && mode !== 'unlimited' && !isCatalystRelease && !isStartState && !state.stoneRestricted;
+    const extraTag = state.bossAllInFlash ? `<span class="extra-stone-flash">+2 額外投入</span>` : '';
+
+    let inner = '';
+    if (state.stoneRestricted) {
+      inner = `<span class="ruby-pip restricted"></span><span>${isCatalystRelease ? '1' : '禁'}</span>`;
+    } else if (mode === 'lights') {
+      const lit = isCatalystRelease ? 1 : isStartState ? 1 : (isFull ? 3 : 2);
+      inner = [0, 1, 2].map(i => `<span class="ruby-pip${i < lit ? ' filled' : ''}"></span>`).join('');
+    } else if (mode === 'cap5' || mode === 'cap10') {
+      const cap = mode === 'cap10' ? 10 : 5;
+      if (isCatalystRelease) {
+        const total = mode === 'cap10' ? 6 : 4;
+        const rem = Math.max(1, total - 2);
+        inner = `<span class="ruby-pip filled"></span><span>${rem}<span class="bsb-dim">/${total}</span></span>`;
+      } else {
+        const cur = isStartState ? 1 : (isFull ? cap : (cap === 10 ? 6 : 3));
+        inner = `<span class="ruby-pip filled"></span><span>${cur}<span class="bsb-dim">/${cap}</span></span>`;
+      }
+    } else {
+      const val = isCatalystRelease ? (state.bossAllInActive ? 4 : 5) : (isStartState ? 1 : 7);
+      inner = `<span class="ruby-pip filled"></span><span>${val}</span>`;
+    }
+    pouchEl.classList.toggle('at-cap', isFull);
+    pouchEl.classList.toggle('restricted', state.stoneRestricted);
+    pouchEl.innerHTML = inner + extraTag;
+  }
+
+  function buildShopSlimStonesHtml() {
+    if (state.stoneMode === 'unlimited') {
+      const dotCls = state.stoneRestricted ? 'restricted' : 'lit';
+      return `<div class="shop-stone-inf" title="賢者石無上限（第1顆保底狀態）"><span class="shop-stone-dot ${dotCls}"></span><span>∞</span></div>`;
+    }
+    const total = state.stoneMode === 'cap10' ? 10 : state.stoneMode === 'cap5' ? 5 : 3;
+    let dots = '';
+    for (let i = 0; i < total; i++) {
+      let cls = '';
+      if (i === 0) cls = state.stoneRestricted ? ' restricted' : ' lit';
+      dots += `<span class="shop-stone-dot${cls}"></span>`;
+    }
+    return `<div class="shop-stone-dots" title="下關賢者石袋容量 (${total})｜首顆保底狀態">${dots}</div>`;
+  }
+
+  function updateGoldBarPips(goldEl, req, litCount, title) {
+    // Pure horizontal variable-count pips (single color, no vertical stacking!)
+    if (Number(goldEl.dataset.req) !== req) {
+      goldEl.dataset.req = String(req);
+      goldEl.innerHTML = '';
+      for (let i = 0; i < req; i++) {
+        const pip = document.createElement('span');
+        pip.className = 'gold-pip';
+        goldEl.appendChild(pip);
+      }
+    }
+    goldEl.title = title;
+    const pips = goldEl.children;
+    for (let i = 0; i < pips.length; i++) {
+      pips[i].classList.toggle('on', i < litCount);
+    }
+  }
+
+  function renderBoardStatusBar() {
+    const bar = $('boardStatusBar');
+    const phaseEl = $('bsbPhase');
+    const goldEl = $('bsbGoldBar');
+    const pouchEl = $('bsbStonePouch');
+    const shopStonesEl = $('bsbShopStones');
+    const feverEl = $('bsbFeverLights');
+    const rightEl = $('bsbRight');
+
+    const drawerOpen = isDrawerOpen();
+    const p = activePlayPhase();
+    const isHigh = p === 'p3h';
+    const basePhase = (p === 'p3' || p === 'p3h') ? 'p3' : p === 'p2' ? 'p2' : 'p1';
+    bar.className = `board-status-bar phase-${basePhase}${isHigh && !drawerOpen ? ' high-fever' : ''}`;
+
+    const barW = state.phoneW;
+    const req = state.goldReq;
+    const groupGap = 9;
+    const pouchW = 62;
+    const leftSafePlay = 90;  // avoids colliding with enlarged left Phase Emblem (8..84px)
+    const rightSafePlay = 72; // avoids colliding with far-right launch pill
+
+    // Adaptive narrow-screen width compression (Feedback #1):
+    // If gold bar + stone pouch exceeds available middle span (e.g. 360px + 15+ lights), gently narrow pip width & gap!
+    const availPlayMid = Math.max(120, barW - leftSafePlay - rightSafePlay - groupGap - pouchW);
+    let pipW = 6, pipGap = 2.5;
+    if (!drawerOpen && (req * pipW + (req - 1) * pipGap) > availPlayMid) {
+      pipGap = 1.6;
+      pipW = Math.max(3.6, (availPlayMid - (req - 1) * pipGap) / req);
+    }
+    goldEl.style.setProperty('--gold-pip-w', pipW.toFixed(2) + 'px');
+    goldEl.style.gap = pipGap + 'px';
+    const goldW = req * pipW + Math.max(0, req - 1) * pipGap;
+
+    if (drawerOpen) {
+      // Shop / Backpack slim peek strip: exact 7px dot width & adaptive compression if 15 gold + 10 stones on 360px screen!
+      const stoneDotsCount = state.stoneMode === 'unlimited' ? 3 : (state.stoneMode === 'cap10' ? 10 : state.stoneMode === 'cap5' ? 5 : 3);
+      const shopStoneW = state.stoneMode === 'unlimited' ? 24 : (stoneDotsCount * 7 + (stoneDotsCount - 1) * 3);
+      const availShopW = barW - 24 - groupGap - shopStoneW;
+      let sPipW = 6, sPipGap = 2.5;
+      if ((req * sPipW + (req - 1) * sPipGap) > availShopW) {
+        sPipGap = 1.6;
+        sPipW = Math.max(3.6, (availShopW - (req - 1) * sPipGap) / req);
+      }
+      goldEl.style.setProperty('--gold-pip-w', sPipW.toFixed(2) + 'px');
+      goldEl.style.gap = sPipGap + 'px';
+      const sGoldW = req * sPipW + Math.max(0, req - 1) * sPipGap;
+
+      updateGoldBarPips(goldEl, req, req, `金球產石需求：${req} 顆`);
+      shopStonesEl.innerHTML = buildShopSlimStonesHtml();
+      const totalW = sGoldW + groupGap + shopStoneW;
+      const startX = Math.max(12, (barW - totalW) / 2);
+
+      goldEl.classList.remove('hidden');
+      goldEl.style.transform = `translate3d(${startX.toFixed(1)}px, -50%, 0)`;
+
+      pouchEl.classList.add('hidden');
+      shopStonesEl.classList.remove('hidden');
+      shopStonesEl.style.transform = `translate3d(${(startX + sGoldW + groupGap).toFixed(1)}px, -50%, 0)`;
+
+      feverEl.classList.add('hidden');
+      rightEl.innerHTML = '';
+      return;
+    }
+
+    shopStonesEl.classList.add('hidden');
+
+    if (p === 'p0' || p === 'p1_run' || p === 'p1_done') {
+      phaseEl.textContent = '投料';
+      const lit = p === 'p0' ? 0 : (req > 10 ? 11 : 7);
+      updateGoldBarPips(goldEl, req, lit, `金球計數條 (${lit}/${req})`);
+      updateStonePouchElement(pouchEl, { isCatalystRelease: false, isStartState: p === 'p0' });
+
+      // Center [Gold Bar + Stone Pouch] as ONE group; if it touches left Phase Emblem, clamp left & expand rightward!
+      const totalW = goldW + groupGap + pouchW;
+      const startX = Math.max(leftSafePlay, (barW - totalW) / 2);
+
+      goldEl.classList.remove('hidden');
+      goldEl.style.transform = `translate3d(${startX.toFixed(1)}px, -50%, 0)`;
+
+      pouchEl.classList.remove('hidden');
+      pouchEl.style.transform = `translate3d(${(startX + goldW + groupGap).toFixed(1)}px, -50%, 0)`;
+
+      feverEl.classList.add('hidden');
+
+      const bIco = BULLETS[state.bulletIdx].icon;
+      if (p === 'p0') {
+        rightEl.innerHTML = `<div class="bsb-right-pill" title="P0 待發射：20/20">${bIco} <span>20</span><span class="bsb-dim">/20</span></div>`;
+      } else if (p === 'p1_run') {
+        rightEl.innerHTML = `<div class="bsb-right-pill" title="未發射 / 總數量">${bIco} <span>12</span><span class="bsb-dim">/20</span></div>`;
+      } else {
+        rightEl.innerHTML = `<div class="bsb-right-pill is-gold" title="本關已產金珠數"><span class="ico-gold sm"></span> <span>14</span></div>`;
+      }
+    } else if (p === 'p2') {
+      phaseEl.textContent = '催化';
+      updateStonePouchElement(pouchEl, { isCatalystRelease: state.catReleasing || state.bossAllInActive, isStartState: false });
+
+      // Gold bar smoothly hides while the SAME stone pouch DOM smoothly glides to exact center!
+      goldEl.classList.add('hidden');
+      pouchEl.classList.remove('hidden');
+      const centerX = (barW - pouchW) / 2;
+      pouchEl.style.transform = `translate3d(${centerX.toFixed(1)}px, -50%, 0)`;
+
+      feverEl.classList.add('hidden');
+      rightEl.innerHTML = '';
+    } else {
+      phaseEl.textContent = '狂熱 W3';
+      goldEl.classList.add('hidden');
+      pouchEl.classList.add('hidden');
+
+      const [unlaunched, inflight, pocketed] = FEVER_STEPS[state.feverStep % FEVER_STEPS.length];
+      let lights = '';
+      for (let i = 0; i < unlaunched; i++) lights += `<span class="fever-light st-unlaunched" title="未投放"></span>`;
+      for (let i = 0; i < inflight; i++)   lights += `<span class="fever-light st-inflight" title="已投放（飛行中）"></span>`;
+      for (let i = 0; i < pocketed; i++)   lights += `<span class="fever-light st-pocketed" title="已入袋（以總數計算）"></span>`;
+      feverEl.innerHTML = `<div class="fever-lights-row" title="未投放 ${unlaunched}｜飛行中 ${inflight}｜已入袋 ${pocketed}">${lights}</div>`;
+      feverEl.classList.remove('hidden');
+      rightEl.innerHTML = '';
+    }
+  }
+
+  // Unified Large Inspection Card opener (Long-press for BOTH Cards & Modifier Icons!)
+  function openInspectCard({ isHazard = false, rarity = '', badge, art, title, sub, desc }) {
+    const card = $('inspectCard');
+    card.className = 'inspect-card' + (isHazard ? ' type-hazard' : '') + (rarity ? ` r-${rarity}` : '');
+    $('inspectBadge').textContent = badge;
+    $('inspectArt').textContent = art;
+    $('inspectTitle').textContent = title;
+    const subEl = $('inspectSub');
+    if (sub) { subEl.textContent = sub; subEl.style.display = 'inline-block'; }
+    else { subEl.style.display = 'none'; }
+    $('inspectDesc').textContent = desc;
+    $('inspectBackdrop').classList.add('show');
+  }
+
+  function closeInspectCard() {
+    $('inspectBackdrop').classList.remove('show');
+  }
+
+  function openStageInspect(s) {
+    const kindLabel = s.type === 'boss' ? 'Boss 干擾' : s.type === 'mid' ? '中關干擾' : '一般關卡';
+    openInspectCard({
+      isHazard: s.type === 'mid' || s.type === 'boss',
+      badge: `${s.code}・${kindLabel}`,
+      art: s.icon || '⚪',
+      title: s.mod || `${s.code} 一般關`,
+      sub: `🎯 目標 ${s.target}`,
+      desc: s.desc
+    });
+  }
+
+  let arcNodeEls = [];
+  let holdTimer = null;
+  let holdTriggered = false;
+
+  function initArcNodes() {
+    const container = $('arcNodes');
+    container.innerHTML = '';
+    arcNodeEls = STAGES.map((s, i) => {
+      const el = document.createElement('div');
+      el.className = 'arc-node animating';
+      el.innerHTML = `<span class="stage-orb orb-${s.type}"></span><span class="arc-node-code">${s.code}</span>`;
+
+      // Long-press on Stage Orb (Combat top-left OR Map centered) opens unified Large Inspection Card!
+      el.addEventListener('pointerdown', () => {
+        holdTriggered = false;
+        clearTimeout(holdTimer);
+        const showMap = isShopRelatedView() || state.hudMapOpen;
+        const canInspect = (!showMap && i === currentStageZeroIdx()) || (showMap && Math.round(state.mapFocus) === i);
+        if (!canInspect) return;
+        holdTimer = setTimeout(() => {
+          if (arcDraggingMoved) return;
+          holdTriggered = true;
+          openStageInspect(s);
+        }, 280);
+      });
+      const cancelHold = () => clearTimeout(holdTimer);
+      el.addEventListener('pointerup', cancelHold);
+      el.addEventListener('pointerleave', cancelHold);
+      el.addEventListener('pointercancel', cancelHold);
+
+      el.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (arcDraggingMoved || holdTriggered) { holdTriggered = false; return; }
+        const showMap = isShopRelatedView() || state.hudMapOpen;
+        if (!showMap) {
+          state.mapFocus = currentStageZeroIdx();
+          state.hudMapOpen = true;
+          syncUI();
+          return;
+        }
+        if (Math.round(state.mapFocus) !== i) {
+          state.mapFocus = i;
+          layoutArcMap(true);
+        } else {
+          toast('長按關卡球可展開大卡說明');
+        }
+      });
+      container.appendChild(el);
+      return el;
+    });
+  }
+
+  function isShopRelatedView() {
+    return isBuyPhase();
+  }
+
+  function updateRightTargetPanel() {
+    const showMap = isShopRelatedView() || state.hudMapOpen;
+    const currIdx = currentStageZeroIdx();
+    const focusedIdx = showMap
+      ? Math.max(0, Math.min(STAGES.length - 1, Math.round(state.mapFocus)))
+      : currIdx;
+    const s = STAGES[focusedIdx];
+    const isBossCombat = !showMap && s.type === 'boss';
+
+    const targetIcon = $('targetIcon');
+    if (isBossCombat) {
+      const p = activePlayPhase();
+      const isFever = p === 'p3' || p === 'p3h';
+      const bossMax = 40000;
+      const bossRem = isFever ? 11400 : (p === 'p2' && state.bossArmor === 0) ? 22600 : (p === 'p0' ? 40000 : 28400);
+      targetIcon.style.display = 'none';
+      $('scoreTarget').innerHTML = `${bossRem.toLocaleString()}<span class="hp-max-dim"> / ${bossMax.toLocaleString()}</span>`;
+    } else {
+      targetIcon.style.display = '';
+      $('scoreTarget').textContent = s.target;
+    }
+    $('rightTargetVal').classList.toggle('is-boss', s.type === 'boss');
+    $('rightTargetVal').classList.toggle('is-preview', showMap && focusedIdx !== currIdx);
+
+    // Update left button icon & dimmed state
+    const leftBtn = $('btnHudLeft');
+    if (isShopRelatedView()) {
+      leftBtn.textContent = '⌖';
+      leftBtn.title = '回到當前關卡置中';
+      leftBtn.classList.toggle('at-current', focusedIdx === currIdx);
+    } else {
+      leftBtn.textContent = '◀';
+      leftBtn.title = '返回戰況';
+      leftBtn.classList.remove('at-current');
+    }
+  }
+
+  function layoutArcMap(animate = true) {
+    const w = state.phoneW;
+    const h = state.hudH;
+    const showMap = isShopRelatedView() || state.hudMapOpen;
+    const currIdx = currentStageZeroIdx();
+    const snappedFocus = Math.max(0, Math.min(STAGES.length - 1, Math.round(state.mapFocus)));
+
+    // Center orb sits DEAD-CENTER vertically (y = h / 2), aligned with Left icon button & Right target score!
+    const arcCenterX = w * 0.45;
+    const arcCenterY = h * 0.5;
+    const stepX = w <= 365 ? 38 : 43;
+
+    // Combat top-left orb anchor: vertically centered with the big live score in upper band!
+    const combatOrbX = 24;
+    const combatOrbY = (h - 18) / 2 + 2;
+
+    STAGES.forEach((s, i) => {
+      const el = arcNodeEls[i];
+      if (!el) return;
+      el.classList.toggle('animating', animate);
+      const isDone = i < currIdx;
+      const isCurr = i === currIdx;
+      el.classList.toggle('done', isDone);
+      el.classList.toggle('curr-stage', isCurr);
+      el.classList.toggle('preview-focus', showMap && i === snappedFocus);
+
+      const orb = el.querySelector('.stage-orb');
+      orb.textContent = isDone ? '✓' : (s.icon || '');
+      const codeEl = el.querySelector('.arc-node-code');
+
+      if (!showMap) {
+        if (isCurr) {
+          el.style.transform = `translate3d(${combatOrbX}px, ${combatOrbY.toFixed(1)}px, 0) scale(0.92)`;
+          el.style.opacity = '1';
+          el.style.zIndex = '10';
+          el.style.pointerEvents = 'auto';
+        } else {
+          const dir = i < currIdx ? -1 : 1;
+          el.style.transform = `translate3d(${combatOrbX + dir * 10}px, ${(combatOrbY + 4).toFixed(1)}px, 0) scale(0.35)`;
+          el.style.opacity = '0';
+          el.style.zIndex = '1';
+          el.style.pointerEvents = 'none';
+        }
+        codeEl.style.opacity = '0';
+      } else {
+        // Pure orb-size progression with gentler subtle downward arc (no connecting line!)
+        const rel = i - state.mapFocus;
+        const absRel = Math.abs(rel);
+        const x = arcCenterX + rel * stepX;
+        const y = arcCenterY + rel * rel * 3.1; // subtle downward curve; center orb stays dead-center vertically!
+        const scale = Math.max(0.46, 1 - absRel * 0.25);
+
+        let opacity = 0;
+        if (absRel <= 2.05) {
+          opacity = Math.max(0.36, 1 - absRel * 0.27);
+        } else if (absRel < 2.45) {
+          opacity = (2.45 - absRel) / 0.4 * 0.36;
+        }
+
+        el.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) scale(${scale.toFixed(3)})`;
+        el.style.opacity = opacity.toFixed(3);
+        el.style.zIndex = String(10 - Math.round(absRel * 3));
+        el.style.pointerEvents = absRel <= 2.15 ? 'auto' : 'none';
+        codeEl.style.opacity = absRel < 0.38 ? '1' : '0';
+      }
+    });
+
+    updateRightTargetPanel();
+  }
+
+  function renderCards() {
+    const row = $('rowCards');
+    const count = state.cabinet === 'albedo' ? 4 : 5;
+    row.classList.toggle('slots-4', count === 4);
+    row.innerHTML = '';
+
+    for (let i = 0; i < count; i++) {
+      const c = SAMPLE_CARDS[i];
+      const showSeal = c.sealed && state.stage === 'mid';
+      const el = document.createElement('div');
+      el.className = `slot-card r-${c.rarity}${showSeal ? ' sealed' : ''}`;
+      // Minimal card face: ONLY centered artwork/icon + simple bottom card name (long-press for big card!)
+      el.innerHTML = `
+        <span class="sc-cat-dot ${c.cat === 'array' ? 'array' : ''}"></span>
+        <div class="sc-art-wrap"><div class="sc-icon">${c.icon}</div></div>
+        <div class="sc-title">${c.name}</div>
+        ${showSeal ? '<div class="seal-lock">🔒</div>' : ''}
+      `;
+      let cardHoldTm = null, cardHeld = false;
+      el.addEventListener('pointerdown', () => {
+        cardHeld = false;
+        clearTimeout(cardHoldTm);
+        cardHoldTm = setTimeout(() => {
+          cardHeld = true;
+          openInspectCard({
+            rarity: c.rarity,
+            badge: `${c.rarity}・${c.cat === 'array' ? '鍊成陣' : '機台改造'}`,
+            art: c.icon,
+            title: c.name,
+            sub: c.stat,
+            desc: c.desc
+          });
+        }, 280);
+      });
+      const clearCardHold = () => clearTimeout(cardHoldTm);
+      el.addEventListener('pointerup', clearCardHold);
+      el.addEventListener('pointerleave', clearCardHold);
+      el.addEventListener('pointercancel', clearCardHold);
+
+      el.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        if (cardHeld) { cardHeld = false; return; }
+        el.classList.add('bouncing');
+        setTimeout(() => el.classList.remove('bouncing'), 240);
+        const pop = document.createElement('span');
+        pop.className = 'card-pop';
+        pop.textContent = c.stat;
+        el.appendChild(pop);
+        setTimeout(() => pop.remove(), 680);
+      });
+      row.appendChild(el);
+    }
+    requestAnimationFrame(measureCardSize);
+  }
+
+  function renderBoardSvg() {
+    const svg = $('boardSvg');
+    const p = activePlayPhase();
+    const isFever = p === 'p3' || p === 'p3h';
+    const isHigh = p === 'p3h';
+    const isSplit = state.splitSlots || state.cabinet === 'nigredo';
+    const isTarget = state.macroMode === 'buy' && state.buySub === 'preview';
+
+    const elColors = ['#ff6a45', '#52c7f2', '#82e09b', '#dfb25b'];
+    const elOp = lv => lv === 0 ? 0.14 : lv === 1 ? 0.42 : lv === 2 ? 0.72 : 1.0;
+
+    // 4-Element Scene Indicators (strips / zones / bulbs), centered around playfield [12..355] (mid=183.5)
+    let elMarkup = '';
+    if (state.elStyle === 'strips') {
+      const strips = [
+        { x: 18, y: 120, h: 120, idx: 0 },
+        { x: 18, y: 315, h: 115, idx: 1 },
+        { x: 342, y: 120, h: 120, idx: 2 },
+        { x: 342, y: 315, h: 115, idx: 3 }
+      ];
+      strips.forEach(s => {
+        const lv = state.elLevels[s.idx];
+        const blink = lv === 1 ? 'el-blink' : '';
+        elMarkup += `
+          <rect x="${s.x}" y="${s.y}" width="7" height="${s.h}" rx="3.5"
+            fill="${elColors[s.idx]}" fill-opacity="${elOp(lv)}"
+            class="el-hit ${blink}" data-el-idx="${s.idx}" style="cursor:pointer" />
+        `;
+      });
+    } else if (state.elStyle === 'zones') {
+      const zones = [
+        { cx: 58, cy: 135, idx: 0 },
+        { cx: 308, cy: 135, idx: 1 },
+        { cx: 58, cy: 385, idx: 2 },
+        { cx: 308, cy: 385, idx: 3 }
+      ];
+      zones.forEach(z => {
+        const lv = state.elLevels[z.idx];
+        const blink = lv === 1 ? 'el-blink' : '';
+        elMarkup += `
+          <polygon points="${z.cx},${z.cy-20} ${z.cx+20},${z.cy} ${z.cx},${z.cy+20} ${z.cx-20},${z.cy}"
+            fill="${elColors[z.idx]}" fill-opacity="${elOp(lv)*0.5}" stroke="${elColors[z.idx]}" stroke-opacity="${elOp(lv)}" stroke-width="2"
+            class="el-hit ${blink}" data-el-idx="${z.idx}" style="cursor:pointer" />
+        `;
+      });
+    } else {
+      const bulbs = [
+        { cx: 132, cy: 325, idx: 0 },
+        { cx: 236, cy: 325, idx: 1 },
+        { cx: 132, cy: 405, idx: 2 },
+        { cx: 236, cy: 405, idx: 3 }
+      ];
+      bulbs.forEach(b => {
+        const lv = state.elLevels[b.idx];
+        const blink = lv === 1 ? 'el-blink' : '';
+        elMarkup += `
+          <circle cx="${b.cx}" cy="${b.cy}" r="10" fill="#17120e" stroke="#7d6138" stroke-width="2"/>
+          <circle cx="${b.cx}" cy="${b.cy}" r="7" fill="${elColors[b.idx]}" fill-opacity="${elOp(lv)}"
+            class="el-hit ${blink}" data-el-idx="${b.idx}" style="cursor:pointer" />
+        `;
+      });
+    }
+
+    // Steam Valve(s) near furnace (x=184, y=367)
+    let valves = '';
+    if (state.cabinet === 'prima' || state.cabinet === 'nigredo') {
+      valves += `<rect x="246" y="344" width="38" height="12" rx="4" fill="#9a6434" stroke="#f0c775" stroke-width="1.5" transform="rotate(-14 265 350)"/>`;
+    }
+    if (state.cabinet === 'nigredo') {
+      valves += `<rect x="84" y="344" width="38" height="12" rx="4" fill="#9a6434" stroke="#f0c775" stroke-width="1.5" transform="rotate(14 103 350)"/>`;
+    }
+
+    // Exact pin coordinates from reference/extracted/marble_physics.js
+    // + Former upper round bumpers [89,185] & [279,205] converted into normal copper pins per core_rules.md §5!
+    const pinCoords = [
+      [183,82],[124,107],[242,107],[86,137],[177,137],[276,137],[141,159],[223,159],
+      [89,185],[186,199],[279,205],[148,230],[219,230],[64,258],[304,258],[119,282],[181,282],[246,282],
+      [86,306],[277,306],[62,345],[303,345],[90,382],[279,382],[122,412],[246,412]
+    ];
+    let pins = '';
+    pinCoords.forEach(([x, y], idx) => {
+      const hasGear = idx === 6 || idx === 16;
+      const elIdx = idx === 1 ? 0 : idx === 2 ? 1 : idx === 15 ? 2 : idx === 17 ? 3 : -1;
+      const fill = elIdx >= 0 ? elColors[elIdx] : '#d4a454';
+      if (hasGear) {
+        pins += `<circle cx="${x}" cy="${y}" r="10" fill="none" stroke="#c89242" stroke-width="2" stroke-dasharray="3 2.5"/>`;
+      }
+      if (isTarget && (idx === 7 || idx === 22 || idx === 23)) {
+        pins += `<circle cx="${x}" cy="${y}" r="12" fill="none" stroke="#57c7e8" stroke-width="2" class="target-ring" style="cursor:pointer"/>`;
+      }
+      pins += `<circle cx="${x}" cy="${y}" r="4.8" fill="${fill}" stroke="#3b2916" stroke-width="1.4"/>`;
+    });
+
+    // Bottom Pockets & Physical Dividers:
+    // Entire upper playfield (arch, pins, furnace, surround rails, dividers) shifts DOWN by +8 units (reclaimed +8px goes to Top HUD: 70px!),
+    // while scoring pockets stay anchored at y = 503..560, masking/shortening exposed divider height by 8 units (60 -> 52)!
+    const shiftY = 8;
+    const pLeft = 12, pRight = 355, pW = pRight - pLeft;
+    const pTop = 503, pBottom = 558, pH = pBottom - pTop;
+    const divNormalTop = 443 + shiftY; // 451 (shortened exposed post above y=503 from 60 -> 52!)
+    const divLowTop = 486 + shiftY;    // 494 (shortened low compound divider stub!)
+    const activeBossHz = state.stage === 'boss' ? currentBossHazard().key : null;
+    const isDoubleBurst = activeBossHz === 'double_burst';
+    const isNullAlchemy = activeBossHz === 'null_alchemy';
+    const p1Vals = [1, 2, 5, 2, 1];
+    const p2Vals = [6, 15, 8, 10, 4];
+    const p3Vals = isDoubleBurst ? [7, '💥', 20, '💥', 5] : [7, 20, '💥', 9, 5];
+    const p3Split = (isDoubleBurst || state.cabinet === 'nigredo')
+      ? [4, 3, 20, 2, '💥', 4, 5, 4, 3, '💥']
+      : [4, 3, 20, 2, '💥', 4, 5, 4, 3, 3];
+
+    // Demo compound range: groups 1..2 (or half-slots 2..5) when compoundSlot toggle is active
+    const hasCompound = state.compoundSlot;
+    const compLeft = pLeft + (pW / 5) * 1;
+    const compRight = pLeft + (pW / 5) * 3;
+    let compoundBay = '';
+    if (hasCompound) {
+      compoundBay = `
+        <rect x="${compLeft + 2}" y="${divNormalTop - 4}" width="${compRight - compLeft - 4}" height="${pTop - divNormalTop + 4}" rx="6"
+          fill="rgba(87, 199, 232, 0.12)" stroke="rgba(116, 255, 238, 0.65)" stroke-width="1.6" stroke-dasharray="4 3"/>
+        <text x="${(compLeft + compRight)/2}" y="${divNormalTop + 26}" text-anchor="middle" fill="#8ef7eb" font-size="11" font-weight="800" opacity="0.88">大化合槽</text>
+      `;
+    }
+
+    let pockets = '';
+    if (!isSplit) {
+      const vals = (p === 'p0' || p === 'p1_run' || p === 'p1_done') ? p1Vals : p === 'p2' ? p2Vals : p3Vals;
+      const cellW = pW / 5;
+      vals.forEach((v, i) => {
+        const x = pLeft + i * cellW;
+        const isNull = isNullAlchemy && (i === 0 || i === 4);
+        const isBurst = v === '💥' && !isNull;
+        const inComp = hasCompound && (i === 1 || i === 2);
+        const disp = isNull ? 0 : (!isBurst && isHigh) ? v * 2 : v;
+        const bg = isNull ? 'rgba(36,36,42,0.72)' : isBurst ? 'rgba(227,74,95,0.32)' : inComp ? 'rgba(18,62,74,0.52)' : isHigh ? 'rgba(245,200,76,0.18)' : 'rgba(20,16,13,0.82)';
+        const stroke = isNull ? '#555866' : isBurst ? '#e34a5f' : inComp ? '#68e8dd' : '#6c5230';
+        const tc = isNull ? '#7e8394' : isBurst ? '#ff7c8c' : inComp ? '#9bfaf0' : isHigh ? '#ffe27a' : (v >= 15 ? '#f5c84c' : '#e8dec8');
+        pockets += `
+          <rect x="${x + 1.5}" y="${pTop}" width="${cellW - 3}" height="${pH}" rx="4" fill="${bg}" stroke="${stroke}" stroke-width="1.6"/>
+          <text x="${x + cellW/2}" y="${pTop + 34}" text-anchor="middle" fill="${tc}" font-size="${isBurst ? 20 : 20}" font-weight="800">${disp}</text>
+        `;
+      });
+    } else {
+      const cellW = pW / 10;
+      const vals = isFever ? p3Split : [1,1,1,1,3,3,1,1,1,1];
+      vals.forEach((v, i) => {
+        const x = pLeft + i * cellW;
+        const isNull = isNullAlchemy && (i <= 1 || i >= 8);
+        const isBurst = v === '💥' && !isNull;
+        const inComp = hasCompound && (i >= 2 && i <= 5);
+        const disp = isNull ? 0 : (!isBurst && isHigh) ? v * 2 : v;
+        const bg = isNull ? 'rgba(36,36,42,0.72)' : isBurst ? 'rgba(227,74,95,0.34)' : inComp ? 'rgba(18,62,74,0.52)' : isHigh ? 'rgba(245,200,76,0.18)' : 'rgba(20,16,13,0.82)';
+        const stroke = isNull ? '#555866' : isBurst ? '#e34a5f' : inComp ? '#68e8dd' : '#6c5230';
+        const tc = isNull ? '#7e8394' : isBurst ? '#ff7c8c' : inComp ? '#9bfaf0' : isHigh ? '#ffe27a' : (v >= 15 ? '#f5c84c' : '#e8dec8');
+        pockets += `
+          <rect x="${x + 1}" y="${pTop}" width="${cellW - 2}" height="${pH}" rx="3" fill="${bg}" stroke="${stroke}" stroke-width="1.3"/>
+          <text x="${x + cellW/2}" y="${pTop + 33}" text-anchor="middle" fill="${tc}" font-size="${isBurst ? 13 : 13}" font-weight="800">${disp}</text>
+        `;
+      });
+    }
+
+    // Physical brass dividers anchored from divider top all the way down to bottom floor (y = 558),
+    // cleanly connecting the playfield walls directly into the scoring pocket edges!
+    const majorDivXs = [80.6, 149.2, 217.8, 286.4];
+    let dividersMarkup = '';
+    majorDivXs.forEach((dx, idx) => {
+      // Divider index 1 (x = 149.2) sits INSIDE demo compound range [groups 1..2], so it retracts to divLowTop!
+      const isLow = hasCompound && idx === 1;
+      const topY = isLow ? divLowTop : divNormalTop;
+      dividersMarkup += `
+        <line x1="${dx}" y1="${topY}" x2="${dx}" y2="558" stroke="#2c2116" stroke-width="8.5" stroke-linecap="round"/>
+        <line x1="${dx}" y1="${topY}" x2="${dx}" y2="558" stroke="${isLow ? '#68e8dd' : '#c6aa7f'}" stroke-width="4.4" stroke-linecap="round"/>
+        <circle cx="${dx}" cy="${topY}" r="3.1" fill="${isLow ? '#a8fff5' : '#ffe0a8'}" stroke="#4a3720" stroke-width="0.9"/>
+      `;
+    });
+    if (isSplit) {
+      const splitXs = [46.3, 114.9, 183.5, 252.1, 320.7];
+      splitXs.forEach((sx, gIdx) => {
+        const isLow = hasCompound && (gIdx === 1 || gIdx === 2);
+        const topY = isLow ? divLowTop : divNormalTop;
+        dividersMarkup += `
+          <line x1="${sx}" y1="${topY}" x2="${sx}" y2="558" stroke="#261d14" stroke-width="5.6" stroke-linecap="round"/>
+          <line x1="${sx}" y1="${topY}" x2="${sx}" y2="558" stroke="${isLow ? '#68e8dd' : '#a88c62'}" stroke-width="2.8" stroke-linecap="round"/>
+          <circle cx="${sx}" cy="${topY}" r="2.2" fill="${isLow ? '#a8fff5' : '#f2d39c'}"/>
+        `;
+      });
+    }
+
+    // Furnace at exact reference portal position (184, 367); scales ×0.8 under Boss hazard narrow_furnace_large!
+    const furnaceOpen = !isFever;
+    const fScale = activeBossHz === 'narrow_furnace_large' ? 0.8 : 1.0;
+    const fOuterR = (26 * fScale).toFixed(1);
+    const fInnerR = (19 * fScale).toFixed(1);
+    const fCoreR = (8 * fScale).toFixed(1);
+    const furnaceMarkup = furnaceOpen
+      ? `<circle cx="184" cy="367" r="${fOuterR}" fill="#170b08" stroke="#d4a454" stroke-width="3.2"/>
+         <circle cx="184" cy="367" r="${fInnerR}" fill="url(#furnaceGrad)"/>
+         <circle cx="184" cy="367" r="${fCoreR}" fill="#ffdf8a" opacity="0.85"/>`
+      : `<circle cx="184" cy="367" r="${fOuterR}" fill="#2b241d" stroke="#6f5a3e" stroke-width="3"/>
+         <line x1="${(184 - 22 * fScale).toFixed(1)}" y1="367" x2="${(184 + 22 * fScale).toFixed(1)}" y2="367" stroke="#53422e" stroke-width="3"/>
+         <circle cx="184" cy="367" r="${(9 * fScale).toFixed(1)}" fill="#1a1510" stroke="#7d6442" stroke-width="2"/>`;
+
+    // Iconic 4 curved guide & cup rails surrounding the central furnace (exact reference/marble_physics.js Beziers!)
+    const furnaceSurroundRails = `
+      <g fill="none" stroke-linecap="round">
+        <path d="M 119 344 Q 137 321 164 316" stroke="#2c2116" stroke-width="9"/>
+        <path d="M 204 317 Q 228 321 247 342" stroke="#2c2116" stroke-width="9"/>
+        <path d="M 142 386 Q 158 397 173 399" stroke="#2c2116" stroke-width="8.6"/>
+        <path d="M 195 399 Q 211 397 226 386" stroke="#2c2116" stroke-width="8.6"/>
+        <path d="M 119 344 Q 137 321 164 316" stroke="#c89e5a" stroke-width="4.8"/>
+        <path d="M 204 317 Q 228 321 247 342" stroke="#c89e5a" stroke-width="4.8"/>
+        <path d="M 142 386 Q 158 397 173 399" stroke="#b88c48" stroke-width="4.4"/>
+        <path d="M 195 399 Q 211 397 226 386" stroke="#b88c48" stroke-width="4.4"/>
+      </g>
+    `;
+
+    svg.innerHTML = `
+      <defs>
+        <radialGradient id="furnaceGrad">
+          <stop offset="0%" stop-color="#ffaa33"/>
+          <stop offset="60%" stop-color="#b32919"/>
+          <stop offset="100%" stop-color="#220806"/>
+        </radialGradient>
+        <radialGradient id="coreBallGrad" cx="38%" cy="34%">
+          <stop offset="0%" stop-color="#ffae5c"/>
+          <stop offset="44%" stop-color="#e8321e"/>
+          <stop offset="78%" stop-color="#240709"/>
+          <stop offset="100%" stop-color="#0d0405"/>
+        </radialGradient>
+        <linearGradient id="powerColGrad" x1="0" y1="1" x2="0" y2="0">
+          <stop offset="0%" stop-color="#f5c84c"/>
+          <stop offset="50%" stop-color="#ff8c38"/>
+          <stop offset="100%" stop-color="#ff2e4c"/>
+        </linearGradient>
+      </defs>
+      <!-- Upper Playfield shifted down +8 units (reclaimed 8px given to Top HUD -> 70px; scoring pockets cover lower 8 units of dividers!) -->
+      <g transform="translate(0, ${shiftY})">
+        <!-- Outer Hood, Left Wall (x=12), Inside Shooter (x=355), Shooter Wall (x=386) -->
+        <path d="M 12 550 L 12 201 A 187 181 0 0 1 386 201 L 386 550" fill="none" stroke="#8c6b32" stroke-width="3.5"/>
+        <!-- Right-side Launch Chute Lane [355..386] -->
+        <rect x="355" y="194" width="31" height="356" fill="rgba(0,0,0,0.28)"/>
+        <path d="M 318 95 A 164 158 0 0 1 355 194 L 355 550" fill="none" stroke="#b0843e" stroke-width="3"/>
+
+        <!-- Left / Right Wall Bumper Pads (reference: x=12,y=280 & x=355,y=300; former round upper bumpers replaced by normal pins!) -->
+        <path d="M 12 259 A 21 21 0 0 1 12 301 Z" fill="#9c5a2c" stroke="#e3b668" stroke-width="2"/>
+        <path d="M 355 279 A 21 21 0 0 0 355 321 Z" fill="#9c5a2c" stroke="#e3b668" stroke-width="2"/>
+
+        ${elMarkup}
+        ${furnaceSurroundRails}
+        ${furnaceMarkup}
+        ${valves}
+        ${pins}
+
+        <!-- Demo Balls (Core Ball uses Obsidian Black-Orange-Red Core!) -->
+        <circle cx="164" cy="122" r="5.7" fill="#d8dde6" stroke="#444" stroke-width="1"/>
+        <circle cx="212" cy="182" r="5.7" fill="#f5c84c" stroke="#7d5a10" stroke-width="1"/>
+        <circle cx="184" cy="316" r="6" fill="${isFever ? 'url(#coreBallGrad)' : '#e34a5f'}" stroke="${isFever ? '#ff8542' : '#ffb8c4'}" stroke-width="1.2"/>
+      </g>
+
+      <!-- Bottom Pockets & Dividers (dividers already shifted down +8; pockets stay anchored at y=503..558 to trim exposed divider!) -->
+      ${compoundBay}
+      ${pockets}
+      ${dividersMarkup}
+
+      <!-- Extended Upward Launch Power Column (breaks out ABOVE top arch curve; 100% height tuned for +8px HUD shift!) -->
+      <g id="svgPowerMeter" style="opacity:0">
+        <rect id="svgPowerFill" x="361" y="476" width="19" height="0" rx="5" fill="url(#powerColGrad)" opacity="0.92"/>
+        <text id="svgPowerPct" x="370.5" y="468" text-anchor="middle" fill="#fff6d6" font-size="12.5" font-weight="900" stroke="#1a120a" stroke-width="3" paint-order="stroke">0%</text>
+      </g>
+
+      <!-- Launch Ball & Push-Rod UNCHANGED at exact chute bottom (y = 487 / 494)! -->
+      <g id="chuteMechanism" style="${(p === 'p0' && !isBuyPhase()) ? '' : 'opacity:0.42'}">
+        <line id="svgSpringLine" x1="370.5" y1="502" x2="370.5" y2="558" stroke="#b88332" stroke-width="4" stroke-dasharray="3 3"/>
+        <rect id="svgPushHead" x="361.5" y="494" width="18" height="7" rx="2" fill="#d4a454" stroke="#ffe09e" stroke-width="1"/>
+        ${(p === 'p0' && !isBuyPhase())
+          ? `<circle id="svgLaunchBall" cx="370.5" cy="487" r="6" fill="#e6ecf5" stroke="#444" stroke-width="1.2"/>`
+          : ''}
+      </g>
+    `;
+
+    // Bind element indicator clicks
+    svg.querySelectorAll('.el-hit').forEach(node => {
+      node.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const idx = Number(node.dataset.elIdx);
+        state.elLevels[idx] = (state.elLevels[idx] + 1) % 4;
+        renderBoardSvg();
+        toast(`元素燈切換為 Lv.${state.elLevels[idx]}`);
+      });
+    });
+
+    // Bind target rings in Buy-Phase Preview/Target mode
+    svg.querySelectorAll('.target-ring').forEach(node => {
+      node.addEventListener('click', (e) => {
+        e.stopPropagation();
+        state.buySub = 'shop';
+        syncUI();
+        toast('已安裝「強化齒輪」，自動滑回商店');
+      });
+    });
+  }
+
+  function getCabinetTravelPx() {
+    // Exact travel needed to bring bottomDock's top edge flush underneath the 18px top peek bar!
+    const dockTop = $('bottomDock').offsetTop;
+    const peekH = 18;
+    if (dockTop > 0) return Math.max(80, dockTop - peekH);
+    const stageH = $('mainStage').clientHeight || (state.phoneH - state.hudH);
+    return Math.max(80, stageH - Math.round(stageH * state.dockPct / 100) - peekH);
+  }
+
+  // Directly apply continuous 1:1 drawer progress p in [0 (Board Down) .. 1 (Shop/Backpack Up)]
+  function applyCabinetProgress(p, dragging = false) {
+    const slider = $('cabinetSlider');
+    const bar = $('boardStatusBar');
+    const phaseEl = $('bsbPhase');
+    const travel = getCabinetTravelPx();
+    const peekH = 18;
+
+    slider.classList.toggle('is-dragging', dragging);
+    bar.classList.toggle('is-dragging', dragging);
+
+    slider.style.transform = `translate3d(0, ${(-p * travel).toFixed(1)}px, 0)`;
+
+    if (dragging) {
+      const clamped = Math.max(0, Math.min(1, p));
+      const curBarH = state.boardBarH - clamped * (state.boardBarH - peekH);
+      bar.style.height = curBarH.toFixed(1) + 'px';
+      phaseEl.style.opacity = String(Math.max(0, 1 - clamped * 2.2));
+      $('bsbRight').style.opacity = String(Math.max(0, 1 - clamped * 2.2));
+      const pipH = 17 - clamped * 10; // smoothly shrinks 17px -> 7px 1:1 with finger!
+      bar.querySelectorAll('.gold-pip').forEach(pip => { pip.style.height = pipH.toFixed(1) + 'px'; });
+    } else {
+      bar.style.height = '';
+      phaseEl.style.opacity = '';
+      $('bsbRight').style.opacity = '';
+      bar.querySelectorAll('.gold-pip').forEach(pip => { pip.style.height = ''; });
+    }
+  }
+
+  function syncUI() {
+    const screen = $('phoneScreen');
+    const hud = $('topHud');
+    const dock = $('bottomDock');
+
+    const buy = isBuyPhase();
+    const drawerOpen = isDrawerOpen();
+    const p = activePlayPhase();
+    const isFever = p === 'p3' || p === 'p3h';
+    const isBoss = state.stage === 'boss';
+
+    // Drawer open class (Buy->Shop OR Play->Backpack) & Phase-Buy class (Fixed Bottom Wallet!)
+    screen.classList.toggle('drawer-open', drawerOpen);
+    screen.classList.toggle('phase-buy', buy && state.walletPos === 'bottom');
+    $('shopLayer').classList.toggle('show-backpack', !buy);
+
+    // Banner only during Buy-Phase Preview/Target
+    const showBanner = buy && state.buySub === 'preview';
+    $('targetBanner').classList.toggle('show', showBanner);
+
+    // Minimal text & wallet placement
+    screen.classList.toggle('text-minimal', state.textMode === 'minimal');
+    dock.classList.toggle('wallet-above-cards', state.walletPos === 'above');
+    dock.classList.toggle('wallet-inline', state.walletPos === 'inline');
+
+    // Sync Boss stage icon/mod/desc from active Boss Hazard
+    syncBossStageFromHazard();
+    const bossHz = currentBossHazard();
+
+    // Top HUD: Map in Buy Phase (both Shop & Preview) OR manually toggled in Play
+    const showMap = buy || state.hudMapOpen;
+    const bossCombat = isBoss && !showMap;
+    // Boss Armor layers (core_rules.md §6.2 & §6.3):
+    // - 2 layers (強化裝甲): 0.5x damage + heavy double border
+    // - 1 layer (常規裝甲): 0.8x damage + steel-cyan border
+    // - 0 layers (完全破防): 1.0x damage + unarmored crimson bar
+    // Note: Under 強化裝甲, entering P3 with only 1 furnace hit can still leave 1 armor layer; standard demo defaults to 0 in P3 unless user tests!
+    const effectiveArmor = isBoss ? (isFever && state.bossArmor === 2 ? 1 : isFever ? 0 : state.bossArmor) : 0;
+
+    hud.classList.toggle('hud-map-mode', showMap);
+    hud.classList.toggle('is-boss-combat', bossCombat);
+    hud.classList.toggle('boss-shielded', bossCombat && effectiveArmor === 1);
+    hud.classList.toggle('boss-shielded-2', bossCombat && effectiveArmor >= 2);
+    hud.classList.toggle('boss-fever', bossCombat && isFever);
+
+    // Left text: Small/Mid shows stage code (2-2 / 2-3); Boss Combat replaces 5-3 with Boss Name!
+    const bossStage = STAGES[14];
+    $('anteText').textContent = isBoss ? (bossStage.bossName || '黃銅鍋爐偶') : state.stage === 'mid' ? '2-3' : '2-2';
+    $('scoreNow').textContent = state.stage === 'mid' ? '610' : '530';
+
+    // Progress / Boss HP Bar:
+    // - Small/Mid: grows LEFT -> RIGHT (score / target)
+    // - Boss: percentage (remaining / maxHP = 40,000) depleting RIGHT -> LEFT; 1-layer vs 2-layer armor border!
+    const hpTrack = $('hpTrack');
+    const hpFill = $('hpFill');
+    hpTrack.classList.toggle('is-boss', isBoss);
+    hpTrack.classList.toggle('boss-armored', isBoss && effectiveArmor === 1);
+    hpTrack.classList.toggle('boss-armored-2', isBoss && effectiveArmor >= 2);
+    hpFill.classList.toggle('boss', isBoss);
+    if (isBoss) {
+      const bossMax = 40000;
+      const bossRem = isFever ? 11400 : (p === 'p2' && effectiveArmor === 0) ? 22600 : (p === 'p0' ? 40000 : 28400);
+      const pct = Math.max(0, Math.min(100, (bossRem / bossMax) * 100));
+      hpFill.style.width = pct.toFixed(1) + '%';
+    } else {
+      hpFill.style.width = state.stage === 'mid' ? '61%' : '82%';
+    }
+
+    // Skip button (Phase 3 Gameplay, drawer closed)
+    $('btnSkip').classList.toggle('show', !buy && isFever && !drawerOpen);
+
+    // Unified Floating Brass Plunger Knob: NEVER changes shape/form (future look reflects pressure_tier!)
+    // - In P0: pulls all the way to bottom of phone screen; upward power bar + % visualizes in upper chute!
+    // - Outside P0: same brass plunger locks mechanically as the 1:1 vertical cabinet drag handle!
+    const isP0 = !buy && state.playSub === 'p0';
+    $('plungerHitZone').classList.toggle('hidden', !isP0);
+    const knob = $('plungerKnob');
+    knob.textContent = 'T3';
+    knob.title = isP0
+      ? 'P0 待發射：往下可拉到底蓄力（超出推桿行程開始高張力震動）'
+      : '非發射階段：拉桿已鎖定為上下拖曳介面功能鈕';
+
+    // Row 3 dynamic visibility based on Row 2 (Buy vs Play)
+    $('row3Title').textContent = buy ? '3. 購買階段子狀態' : '3. 遊戲階段子狀態';
+    $('grpBuySub').style.display = buy ? 'flex' : 'none';
+    $('grpPlaySub').style.display = buy ? 'none' : 'flex';
+
+    // Bullet icon (supports inline styled sphere or emoji)
+    $('bulletIcon').innerHTML = BULLETS[state.bulletIdx].icon;
+
+    // Sync active buttons
+    document.querySelectorAll('#grpStage .seg-btn').forEach(b => b.classList.toggle('active', b.dataset.stage === state.stage));
+    document.querySelectorAll('#grpMacro .seg-btn').forEach(b => b.classList.toggle('active', b.dataset.macro === state.macroMode));
+    document.querySelectorAll('#grpBuySub .seg-btn').forEach(b => b.classList.toggle('active', b.dataset.bsub === state.buySub));
+    document.querySelectorAll('#grpPlaySub .seg-btn').forEach(b => b.classList.toggle('active', b.dataset.psub === state.playSub));
+    document.querySelectorAll('#grpCabinet .seg-btn').forEach(b => b.classList.toggle('active', b.dataset.cab === state.cabinet));
+    document.querySelectorAll('#grpText .seg-btn').forEach(b => b.classList.toggle('active', b.dataset.text === state.textMode));
+    document.querySelectorAll('#grpWallet .seg-btn').forEach(b => b.classList.toggle('active', b.dataset.wallet === state.walletPos));
+    document.querySelectorAll('#grpElStyle .seg-btn').forEach(b => b.classList.toggle('active', b.dataset.el === state.elStyle));
+    document.querySelectorAll('#grpDevice .seg-btn').forEach(b => b.classList.toggle('active', b.dataset.dev === `${state.phoneW}x${state.phoneH}`));
+    document.querySelectorAll('#grpStoneMode .seg-btn').forEach(b => b.classList.toggle('active', b.dataset.smode === state.stoneMode));
+    $('btnToggleSplit').classList.toggle('active', state.splitSlots || state.cabinet === 'nigredo');
+    $('btnToggleCompound').classList.toggle('active', state.compoundSlot);
+    $('btnToggleMap').classList.toggle('active', showMap);
+    $('btnToggleStoneFull').classList.toggle('active', state.stoneFull);
+    $('btnToggleRestricted').classList.toggle('active', state.stoneRestricted);
+    $('btnToggleGoldReq').textContent = `金球: ${state.goldReq}燈`;
+    $('btnToggleGoldReq').classList.toggle('active', state.goldReq === 15);
+    $('btnToggleCatRelease').textContent = state.catReleasing ? '催化: 投放中' : '催化: 待機';
+    $('btnToggleCatRelease').classList.toggle('active', state.catReleasing);
+    $('btnBossAllIn').classList.toggle('active', state.bossAllInActive);
+    $('btnBossHazard').textContent = `Boss干擾: ${bossHz.mod}`;
+    $('btnBossHazard').classList.toggle('active', isBoss);
+    const armorLabel = effectiveArmor === 2 ? '2層0.5×' : effectiveArmor === 1 ? '1層0.8×' : '已破防';
+    $('btnBossBreak').textContent = `Boss裝甲: ${armorLabel}`;
+    $('btnBossBreak').classList.toggle('active', isBoss && effectiveArmor === 0);
+
+    renderBoardStatusBar();
+    renderCards();
+    renderBoardSvg();
+    applyLayoutVars();
+    layoutArcMap(true);
+    requestAnimationFrame(() => applyCabinetProgress(drawerOpen ? 1 : 0, false));
+  }
+
+  // Bind control events (4-Row State Switcher!)
+  document.querySelectorAll('#grpStage .seg-btn').forEach(b => b.onclick = () => {
+    state.stage = b.dataset.stage;
+    state.mapFocus = currentStageZeroIdx();
+    syncUI();
+  });
+  document.querySelectorAll('#grpMacro .seg-btn').forEach(b => b.onclick = () => {
+    state.macroMode = b.dataset.macro;
+    if (state.macroMode === 'buy') {
+      state.mapFocus = currentStageZeroIdx();
+    } else {
+      state.hudMapOpen = false;
+    }
+    syncUI();
+  });
+  document.querySelectorAll('#grpBuySub .seg-btn').forEach(b => b.onclick = () => {
+    state.macroMode = 'buy';
+    state.buySub = b.dataset.bsub;
+    syncUI();
+  });
+  document.querySelectorAll('#grpPlaySub .seg-btn').forEach(b => b.onclick = () => {
+    state.macroMode = 'play';
+    state.playSub = b.dataset.psub;
+    if (state.playSub !== 'backpack') state.lastPlayPhase = state.playSub;
+    if (state.playSub !== 'p2') { state.bossAllInActive = false; state.bossAllInFlash = false; }
+    syncUI();
+  });
+
+  document.querySelectorAll('#grpCabinet .seg-btn').forEach(b => b.onclick = () => { state.cabinet = b.dataset.cab; syncUI(); });
+  document.querySelectorAll('#grpText .seg-btn').forEach(b => b.onclick = () => { state.textMode = b.dataset.text; saveLayoutPrefs(); syncUI(); });
+  document.querySelectorAll('#grpWallet .seg-btn').forEach(b => b.onclick = () => { state.walletPos = b.dataset.wallet; saveLayoutPrefs(); syncUI(); });
+  document.querySelectorAll('#grpElStyle .seg-btn').forEach(b => b.onclick = () => { state.elStyle = b.dataset.el; saveLayoutPrefs(); syncUI(); });
+  document.querySelectorAll('#grpStoneMode .seg-btn').forEach(b => b.onclick = () => {
+    state.stoneMode = b.dataset.smode;
+    state.bossAllInActive = false;
+    syncUI();
+  });
+  document.querySelectorAll('#grpDevice .seg-btn').forEach(b => b.onclick = () => {
+    const [w, h] = b.dataset.dev.split('x').map(Number);
+    state.phoneW = w; state.phoneH = h;
+    saveLayoutPrefs();
+    syncUI();
+  });
+
+  $('btnToggleStoneFull').onclick = () => { state.stoneFull = !state.stoneFull; syncUI(); };
+  $('btnToggleRestricted').onclick = () => { state.stoneRestricted = !state.stoneRestricted; syncUI(); };
+  $('btnToggleGoldReq').onclick = () => { state.goldReq = state.goldReq === 10 ? 15 : 10; syncUI(); };
+  $('btnToggleCatRelease').onclick = () => {
+    state.macroMode = 'play';
+    state.playSub = 'p2';
+    state.lastPlayPhase = 'p2';
+    state.catReleasing = !state.catReleasing;
+    syncUI();
+  };
+  $('btnBossAllIn').onclick = () => {
+    state.stage = 'boss';
+    state.macroMode = 'play';
+    state.playSub = 'p2';
+    state.lastPlayPhase = 'p2';
+    state.catReleasing = true;
+    state.bossAllInActive = true;
+    state.bossAllInFlash = true;
+    syncUI();
+    setTimeout(() => { state.bossAllInFlash = false; renderBoardStatusBar(); }, 1350);
+  };
+  $('btnBossHazard').onclick = () => {
+    state.stage = 'boss';
+    state.bossHazardIdx = (state.bossHazardIdx + 1) % BOSS_HAZARDS.length;
+    const hz = currentBossHazard();
+    state.bossArmor = hz.key === 'reinforced_armor' ? 2 : 1;
+    if (hz.key === 'sage_gaze') {
+      state.stoneMode = 'unlimited';
+      state.bossAllInActive = false;
+    }
+    state.mapFocus = currentStageZeroIdx();
+    syncUI();
+    toast(`Boss 干擾切換：${hz.icon} ${hz.mod}`);
+  };
+  $('btnBossBreak').onclick = () => {
+    state.stage = 'boss';
+    state.macroMode = 'play';
+    if (state.playSub === 'p3' || state.playSub === 'p3h') {
+      state.playSub = 'p2';
+      state.lastPlayPhase = 'p2';
+    }
+    const maxArmor = currentBossHazard().key === 'reinforced_armor' ? 2 : 1;
+    state.bossArmor = state.bossArmor > 0 ? state.bossArmor - 1 : maxArmor;
+    syncUI();
+    const msg = state.bossArmor === 2
+      ? '2 層強化裝甲（傷害 0.5×，須進爐心 2 次全破）'
+      : state.bossArmor === 1
+      ? '剩餘 1 層裝甲（傷害 0.8×；進入 P3 可解鎖鎖血）'
+      : '無護甲全破！（傷害恢復 1.0×、提早解鎖鎖血）';
+    toast(msg);
+  };
+  $('btnStepFever').onclick = () => {
+    state.macroMode = 'play';
+    if (state.playSub !== 'p3' && state.playSub !== 'p3h') { state.playSub = 'p3'; state.lastPlayPhase = 'p3'; }
+    state.feverStep = (state.feverStep + 1) % FEVER_STEPS.length;
+    syncUI();
+  };
+
+  function setDrawerOpen(open) {
+    if (!canSlideCabinet()) return;
+    if (state.macroMode === 'buy') {
+      state.buySub = open ? 'shop' : 'preview';
+    } else {
+      if (open) {
+        if (state.playSub !== 'backpack') state.lastPlayPhase = state.playSub;
+        state.playSub = 'backpack';
+      } else {
+        state.playSub = state.lastPlayPhase || 'p1_run';
+      }
+    }
+    syncUI();
+  }
+
+  // TRUE 1:1 Finger-Tracking Vertical Drag (Bug-fixed: NO duplicate parent/child capture, checks e.buttons!)
+  function bindContinuousDrawerDrag(el, { allowTapToggle = true, stopProp = false } = {}) {
+    let active = false, startY = 0, startP = 0, curP = 0, moved = false, lastY = 0, lastT = 0, velY = 0;
+
+    const finish = () => {
+      if (!active) return;
+      active = false;
+      if (!moved) {
+        if (allowTapToggle) setDrawerOpen(!isDrawerOpen());
+        return;
+      }
+      let targetOpen = startP === 1;
+      if (velY < -0.32) targetOpen = true;
+      else if (velY > 0.32) targetOpen = false;
+      else targetOpen = startP === 0 ? curP > 0.30 : curP > 0.70;
+
+      setDrawerOpen(targetOpen);
+    };
+
+    el.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0 && e.pointerType === 'mouse') return;
+      if (!canSlideCabinet()) return;
+      if (performance.now() < state.dragLockUntil) return;
+      if (e.target.closest('.slot-card')) return;
+      // Prevent parent bottomDock from hijacking plungerKnob!
+      if (!stopProp && e.target.closest('#plungerKnob')) return;
+      if (stopProp) e.stopPropagation();
+
+      active = true;
+      moved = false;
+      startY = lastY = e.clientY;
+      lastT = performance.now();
+      velY = 0;
+      startP = isDrawerOpen() ? 1 : 0;
+      curP = startP;
+      try { el.setPointerCapture(e.pointerId); } catch {}
+    });
+
+    el.addEventListener('pointermove', (e) => {
+      if (!active) return;
+      // Bulletproof anti-stick guard: if mouse button was released outside, end immediately!
+      if (e.pointerType === 'mouse' && (e.buttons & 1) === 0) {
+        finish();
+        return;
+      }
+      const dy = e.clientY - startY;
+      if (Math.abs(dy) > 4) moved = true;
+      if (!moved) return;
+
+      const now = performance.now();
+      const dt = Math.max(1, now - lastT);
+      velY = (e.clientY - lastY) / dt;
+      lastY = e.clientY;
+      lastT = now;
+
+      const travel = getCabinetTravelPx();
+      const rawP = startP - dy / travel;
+      curP = rawP < 0 ? rawP * 0.16 : rawP > 1 ? 1 + (rawP - 1) * 0.16 : rawP;
+      applyCabinetProgress(curP, true);
+    });
+
+    el.addEventListener('pointerup', finish);
+    el.addEventListener('pointercancel', finish);
+    el.addEventListener('lostpointercapture', finish);
+  }
+
+  bindContinuousDrawerDrag($('plungerKnob'), { allowTapToggle: true, stopProp: true });
+  bindContinuousDrawerDrag($('boardStatusBar'), { allowTapToggle: true, stopProp: true });
+  bindContinuousDrawerDrag($('bottomDock'), { allowTapToggle: false, stopProp: false });
+
+  $('btnToggleSplit').onclick = () => { state.splitSlots = !state.splitSlots; syncUI(); };
+  $('btnToggleCompound').onclick = () => { state.compoundSlot = !state.compoundSlot; syncUI(); };
+  $('btnToggleMap').onclick = () => {
+    if (isBuyPhase()) {
+      state.mapFocus = currentStageZeroIdx();
+      layoutArcMap(true);
+      toast('購買階段頂欄維持地圖，已置中至當前關卡');
+      return;
+    }
+    state.hudMapOpen = !state.hudMapOpen;
+    if (state.hudMapOpen) state.mapFocus = currentStageZeroIdx();
+    syncUI();
+  };
+  $('btnCycleBullet').onclick = () => {
+    state.bulletIdx = (state.bulletIdx + 1) % BULLETS.length;
+    syncUI();
+    toast(`切換子彈圖示：${BULLETS[state.bulletIdx].icon} ${BULLETS[state.bulletIdx].name}`);
+  };
+
+  $('anteText').onclick = (e) => {
+    e.stopPropagation();
+    state.mapFocus = currentStageZeroIdx();
+    state.hudMapOpen = true;
+    syncUI();
+  };
+  $('btnHudLeft').onclick = (e) => {
+    e.stopPropagation();
+    if (isBuyPhase()) {
+      state.mapFocus = currentStageZeroIdx();
+      layoutArcMap(true);
+    } else {
+      state.hudMapOpen = false;
+      syncUI();
+    }
+  };
+  $('btnHudMenu').onclick = (e) => {
+    e.stopPropagation();
+    toast('選單按鈕（功能待設計）');
+  };
+  $('inspectBackdrop').onclick = () => closeInspectCard();
+  $('btnPreviewBoard').onclick = () => { state.macroMode = 'buy'; state.buySub = 'preview'; syncUI(); };
+  $('shopGearCard').onclick = () => { state.macroMode = 'buy'; state.buySub = 'preview'; syncUI(); toast('點擊發亮釘子即可模擬安裝（頂欄維持地圖）'); };
+  $('btnCancelTarget').onclick = () => { state.macroMode = 'buy'; state.buySub = 'shop'; syncUI(); };
+  $('btnCloseBackpack').onclick = () => setDrawerOpen(false);
+  $('btnNextStage').onclick = () => {
+    state.macroMode = 'play';
+    state.playSub = 'p0';
+    state.lastPlayPhase = 'p0';
+    state.hudMapOpen = false;
+    syncUI();
+  };
+  $('btnSkip').onclick = () => toast('觸發 Phase 3 高速模擬結算');
+  $('btnRerollShop').onclick = () => toast('花費 💎1 刷新商店');
+  $('btnBackpack').onclick = () => toast('開啟購買階段背包（可裝備／賣卡／鍊成）');
+  $('btnTransmute').onclick = () => toast('開啟卡牌鍊成台');
+
+  // Arc Carousel with tactile detent resistance + discrete snap
+  const arcStage = $('arcStage');
+  let arcDrag = false, arcStartX = 0, arcStartFocus = 0, arcRawFocus = 0, arcDraggingMoved = false;
+  arcStage.addEventListener('pointerdown', (e) => {
+    const showMap = isShopRelatedView() || state.hudMapOpen;
+    if (!showMap) return;
+    arcDrag = true;
+    arcDraggingMoved = false;
+    arcStartX = e.clientX;
+    arcStartFocus = state.mapFocus;
+    arcRawFocus = state.mapFocus;
+    arcStage.classList.add('dragging');
+    arcStage.setPointerCapture(e.pointerId);
+  });
+  arcStage.addEventListener('pointermove', (e) => {
+    if (!arcDrag) return;
+    const dx = e.clientX - arcStartX;
+    if (Math.abs(dx) > 4) {
+      arcDraggingMoved = true;
+      clearTimeout(holdTimer);
+    }
+    const stepX = state.phoneW <= 365 ? 38 : 43;
+    const raw = arcStartFocus - dx / stepX;
+    const maxI = STAGES.length - 1;
+    arcRawFocus = raw;
+    if (raw < 0) {
+      state.mapFocus = raw * 0.3;
+    } else if (raw > maxI) {
+      state.mapFocus = maxI + (raw - maxI) * 0.3;
+    } else {
+      state.mapFocus = raw - 0.19 * Math.sin(2 * Math.PI * raw);
+    }
+    layoutArcMap(false);
+  });
+  const endArcDrag = () => {
+    if (!arcDrag) return;
+    arcDrag = false;
+    arcStage.classList.remove('dragging');
+    state.mapFocus = Math.max(0, Math.min(STAGES.length - 1, Math.round(arcRawFocus)));
+    layoutArcMap(true);
+    setTimeout(() => { arcDraggingMoved = false; }, 0);
+  };
+  arcStage.addEventListener('pointerup', endArcDrag);
+  arcStage.addEventListener('pointercancel', endArcDrag);
+
+  let wheelLock = 0;
+  arcStage.addEventListener('wheel', (e) => {
+    const showMap = isShopRelatedView() || state.hudMapOpen;
+    if (!showMap) return;
+    e.preventDefault();
+    const now = Date.now();
+    if (now - wheelLock < 120) return;
+    wheelLock = now;
+    const dir = (e.deltaY || e.deltaX) > 0 ? 1 : -1;
+    state.mapFocus = Math.max(0, Math.min(STAGES.length - 1, Math.round(state.mapFocus) + dir));
+    layoutArcMap(true);
+  }, { passive: false });
+
+  $('phoneScreen').addEventListener('click', (e) => {
+    if (state.hudMapOpen && !isBuyPhase() && !e.target.closest('#topHud') && !e.target.closest('#inspectBackdrop')) {
+      state.hudMapOpen = false;
+      syncUI();
+    }
+  });
+
+  // Unified P0 Physical Plunger Drag (Full-Bottom Travel + Elastic Curve + Upward Chute Power Gauge):
+  // - Plunger can pull ALL THE WAY DOWN to the bottom edge of the phone screen!
+  // - Push-rod & ball bottom out at ~76px (where power is < 50% under spring-elastic curve!);
+  //   pulling past the push-rod stop enters high-tension overdrive vibration (stronger shake/haptics)!
+  // - Power column grows UPWARD inside the upper launch chute with color gradient & live % readout!
+  function getMaxPlungerTravelPx() {
+    const dockH = $('bottomDock').offsetHeight || 200;
+    return Math.max(130, dockH - 28);
+  }
+
+  function powerColor(pct) {
+    if (pct < 45) return '#f5c84c';       // warm gold (push-rod zone)
+    if (pct < 75) return '#ff8c38';       // fiery orange (over-tension zone)
+    return '#ff3b5c';                     // overdrive crimson (max vibration zone)
+  }
+
+  function updatePlungerVisual(pullPx, power, pulling, rodMaxPx) {
+    const knob = $('plungerKnob');
+    const overRod = pulling && pullPx > rodMaxPx;
+    knob.classList.toggle('pulling', pulling);
+    knob.classList.toggle('overdrive', overRod);
+    knob.style.transform = pullPx > 0 ? `translate3d(0, ${pullPx.toFixed(1)}px, 0)` : '';
+
+    // Push-rod & resting ball travel stops at rodMaxPx (then vibrates under tension!)
+    const rodFrac = Math.min(1, pullPx / rodMaxPx);
+    const svgDrop = rodFrac * 50; // ball: 487 -> 537, push-head: 494 -> 544
+    const jitterX = overRod ? ((Math.random() - 0.5) * (power >= 75 ? 2.4 : 1.2)) : 0;
+    const ball = $('svgLaunchBall');
+    const head = $('svgPushHead');
+    const spring = $('svgSpringLine');
+    if (ball) {
+      ball.setAttribute('cy', (487 + svgDrop).toFixed(1));
+      ball.setAttribute('cx', (370.5 + jitterX).toFixed(1));
+    }
+    if (head) {
+      head.setAttribute('y', (494 + svgDrop).toFixed(1));
+      head.setAttribute('x', (361.5 + jitterX).toFixed(1));
+    }
+    if (spring) spring.setAttribute('y1', (502 + svgDrop).toFixed(1));
+
+    // Extended Upward Launch Power Column: stretches past the upper arch curve all the way to y = 24!
+    const meter = $('svgPowerMeter');
+    const fill = $('svgPowerFill');
+    const pctTxt = $('svgPowerPct');
+    if (meter && fill && pctTxt) {
+      if (pulling && power > 0) {
+        const baseBottomY = 476;
+        const maxBarH = 438; // tuned so 100% peaks cleanly below top status bar after +8px HUD shift!
+        const barH = (power / 100) * maxBarH;
+        const topY = baseBottomY - barH;
+        meter.style.opacity = '1';
+        fill.setAttribute('y', topY.toFixed(1));
+        fill.setAttribute('height', barH.toFixed(1));
+        pctTxt.setAttribute('y', Math.max(20, topY - 7).toFixed(1));
+        pctTxt.setAttribute('fill', power >= 75 ? '#ffd4db' : '#fff6d6');
+        pctTxt.textContent = `${power}%`;
+      } else {
+        meter.style.opacity = '0';
+        fill.setAttribute('height', '0');
+      }
+    }
+  }
+
+  function bindP0PlungerSurface(el) {
+    let pulling = false, restKnobY = 0;
+
+    const endPull = () => {
+      if (!pulling) return;
+      pulling = false;
+      $('phoneScreen').classList.remove('plunger-pulling');
+      const firedPower = state.plungerPower;
+      state.plungerPullPx = 0;
+      state.plungerPower = 0;
+      updatePlungerVisual(0, 0, false, 74);
+
+      if (firedPower >= 5) {
+        state.dragLockUntil = performance.now() + 350;
+        state.playSub = 'p1_run';
+        state.lastPlayPhase = 'p1_run';
+        syncUI();
+        toast(`以 ${firedPower}% 力道連發 → P1 投料中（拉桿鎖定為滑動鈕）`);
+      }
+    };
+
+    el.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0 && e.pointerType === 'mouse') return;
+      if (isBuyPhase() || state.playSub !== 'p0') return;
+      e.stopPropagation();
+      if (state.hudMapOpen) {
+        state.hudMapOpen = false;
+        syncUI();
+      }
+      pulling = true;
+      $('phoneScreen').classList.add('plunger-pulling');
+      const knobRect = $('plungerKnob').getBoundingClientRect();
+      restKnobY = knobRect.top + knobRect.height * 0.5;
+      try { el.setPointerCapture(e.pointerId); } catch {}
+    });
+
+    el.addEventListener('pointermove', (e) => {
+      if (!pulling) return;
+      if (e.pointerType === 'mouse' && (e.buttons & 1) === 0) {
+        endPull();
+        return;
+      }
+      const scale = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--phone-scale')) || 1;
+      const belowPx = Math.max(0, (e.clientY - restKnobY) / scale);
+      const maxPull = getMaxPlungerTravelPx(); // pulls ALL the way down to bottom of screen!
+      const rodMaxPx = 74;                     // push-rod bottoms out here (old 100% point -> now < 50% power!)
+      const pullPx = Math.min(maxPull, belowPx);
+      const u = pullPx / maxPull;
+      // Elastic spring curve (progressive Hooke/energy blend): at rodMaxPx (~42% travel) power is ~36% (< 50%)!
+      const power = Math.round((0.68 * u + 0.32 * u * u) * 100);
+      state.plungerPullPx = pullPx;
+      state.plungerPower = power;
+      updatePlungerVisual(pullPx, power, true, rodMaxPx);
+    });
+
+    el.addEventListener('pointerup', endPull);
+    el.addEventListener('pointercancel', endPull);
+    el.addEventListener('lostpointercapture', endPull);
+  }
+
+  bindP0PlungerSurface($('plungerHitZone'));
+  bindP0PlungerSurface($('plungerKnob'));
+
+  // Sliders (auto-save to localStorage so user tweaks persist across reloads!)
+  const bindSlider = (id, key, isFloat = false) => {
+    $(id).addEventListener('input', (e) => {
+      state[key] = isFloat ? parseFloat(e.target.value) : parseInt(e.target.value, 10);
+      saveLayoutPrefs();
+      applyLayoutVars();
+    });
+  };
+  bindSlider('sHud', 'hudH');
+  bindSlider('sBoardBar', 'boardBarH');
+  bindSlider('sDock', 'dockPct', true);
+  bindSlider('sR1', 'r1H');
+  bindSlider('sR2', 'r2H');
+  bindSlider('sR4', 'r4H');
+  bindSlider('sGap', 'cardGap');
+  bindSlider('sFont', 'cardFont', true);
+
+  // Copy & Reset
+  $('btnCopy').onclick = async () => {
+    const hudPct = +((state.hudH / state.phoneH) * 100).toFixed(1);
+    const dockPx = Math.round(((state.phoneH - state.hudH) * state.dockPct) / 100);
+    const actualDockPct = +((dockPx / state.phoneH) * 100).toFixed(1);
+    const payload = {
+      viewport: `${state.phoneW}x${state.phoneH}`,
+      hudPx: state.hudH,
+      hudPct,
+      boardBarPx: state.boardBarH,
+      boardPct: +(100 - hudPct - actualDockPct).toFixed(1),
+      dockPct: actualDockPct,
+      rowsPx: { elements: state.r1H, gauge: state.r2H, wallet: state.r4H },
+      cardSlot: { gapPx: state.cardGap, fontScale: state.cardFont, measuredCardPx: $('mCardSize').textContent },
+      preferences: {
+        walletPosition: state.walletPos,
+        textMode: state.textMode,
+        elementIndicatorStyle: state.elStyle
+      }
+    };
+    const text = JSON.stringify(payload, null, 2);
+    try {
+      await navigator.clipboard.writeText(text);
+      toast('已複製比例設定 JSON，可直接貼回對話！');
+    } catch {
+      prompt('請手動複製設定：', text);
+    }
+  };
+
+  $('btnReset').onclick = () => {
+    try { localStorage.removeItem(STORAGE_KEY); } catch {}
+    Object.assign(state, DEFAULT_LAYOUT);
+    syncSlidersFromState();
+    syncUI();
+    toast('已重設為預設比例');
+  };
+
+  window.addEventListener('resize', autoScalePhone);
+
+  loadLayoutPrefs();
+  syncSlidersFromState();
+  initArcNodes();
+  syncUI();
+})();
+</script>
+</body>
+</html>

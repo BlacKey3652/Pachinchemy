@@ -1,0 +1,83 @@
+/**
+ * Centralized balance and tuning constants (single source of tuning values).
+ */
+export const TUNING = Object.freeze({
+  // Run starting resources
+  INITIAL_GOLD: 20,
+  INITIAL_RED_STONE_CURRENCY: 1,
+  CARD_SLOT_CAP: 5,
+
+  // Per-stage loading
+  LEAD_BALL_COUNT: 20,
+  STAGE_RED_STONE_BASE: 1,
+  STAGE_RED_STONE_CAP: 3,
+
+  // Economy & safety limits
+  GOLD_PER_RED_STONE: 10,
+  MAX_ACTIVE_BALLS: 60,
+  MAX_FURNACE_SPAWNS: 120,
+  FURNACE_GOLD_OUT: 3,
+  FURNACE_SPAWN_INTERVAL: 0.14,
+  FURNACE_FIRST_DELAY: 0.12,
+
+  // Drop / launch timing (seconds in sim time)
+  LAUNCH_INTERVAL: 0.24,
+  CATALYST_DROP_INTERVAL: 0.70,
+  FEVER_DROP_INTERVAL: 0.70,
+  SETTLE_GRACE_SECONDS: 0.18,
+
+  // Furnace capture scale per phase
+  FURNACE_SCALE_LAUNCH: 1.0,
+  FURNACE_SCALE_CATALYST: 0.70,
+
+  // Base ball scores (gold is always dynamically lead * 2)
+  BASE_SCORES: Object.freeze({
+    lead: 1,
+    red_stone: 5,
+    core: 10,
+    forbidden_stone: -5
+  }),
+
+  // Multipliers & combo
+  COMBO_BASE: 1.1,
+  COMBO_TIMEOUT: 1.0,
+  WAVE_BASE: 1.1,
+  MACHINE_MULT: 1.0,
+  HIGH_FEVER_SLOT_MULT: 2.0,
+  HIGH_FEVER_QUAD_COEFF: 0.005,
+  HIGH_FEVER_PROB_MULT_STEP: 0.5,
+  RESET_COMBO_EACH_WAVE: true,
+
+  // Stage clear flat gold reward
+  STAGE_CLEAR_GOLD: Object.freeze({
+    small: 5,
+    mid: 8,
+    boss: 12
+  }),
+
+  // 15-stage Tier 1 curve (Ante 1-5: small, small, mid x4 + small, small, boss)
+  STAGE_TARGETS: Object.freeze([
+    120, 180, 300,      // Ante 1
+    450, 650, 1000,     // Ante 2
+    1500, 2200, 3500,   // Ante 3
+    5000, 7500, 12000,  // Ante 4
+    16000, 24000, 40000 // Ante 5 (stage 15 = final Boss HP)
+  ]),
+
+  // Four-element timers & resonance
+  ELEMENT_DURATIONS: Object.freeze([0, 5.0, 8.5, 13.0]),
+  RESONANCE_FURNACE_SCALE: 1.45,
+  RESONANCE_DURATION: 4.5,
+
+  // Wuxing slot order (left -> right across the 5 bottom main slots)
+  WUXING_SLOTS: Object.freeze([
+    { group: 0, key: 'earth', name: '土', icon: '⛰' },
+    { group: 1, key: 'metal', name: '金', icon: '⚔' },
+    { group: 2, key: 'water', name: '水', icon: '💧' },
+    { group: 3, key: 'wood', name: '木', icon: '🌿' },
+    { group: 4, key: 'fire', name: '火', icon: '🔥' }
+  ]),
+
+  // Boss armor multipliers (index = remaining armor layers)
+  BOSS_ARMOR_MULT: Object.freeze([1.0, 0.8, 0.5])
+});

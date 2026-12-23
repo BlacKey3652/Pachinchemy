@@ -1,0 +1,696 @@
+/**
+ * Fixed-timestep (1/240s) deterministic marble physics world.
+ * Outputs events[] from update(dt) without importing rules or touching DOM.
+ */
+import { createRng } from './rng.js';
+import { ENGINE_EVENTS } from './events.js';
+import { clamp } from './board.js';
+import { clampMass, collideBalls, collideCircle, collideRail } from './collide.js';
+
+export const STEP = 1 / 240;
+export const GRAVITY = 945;
+const MAX_SPEED = 1450;
+
+export class World {
+  constructor(board, options = {}) {
+    this.board = board;
+    this.rng = createRng(options.seed ?? 1);
+    this.reset(options.seed ?? 1);
+  }
+
+  reset(seed) {
+    if (seed !== undefined) {
+      this.rng = createRng(seed);
+    }
+    this.time = 0;
+    this.remainder = 0;
+    this.nextBallId = 1;
+    this.nextSplitGroupId = 1;
+    this.balls = [];
+    this.returnQueue = [];
+    this.events = [];
+
+    this.furnace = {
+      x: this.board.furnace.x,
+      y: this.board.furnace.y,
+      r: this.board.furnace.r,
+      captureR: this.board.furnace.captureR,
+      isOpen: true,
+      scale: 1.0
+    };
+
+    this.valves = this.board.valves.map((v) => ({
+      def: v,
+      open: false,
+      remaining: 0,
+      fold: 0,
+      openingId: 0,
+      openerId: null,
+      claimed: false,
+      occupied: false,
+      openingObj: null,
+      rusty: false,
+      permanentOpen: false,
+      extraOpenSeconds: 0
+    }));
+  }
+
+  setFurnace({ isOpen, scale } = {}) {
+    if (typeof isOpen === 'boolean') this.furnace.isOpen = isOpen;
+    if (Number.isFinite(scale) && scale > 0) this.furnace.scale = scale;
+  }
+
+  setValveConfig({ rusty, permanentOpen, extraOpenSeconds } = {}) {
+    for (const v of this.valves) {
+      if (typeof rusty === 'boolean') v.rusty = rusty;
+      if (typeof permanentOpen === 'boolean') {
+        v.permanentOpen = permanentOpen;
+        if (permanentOpen) {
+          v.open = true;
+          v.fold = 1;
+        }
+      }
+      if (Number.isFinite(extraOpenSeconds)) {
+        v.extraOpenSeconds = Math.max(0, extraOpenSeconds);
+      }
+    }
+  }
+
+  clearBalls() {
+    this.balls = [];
+    this.returnQueue = [];
+    for (const v of this.valves) {
+      v.occupied = false;
+      v.claimed = false;
+      v.openerId = null;
+      v.openingObj = null;
+      if (!v.permanentOpen) {
+        v.open = false;
+        v.remaining = 0;
+        v.fold = 0;
+      }
+    }
+  }
+
+  canLaunch() {
+    const l = this.board.launcher;
+    return !this.balls.some((b) => b.x > 356 && b.y > l.clearY);
+  }
+
+  hasActiveBalls() {
+    return this.balls.length > 0;
+  }
+
+  getActiveCount() {
+    return this.balls.length;
+  }
+
+  createBall(kind, x, y, vx, vy, opts = {}) {
+    const ball = {
+      id: this.nextBallId++,
+      kind, // 'lead' | 'gold' | 'red_stone' | 'core' | 'forbidden_stone'
+      x,
+      y,
+      vx,
+      vy,
+      r: opts.r ?? this.board.ballRadius,
+      mass: clampMass(opts.mass ?? 1.0),
+      angle: opts.angle ?? this.rng.range(0, Math.PI * 2),
+      spin: opts.spin ?? this.rng.range(-3, 3),
+      phase: opts.phase ?? 'field',
+      base: opts.base ?? 1,
+      tempMult: opts.tempMult ?? 1,
+      hitCount: opts.hitCount ?? 0,
+      lastHit: new Map(),
+      status: opts.status ? { ...opts.status } : {},
+      jet: opts.jet ? { ...opts.jet, age: 0 } : null,
+      splitGroup: opts.splitGroup ?? 0,
+      splitImmuneUntil: opts.splitImmuneUntil ?? 0,
+      valveRoute: null,
+      meta: opts.meta ? { ...opts.meta } : {}
+    };
+    this.balls.push(ball);
+    return ball;
+  }
+
+  launchLead(power = 0.5, opts = {}) {
+    if (!this.canLaunch()) return null;
+    const p = clamp(Number.isFinite(power) ? power : 0.5, 0, 1);
+    const l = this.board.launcher;
+    const jitter = () => this.rng.next() * 2 - 1;
+    const x = l.spawnX + jitter() * 2.2;
+    const y = l.spawnY;
+    const vx = jitter() * 6;
+    const vy = -(l.minSpeed + p * l.powerSpeed + jitter() * l.speedJitter);
+    const ball = this.createBall(opts.kind ?? 'lead', x, y, vx, vy, {
+      phase: 'rail',
+      base: opts.base ?? 1,
+      tempMult: opts.tempMult ?? 1,
+      mass: opts.mass ?? 1.0,
+      status: opts.status,
+      jet: opts.jet,
+      meta: opts.meta
+    });
+    this.events.push({
+      type: ENGINE_EVENTS.LAUNCH,
+      ballId: ball.id,
+      ball,
+      kind: ball.kind,
+      power: p,
+      x,
+      y
+    });
+    return ball;
+  }
+
+  spawnFromReservoir(kind, outletIdx = 1, opts = {}) {
+    const res = this.board.reservoir;
+    const idx = clamp(outletIdx | 0, 0, res.outlets.length - 1);
+    const outlet = res.outlets[idx];
+    const dir = Math.sign(outlet.x - res.x);
+    const vx = opts.vx ?? (dir * 30 + (this.rng.next() * 2 - 1) * 45);
+    const vy = opts.vy ?? (24 + 25 * this.rng.next());
+    const ball = this.createBall(kind, outlet.x, res.releaseY, vx, vy, {
+      phase: 'field',
+      base: opts.base ?? 2,
+      tempMult: opts.tempMult ?? 1,
+      mass: opts.mass ?? 1.0,
+      status: opts.status,
+      jet: opts.jet,
+      meta: opts.meta
+    });
+    this.events.push({
+      type: ENGINE_EVENTS.SPAWN,
+      ballId: ball.id,
+      ball,
+      kind: ball.kind,
+      outletIdx: idx,
+      x: ball.x,
+      y: ball.y
+    });
+    return ball;
+  }
+
+  spawnTopDrop(kind, opts = {}) {
+    const res = this.board.reservoir;
+    const port = res.outlets[1];
+    const vx = opts.vx ?? (this.rng.next() * 2 - 1) * 148;
+    const vy = opts.vy ?? (4 + this.rng.next() * 11);
+    const ball = this.createBall(kind, port.x, res.releaseY, vx, vy, {
+      phase: 'field',
+      base: opts.base ?? 5,
+      tempMult: opts.tempMult ?? 1,
+      mass: opts.mass ?? 1.0,
+      status: opts.status,
+      jet: opts.jet,
+      meta: opts.meta
+    });
+    this.events.push({
+      type: ENGINE_EVENTS.SPAWN,
+      ballId: ball.id,
+      ball,
+      kind: ball.kind,
+      outletIdx: 1,
+      x: ball.x,
+      y: ball.y
+    });
+    return ball;
+  }
+
+  splitBall(parent, opts = {}) {
+    const groupId = this.nextSplitGroupId++;
+    const immuneUntil = this.time + (opts.immuneSeconds ?? 0.06);
+    const spread = opts.spreadRad ?? 0.22;
+    const speed = Math.max(80, Math.hypot(parent.vx, parent.vy));
+    const baseAngle = Math.atan2(parent.vy, parent.vx);
+    const childBase = parent.base * 0.5;
+    const childMass = clampMass(parent.mass * 0.5);
+
+    const makeChild = (sign) => {
+      const a = baseAngle + sign * spread;
+      return this.createBall(
+        parent.kind,
+        parent.x + Math.cos(a) * (parent.r * 0.6),
+        parent.y + Math.sin(a) * (parent.r * 0.6),
+        Math.cos(a) * speed,
+        Math.sin(a) * speed,
+        {
+          phase: parent.phase,
+          base: childBase,
+          tempMult: parent.tempMult,
+          mass: childMass,
+          hitCount: parent.hitCount,
+          status: parent.status,
+          splitGroup: groupId,
+          splitImmuneUntil: immuneUntil,
+          meta: { ...parent.meta, splitFrom: parent.id }
+        }
+      );
+    };
+
+    const childA = makeChild(-1);
+    const childB = makeChild(1);
+    this.events.push({
+      type: ENGINE_EVENTS.SPLIT,
+      parentId: parent.id,
+      children: [childA, childB],
+      x: parent.x,
+      y: parent.y
+    });
+    return [childA, childB];
+  }
+
+  update(dt) {
+    this.remainder += clamp(Number.isFinite(dt) ? dt : 0, 0, 0.12);
+    while (this.remainder + 1e-12 >= STEP) {
+      this.remainder -= STEP;
+      this.advanceTick();
+    }
+    const out = this.events;
+    this.events = [];
+    return out;
+  }
+
+  stepFixed(ticks = 1) {
+    const n = Math.max(0, ticks | 0);
+    for (let i = 0; i < n; i++) {
+      this.advanceTick();
+    }
+    const out = this.events;
+    this.events = [];
+    return out;
+  }
+
+  furnaceEntry(x0, y0, x1, y1) {
+    if (!this.furnace.isOpen) return null;
+    const { x, y, captureR, scale } = this.furnace;
+    const cr = captureR * scale;
+    if (
+      Math.min(x0, x1) > x + cr ||
+      Math.max(x0, x1) < x - cr ||
+      Math.min(y0, y1) > y + cr ||
+      Math.max(y0, y1) < y - cr
+    ) {
+      return null;
+    }
+    const ox = x0 - x;
+    const oy = y0 - y;
+    const rim = ox * ox + oy * oy - cr * cr;
+    if (rim <= 0) return { x: x0, y: y0 };
+    const dx = x1 - x0;
+    const dy = y1 - y0;
+    const len2 = dx * dx + dy * dy;
+    const dot = ox * dx + oy * dy;
+    const disc = dot * dot - len2 * rim;
+    if (dot >= 0 || disc < 0 || len2 <= 1e-12) return null;
+    const t = (-dot - Math.sqrt(disc)) / len2;
+    return t <= 1 ? { x: x0 + t * dx, y: y0 + t * dy } : null;
+  }
+
+  inValveLane(v, x, y) {
+    const pts = v.def.shelf.points;
+    const isRight = v.def.side !== 'left';
+    for (let i = 1; i < pts.length; i++) {
+      const a = pts[i - 1];
+      const b = pts[i];
+      if (isRight ? (x > a.x || x < b.x) : (x < a.x || x > b.x)) continue;
+      const denom = b.x - a.x;
+      if (Math.abs(denom) < 1e-6) continue;
+      const floor = a.y + (b.y - a.y) * ((x - a.x) / denom);
+      return y >= floor - 28 && y <= floor + 1;
+    }
+    const endX = pts[pts.length - 1].x;
+    const between = isRight
+      ? (x >= this.furnace.x && x < endX)
+      : (x <= this.furnace.x && x > endX);
+    return between && y >= this.furnace.y - 19 && y <= this.furnace.y + 12;
+  }
+
+  advanceValves() {
+    for (const v of this.valves) {
+      if (v.permanentOpen) {
+        v.open = true;
+        v.fold = 1;
+        continue;
+      }
+      v.fold = clamp(v.fold + (v.open ? STEP / 0.13 : -STEP / 0.17), 0, 1);
+      if (!v.open) continue;
+      v.remaining = Math.max(0, v.remaining - STEP);
+      if (v.remaining > 0) continue;
+
+      const f = v.def.figure;
+      const blocked = this.balls.some(
+        (b) => b.x >= f.minX - b.r && b.x <= f.maxX + b.r && b.y >= f.minY - b.r && b.y <= f.maxY + b.r
+      );
+      if (blocked) continue;
+
+      v.open = false;
+      this.events.push({
+        type: ENGINE_EVENTS.VALVE_CLOSE,
+        valveId: v.def.id,
+        openingId: v.openingId,
+        x: v.def.hinge.x,
+        y: v.def.hinge.y
+      });
+    }
+  }
+
+  releaseValveRoute(b) {
+    const r = b.valveRoute;
+    if (!r) return;
+    if (r.opening.id === r.valve.openingId) {
+      r.valve.occupied = false;
+    }
+    b.valveRoute = null;
+  }
+
+  openValve(v, b, hitInfo) {
+    if (v.rusty && !v.permanentOpen) return;
+    v.open = true;
+    v.remaining = v.def.openSeconds + v.extraOpenSeconds;
+    v.openingId += 1;
+    v.openerId = b.id;
+    v.claimed = false;
+    v.occupied = false;
+    v.openingObj = { id: v.openingId, openerId: b.id, claimed: false };
+    this.events.push({
+      type: ENGINE_EVENTS.VALVE_OPEN,
+      valveId: v.def.id,
+      openingId: v.openingId,
+      ballId: b.id,
+      ball: b,
+      kind: b.kind,
+      impact: hitInfo.impact,
+      impulse: hitInfo.impulse,
+      x: b.x,
+      y: b.y
+    });
+  }
+
+  trackValvePass(v, b, oldX, oldY) {
+    const mouth = v.def.mouth;
+    const isRight = v.def.side !== 'left';
+    if (
+      !b.valveRoute &&
+      v.open &&
+      v.fold > 0.65 &&
+      !v.claimed &&
+      !v.occupied &&
+      (v.permanentOpen || b.id !== v.openerId) &&
+      oldY < mouth.y &&
+      b.y >= mouth.y
+    ) {
+      const crossX = oldX + ((b.x - oldX) * (mouth.y - oldY)) / (b.y - oldY);
+      if (crossX >= mouth.left && crossX <= mouth.right) {
+        if (!v.openingObj) {
+          v.openingId += 1;
+          v.openingObj = { id: v.openingId, openerId: -1, claimed: false };
+        }
+        b.valveRoute = {
+          valve: v,
+          opening: v.openingObj,
+          passedSide: false,
+          passedInner: false
+        };
+        v.occupied = true;
+      }
+    }
+
+    const r = b.valveRoute;
+    if (!r || r.valve !== v) return;
+
+    const exitedSide = isRight
+      ? b.x > (r.passedSide ? v.def.entryX + 1 : mouth.right + b.r)
+      : b.x < (r.passedSide ? v.def.entryX - 1 : mouth.left - b.r);
+
+    if (exitedSide || !this.inValveLane(v, b.x, b.y)) {
+      this.releaseValveRoute(b);
+      return;
+    }
+
+    if (isRight) {
+      if (oldX >= v.def.entryX && b.x < v.def.entryX) r.passedSide = true;
+      else if (r.passedSide && oldX >= v.def.innerX && b.x < v.def.innerX) r.passedInner = true;
+    } else {
+      if (oldX <= v.def.entryX && b.x > v.def.entryX) r.passedSide = true;
+      else if (r.passedSide && oldX <= v.def.innerX && b.x > v.def.innerX) r.passedInner = true;
+    }
+  }
+
+  emitHit(kind, id, b, info, extra = {}) {
+    const firstTarget = (kind === 'pad' || kind === 'valveGuard') && !b.lastHit.has(id);
+    if (firstTarget || (info.impact > 49 && this.time - (b.lastHit.get(id) ?? -1) > 0.045)) {
+      b.lastHit.set(id, this.time);
+      if (kind === 'pin' || kind === 'pad') b.hitCount += 1;
+      this.events.push({
+        type: ENGINE_EVENTS.HIT,
+        kind,
+        id,
+        ballId: b.id,
+        ball: b,
+        ballKind: b.kind,
+        speed: info.impact,
+        impact: info.impact,
+        impulse: info.impulse,
+        x: b.x - info.nx * b.r,
+        y: b.y - info.ny * b.r,
+        ...extra
+      });
+    }
+  }
+
+  collideBoard(b) {
+    let index = this.board.cellFor(b.x, b.y);
+    let candidates = this.board.getCell(index);
+    let cursor = 0;
+
+    while (cursor < candidates.length) {
+      const target = candidates[cursor++];
+      const obj = target.shape;
+      if (target.splitGroup !== undefined && !this.board.slots.isSplit[target.splitGroup]) {
+        continue;
+      }
+
+      const prevX = b.x;
+      const prevY = b.y;
+      let info;
+
+      if (target.segments) {
+        info = collideRail(b, obj, target.segments);
+        if (info.hit) this.emitHit(target.kind, obj.id, b, info);
+      } else {
+        if (obj.facing && (b.x - obj.x) * obj.facing <= 0) continue;
+        info = collideCircle(b, obj, target.bounce, target.friction);
+        if (info.hit) {
+          const extra = target.kind === 'pin'
+            ? {
+                pin: obj,
+                element: obj.element,
+                elementLevel: obj.level,
+                hasGear: Boolean(obj.gear)
+              }
+            : {};
+          this.emitHit(target.kind, obj.id, b, info, extra);
+        }
+      }
+
+      if (prevX !== b.x || prevY !== b.y) {
+        const nextIdx = this.board.cellFor(b.x, b.y);
+        if (nextIdx !== index) {
+          index = nextIdx;
+          candidates = this.board.getCell(index);
+          cursor = 0;
+          while (cursor < candidates.length && candidates[cursor].order <= target.order) {
+            cursor++;
+          }
+        }
+      }
+    }
+  }
+
+  advanceTick() {
+    this.time += STEP;
+    this.advanceValves();
+
+    for (let i = 0; i < this.balls.length; ) {
+      const b = this.balls[i];
+      if (b.phase === 'waiting') {
+        i++;
+        continue;
+      }
+
+      const oldX = b.x;
+      const oldY = b.y;
+
+      // Optional delayed jet acceleration (reserved for steam_bullet etc.)
+      let ax = 0;
+      let ay = GRAVITY;
+      if (b.jet) {
+        b.jet.age += STEP;
+        if (b.jet.age >= b.jet.delay && b.jet.age <= b.jet.delay + b.jet.duration) {
+          ax += b.jet.ax;
+          ay += b.jet.ay;
+        }
+      }
+
+      b.vx += ax * STEP;
+      b.vy += ay * STEP;
+
+      const sp2 = b.vx * b.vx + b.vy * b.vy;
+      if (sp2 > MAX_SPEED * MAX_SPEED) {
+        const s = MAX_SPEED / Math.sqrt(sp2);
+        b.vx *= s;
+        b.vy *= s;
+      }
+
+      b.x += b.vx * STEP;
+      b.y += b.vy * STEP;
+      b.angle += b.spin * STEP;
+
+      const entry = this.furnaceEntry(oldX, oldY, b.x, b.y);
+      if (entry) {
+        const route = b.valveRoute;
+        const viaValve = Boolean(
+          route &&
+          route.passedInner &&
+          (route.valve.permanentOpen || route.opening.openerId !== b.id) &&
+          (route.valve.permanentOpen || !route.opening.claimed) &&
+          this.inValveLane(route.valve, entry.x, entry.y)
+        );
+        if (viaValve) {
+          route.opening.claimed = true;
+          if (route.opening.id === route.valve.openingId) route.valve.claimed = true;
+        }
+        if (route) this.releaseValveRoute(b);
+
+        this.events.push({
+          type: ENGINE_EVENTS.HOLE,
+          ballId: b.id,
+          ball: b,
+          kind: b.kind,
+          x: this.furnace.x,
+          y: this.furnace.y,
+          entryX: entry.x,
+          entryY: entry.y,
+          vx: b.vx,
+          vy: b.vy,
+          viaValve,
+          valveId: viaValve ? route.valve.def.id : null
+        });
+        this.balls.splice(i, 1);
+        continue;
+      }
+
+      i++;
+      if (b.phase === 'rail' && b.x < 312) {
+        b.phase = 'field';
+      }
+
+      if (b.valveRoute) {
+        const v = b.valveRoute.valve;
+        collideRail(b, v.def.shelf);
+        this.trackValvePass(v, b, oldX, oldY);
+        continue;
+      }
+
+      this.collideBoard(b);
+
+      // Steam valve interaction (lead/gold/core can bump valve open)
+      for (const v of this.valves) {
+        if (b.kind === 'core' || b.kind === 'red_stone' || b.kind === 'forbidden_stone') continue;
+        if (!v.open) {
+          const hit = collideRail(b, v.def.figure);
+          if (hit.hit) {
+            this.emitHit('valveGuard', v.def.id, b, hit);
+            if (!v.rusty) {
+              this.openValve(v, b, hit);
+            }
+          }
+        }
+        this.trackValvePass(v, b, oldX, oldY);
+      }
+    }
+
+    // Ball-to-ball collisions
+    for (let i = 0; i < this.balls.length; i++) {
+      for (let j = i + 1; j < this.balls.length; j++) {
+        const a = this.balls[i];
+        const b = this.balls[j];
+        const info = collideBalls(a, b, this.time);
+        if (info.hit && info.impact > 85) {
+          this.events.push({
+            type: ENGINE_EVENTS.HIT,
+            kind: 'ball',
+            id: b.id,
+            ballId: a.id,
+            ball: a,
+            otherBall: b,
+            ballKind: a.kind,
+            speed: info.impact,
+            impact: info.impact,
+            impulse: info.impulse,
+            x: info.cx,
+            y: info.cy
+          });
+        }
+      }
+    }
+
+    // Bottom slot scoring & return-to-shooter catch
+    const slots = this.board.slots;
+    const triggerY = slots.pocketTriggerY;
+    const edges = slots.edges;
+    const groupWidth = edges[1] - edges[0];
+    const l = this.board.launcher;
+
+    for (let i = this.balls.length - 1; i >= 0; i--) {
+      const b = this.balls[i];
+      if (b.phase === 'waiting') continue;
+      if (b.y < triggerY || b.vy <= 0) continue;
+
+      if (b.x > edges[edges.length - 1]) {
+        // Short shot rolled back into shooter lane: catch and auto re-launch.
+        b.x = l.spawnX;
+        b.y = l.spawnY;
+        b.vx = 0;
+        b.vy = 0;
+        b.spin = 0;
+        b.phase = 'waiting';
+        this.returnQueue.push(b);
+        continue;
+      }
+
+      if (b.valveRoute) this.releaseValveRoute(b);
+
+      const group = clamp(Math.floor((b.x - edges[0]) / groupWidth), 0, slots.groups - 1);
+      const gb = slots.groupBounds[group];
+      const isRightHalf = b.x >= gb.cx;
+      const halfIndex = group * 2 + (isRightHalf ? 1 : 0);
+      const slotKey = slots.isSplit[group] ? `h-${halfIndex}` : `g-${group}`;
+
+      this.events.push({
+        type: ENGINE_EVENTS.SCORE,
+        ballId: b.id,
+        ball: b,
+        kind: b.kind,
+        group,
+        halfIndex,
+        isSplit: slots.isSplit[group],
+        slotKey,
+        x: b.x,
+        y: b.y
+      });
+      this.balls.splice(i, 1);
+    }
+
+    // Re-launch any caught ball once the shooter lane is clear.
+    if (
+      this.returnQueue.length &&
+      !this.balls.some((b) => b.phase === 'rail' || (b.phase === 'field' && b.x > 355 && b.y > 148))
+    ) {
+      const b = this.returnQueue.shift();
+      b.phase = 'rail';
+      b.vy = -l.relaunchSpeed;
+    }
+  }
+}

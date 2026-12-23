@@ -1,0 +1,12 @@
+# 嚴禁上傳第三方參考原始碼與大型音檔
+reference/
+
+# 編輯器自動備份檔
+data/cards.json.bak
+*.bak
+
+# 系統與暫存檔
+.DS_Store
+Thumbs.db
+desktop.ini
+*.log

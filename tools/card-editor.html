@@ -1,0 +1,1504 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pachinchemy 卡牌、消耗品與定價共編工具</title>
+<style>
+  :root {
+    --bg: #111318;
+    --panel: #191d26;
+    --panel-2: #212734;
+    --border: #2f3749;
+    --brass: #d4a34c;
+    --brass-dim: #8a6a31;
+    --text: #e7ebf3;
+    --muted: #94a0b8;
+    --danger: #e05d5d;
+    --ok: #4ec98c;
+    --warn: #f0b44c;
+    --r-N: #b4bec8;
+    --r-R: #58b4f0;
+    --r-SR: #c084fc;
+    --r-UR: #f6c453;
+    --r-LR: #f25f5c;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: "Segoe UI", "Noto Sans TC", "Microsoft JhengHei", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  button, input, select, textarea { font: inherit; color: var(--text); }
+
+  header {
+    display: flex; align-items: center; gap: 8px; padding: 9px 14px;
+    background: linear-gradient(180deg, #1e232f, #161a23);
+    border-bottom: 1px solid var(--brass-dim); flex-wrap: wrap;
+  }
+  .brand { font-weight: 800; font-size: 15.5px; color: var(--brass); letter-spacing: .5px; margin-right: 6px; }
+  .status-pill {
+    font-size: 12px; padding: 3px 9px; border-radius: 999px;
+    background: #232a38; border: 1px solid var(--border); color: var(--muted);
+    display: flex; align-items: center; gap: 6px;
+  }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+  .dot.ok { background: var(--ok); box-shadow: 0 0 6px var(--ok); }
+  .dot.warn { background: var(--warn); box-shadow: 0 0 6px var(--warn); }
+  .spacer { flex: 1; }
+  .btn {
+    background: var(--panel-2); border: 1px solid var(--border);
+    padding: 5px 11px; border-radius: 6px; cursor: pointer; font-size: 13px; transition: .14s;
+  }
+  .btn:hover { border-color: var(--brass); background: #293142; }
+  .btn.primary { background: linear-gradient(180deg, #c9973f, #9e7124); border-color: #e6ba6a; color: #111; font-weight: 700; }
+  .btn.primary:hover { filter: brightness(1.08); }
+  .btn.danger { border-color: #6b2b2b; color: #ff9c9c; }
+  .btn.danger:hover { background: #3f1b1b; border-color: var(--danger); }
+  .btn.sm { padding: 3px 8px; font-size: 12px; }
+
+  .workspace { flex: 1; display: flex; overflow: hidden; min-height: 0; }
+  .editor-pane {
+    width: 540px; min-width: 340px; max-width: 78vw;
+    background: var(--panel); display: flex; flex-direction: column; overflow: hidden; flex-shrink: 0;
+  }
+  .splitter {
+    width: 7px; cursor: col-resize; background: #141821;
+    border-left: 1px solid var(--border); border-right: 1px solid var(--border);
+    position: relative; flex-shrink: 0; transition: background .15s;
+  }
+  .splitter:hover, .splitter.dragging { background: var(--brass-dim); }
+  .splitter::after {
+    content: ""; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+    width: 3px; height: 40px; border-left: 1px solid #5a6680; border-right: 1px solid #5a6680;
+  }
+  .library-pane { flex: 1; min-width: 320px; display: flex; flex-direction: column; overflow: hidden; background: var(--bg); }
+
+  .editor-head {
+    padding: 10px 14px; background: #1d222e; border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; gap: 8px;
+  }
+  .editor-body { flex: 1; overflow: auto; padding: 14px 16px 40px; display: flex; flex-direction: column; gap: 12px; }
+
+  nav.tabs {
+    display: flex; gap: 4px; padding: 7px 14px 0;
+    background: #141821; border-bottom: 1px solid var(--border); flex-wrap: wrap;
+  }
+  nav.tabs button {
+    background: transparent; border: 1px solid transparent; border-bottom: none;
+    padding: 7px 12px; border-radius: 6px 6px 0 0; cursor: pointer;
+    color: var(--muted); font-weight: 600; font-size: 12.5px;
+  }
+  nav.tabs button.active { background: var(--bg); color: var(--brass); border-color: var(--border); }
+  .tab-panel { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+  .toolbar {
+    display: flex; gap: 7px; padding: 9px 14px; background: var(--panel);
+    border-bottom: 1px solid var(--border); flex-wrap: wrap; align-items: center;
+  }
+  .toolbar input, .toolbar select {
+    background: var(--bg); border: 1px solid var(--border); border-radius: 6px; padding: 5px 8px; font-size: 12.5px;
+  }
+  .toolbar input[type="search"] { width: 185px; }
+  .scroll-area { flex: 1; overflow: auto; padding: 14px 14px 48px; }
+
+  .group-header {
+    font-size: 13px; font-weight: 800; color: var(--brass);
+    margin: 14px 0 8px; padding-bottom: 4px; border-bottom: 1px solid var(--border);
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  .group-header:first-child { margin-top: 0; }
+  .card-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(245px, 1fr)); gap: 10px; }
+  .card-tile {
+    background: var(--panel); border: 1px solid var(--border); border-top: 3px solid var(--r-N);
+    border-radius: 8px; padding: 10px 11px; cursor: pointer;
+    display: flex; flex-direction: column; gap: 5px; transition: .13s;
+  }
+  .card-tile:hover { border-color: var(--brass-dim); transform: translateY(-1px); }
+  .card-tile.selected { outline: 2px solid var(--brass); background: #202634; }
+  .card-tile.rarity-N { border-top-color: var(--r-N); }
+  .card-tile.rarity-R { border-top-color: var(--r-R); }
+  .card-tile.rarity-SR { border-top-color: var(--r-SR); }
+  .card-tile.rarity-UR { border-top-color: var(--r-UR); }
+  .card-tile.rarity-LR { border-top-color: var(--r-LR); box-shadow: inset 0 1px 10px rgba(242,95,92,.14); }
+
+  .tile-head { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; }
+  .tile-name { font-weight: 700; font-size: 14.5px; }
+  .tile-id { font-size: 11px; color: var(--muted); font-family: Consolas, monospace; }
+  .tile-desc {
+    font-size: 12px; color: #cfd6e4; line-height: 1.45;
+    display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
+  }
+  .badges { display: flex; flex-wrap: wrap; gap: 4px; }
+  .badge {
+    font-size: 11px; padding: 1px 6px; border-radius: 4px;
+    background: #252c3b; color: var(--muted); border: 1px solid #323c52;
+  }
+  .badge.gold { color: #f6c453; border-color: #6b5320; background: #2a2415; }
+  .badge.alc { color: #e29cff; border-color: #5b3370; background: #291a33; }
+  .badge.confirmed { color: var(--ok); border-color: #265942; background: #142a20; }
+  .badge.draft { color: var(--warn); border-color: #695023; background: #2b2214; }
+  .badge.todo { color: #ff9c9c; border-color: #6e3030; background: #2d1818; }
+  .badge.flag { color: #7cd4ff; border-color: #29526b; background: #152633; }
+  .badge.lr { color: #ff8c89; border-color: #822b29; background: #361515; font-weight: 700; }
+
+  table.data-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  table.data-table th, table.data-table td {
+    text-align: left; padding: 7px 9px; border-bottom: 1px solid var(--border); vertical-align: middle;
+  }
+  table.data-table th { position: sticky; top: 0; background: #171b24; color: var(--brass); z-index: 2; }
+  table.data-table tr:hover td { background: #1c222e; }
+  table.data-table tr.selected td { background: #232b3b; }
+  table.data-table input[type="number"], table.data-table input[type="text"] {
+    background: var(--bg); border: 1px solid var(--border); border-radius: 5px; padding: 4px 7px; font-size: 12.5px;
+  }
+
+  .empty-state { color: var(--muted); text-align: center; padding: 50px 20px; font-size: 13.5px; line-height: 1.7; }
+  .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .form-row-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+  label.field { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); }
+  label.field input, label.field select, label.field textarea {
+    background: var(--bg); border: 1px solid var(--border); border-radius: 6px; padding: 6px 9px; font-size: 13px;
+  }
+  label.field textarea { min-height: 82px; resize: vertical; line-height: 1.5; }
+  label.field input:focus, label.field select:focus, label.field textarea:focus { outline: none; border-color: var(--brass); }
+  .check-group {
+    display: flex; flex-wrap: wrap; gap: 8px 14px;
+    padding: 8px 10px; background: var(--bg); border: 1px solid var(--border); border-radius: 6px;
+  }
+  .check-group label { display: flex; align-items: center; gap: 5px; font-size: 12.5px; cursor: pointer; }
+  .section-title {
+    font-size: 12px; font-weight: 700; color: var(--brass);
+    border-bottom: 1px solid var(--border); padding-bottom: 4px; margin-top: 2px;
+    display: flex; justify-content: space-between; align-items: center; gap: 8px;
+  }
+
+  .tag-picker {
+    background: var(--bg); border: 1px solid var(--border); border-radius: 6px;
+    padding: 8px 10px; display: flex; flex-direction: column; gap: 8px;
+  }
+  .tag-group-row { display: flex; flex-direction: column; gap: 5px; }
+  .tag-group-label { font-size: 11px; color: var(--muted); }
+  .tag-chips { display: flex; flex-wrap: wrap; gap: 5px; }
+  .tag-chip {
+    font-size: 12px; padding: 3px 8px; border-radius: 999px;
+    background: #202634; border: 1px solid #354057; color: var(--muted);
+    cursor: pointer; user-select: none; transition: .12s;
+  }
+  .tag-chip:hover { border-color: var(--brass-dim); color: var(--text); }
+  .tag-chip.active { background: #362914; border-color: var(--brass); color: #ffe09a; font-weight: 600; }
+
+  .pool-group-box {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 8px;
+    padding: 12px 14px; margin-bottom: 12px; display: flex; flex-direction: column; gap: 10px;
+  }
+  .pool-tag-item {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 4px 9px; border-radius: 999px; background: #222938; border: 1px solid #364159; font-size: 12.5px;
+  }
+  .pool-tag-item .cnt { font-size: 11px; color: var(--muted); }
+  .pool-tag-item button { background: none; border: none; color: #ff8e8e; cursor: pointer; padding: 0 2px; font-size: 13px; line-height: 1; }
+  .pool-tag-item button:hover { color: #ff4d4d; }
+
+  .hook-grid {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: 4px 8px; padding: 8px; background: var(--bg); border: 1px solid var(--border);
+    border-radius: 6px; max-height: 150px; overflow: auto;
+  }
+  .hook-grid label { display: flex; align-items: center; gap: 5px; font-size: 11.5px; font-family: Consolas, monospace; cursor: pointer; }
+  .cabinet-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(175px, 1fr)); gap: 8px; }
+  .cab-box {
+    background: var(--bg); border: 1px solid var(--border); border-radius: 6px;
+    padding: 7px 8px; display: flex; flex-direction: column; gap: 5px;
+  }
+  .cab-box.disabled { border-color: #5c2a2a; opacity: .78; }
+  .cab-box.boosted { border-color: var(--brass-dim); }
+  .cab-top { display: flex; justify-content: space-between; align-items: center; font-size: 12px; }
+  .cab-sub { font-size: 10.5px; color: var(--muted); }
+  .cab-ctrl { display: flex; gap: 4px; align-items: center; }
+  .cab-ctrl input { width: 56px; padding: 3px 5px; font-size: 12px; background: var(--panel); border: 1px solid var(--border); border-radius: 4px; }
+  .quick-w { padding: 2px 5px; font-size: 10.5px; background: #222938; border: 1px solid var(--border); border-radius: 4px; cursor: pointer; }
+  .quick-w:hover { border-color: var(--brass); }
+
+  .recipe-card {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 8px;
+    padding: 11px 12px; margin-bottom: 10px; display: flex; flex-direction: column; gap: 8px;
+  }
+  .recipe-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .recipe-row select { background: var(--bg); border: 1px solid var(--border); border-radius: 6px; padding: 5px 8px; min-width: 170px; }
+  .arrow { color: var(--brass); font-weight: 800; }
+  .alert-box {
+    background: #2b2214; border: 1px solid #755823; border-radius: 8px;
+    padding: 9px 12px; margin-bottom: 12px; font-size: 12.5px; color: #f6d38b; line-height: 1.5;
+  }
+  .stats-strip { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 9px; margin-bottom: 12px; }
+  .stat-card { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 9px 11px; }
+  .stat-label { font-size: 11px; color: var(--muted); }
+  .stat-val { font-size: 18px; font-weight: 800; color: var(--brass); margin-top: 2px; }
+  .bar-wrap { width: 95px; height: 8px; background: #262e3d; border-radius: 4px; overflow: hidden; display: inline-block; vertical-align: middle; margin-right: 6px; }
+  .bar-fill { height: 100%; background: var(--brass); }
+  .error-text { color: var(--danger); font-size: 11.5px; }
+  .ok-text { color: var(--ok); font-size: 11.5px; }
+  .toast {
+    position: fixed; bottom: 18px; right: 18px; background: #1f2a24; border: 1px solid var(--ok);
+    color: #d7ffe9; padding: 9px 14px; border-radius: 8px; font-size: 13px;
+    box-shadow: 0 6px 20px rgba(0,0,0,.45); opacity: 0; pointer-events: none; transition: .2s; z-index: 99;
+  }
+  .toast.show { opacity: 1; }
+
+  /* Collapsible Event Hooks */
+  details.collapsible {
+    background: var(--bg); border: 1px solid var(--border); border-radius: 6px; padding: 6px 10px;
+  }
+  details.collapsible > summary {
+    cursor: pointer; font-size: 12px; font-weight: 700; color: var(--muted);
+    list-style: none; display: flex; align-items: center; gap: 6px; user-select: none;
+  }
+  details.collapsible > summary::-webkit-details-marker { display: none; }
+  details.collapsible > summary::before { content: "▸"; color: var(--brass); transition: transform .15s; }
+  details.collapsible[open] > summary::before { transform: rotate(90deg); }
+  details.collapsible[open] > summary { color: var(--brass); margin-bottom: 8px; }
+  details.collapsible .hook-grid { border: none; padding: 2px 0 4px; background: transparent; }
+
+  /* Top quick-ref buttons & modal */
+  .ref-bar {
+    display: flex; align-items: center; gap: 6px; padding: 5px 14px;
+    background: #141821; border-bottom: 1px solid var(--border); flex-wrap: wrap;
+  }
+  .ref-bar-label { font-size: 11.5px; color: var(--muted); margin-right: 4px; }
+  .ref-btn {
+    background: #1d2330; border: 1px solid #323c52; color: #d5dce8;
+    padding: 3px 10px; border-radius: 999px; font-size: 12px; cursor: pointer; transition: .13s;
+  }
+  .ref-btn:hover { border-color: var(--brass); color: var(--brass); background: #262e40; }
+
+  .modal-backdrop {
+    position: fixed; inset: 0; background: rgba(7, 9, 14, .75);
+    display: none; align-items: center; justify-content: center; z-index: 120; padding: 20px;
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal-box {
+    width: min(860px, 95vw); max-height: 86vh; background: var(--panel);
+    border: 1px solid var(--brass-dim); border-radius: 10px;
+    box-shadow: 0 18px 50px rgba(0,0,0,.6); display: flex; flex-direction: column; overflow: hidden;
+  }
+  .modal-head {
+    display: flex; align-items: center; gap: 8px; padding: 10px 14px;
+    background: #1d222e; border-bottom: 1px solid var(--border); flex-wrap: wrap;
+  }
+  .modal-tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+  .modal-tabs button {
+    background: var(--bg); border: 1px solid var(--border); color: var(--muted);
+    padding: 5px 11px; border-radius: 6px; font-size: 12.5px; cursor: pointer; font-weight: 600;
+  }
+  .modal-tabs button.active { border-color: var(--brass); color: var(--brass); background: #262015; }
+  .modal-body { flex: 1; overflow: auto; padding: 14px 16px 22px; }
+  .ref-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; }
+  .ref-card {
+    background: var(--bg); border: 1px solid var(--border); border-left: 3px solid var(--brass);
+    border-radius: 7px; padding: 10px 12px; display: flex; flex-direction: column; gap: 5px;
+  }
+  .ref-card-title { font-weight: 700; font-size: 14px; color: var(--brass); display: flex; justify-content: space-between; gap: 6px; }
+  .ref-card-sub { font-size: 11.5px; color: var(--muted); }
+  .ref-card-desc { font-size: 12.5px; color: #d5dce8; line-height: 1.5; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">⚗️ Pachinchemy 卡牌共編器</div>
+  <div class="status-pill"><span class="dot" id="connDot"></span><span id="connText">偵測中...</span></div>
+  <div class="status-pill" id="dirtyPill" style="display:none"><span class="dot warn"></span><span>未儲存變更</span></div>
+  <div class="spacer"></div>
+  <button class="btn" id="btnOpenFile" style="display:none">📂 開啟 cards.json</button>
+  <button class="btn" id="btnReload" title="重新讀取 data/cards.json 同步最新內容">↻ 重新載入</button>
+  <button class="btn" id="btnExport">⬇ 匯出 JSON</button>
+  <button class="btn" id="btnAddCard">＋ 新增煉金卡</button>
+  <button class="btn" id="btnAddConsumable">＋ 新增消耗品</button>
+  <button class="btn primary" id="btnSave">💾 儲存 (Ctrl+S)</button>
+</header>
+
+<div class="ref-bar">
+  <span class="ref-bar-label">📖 規則速查：</span>
+  <button class="ref-btn" data-ref="cabinets">🎰 機台塗裝 (6)</button>
+  <button class="ref-btn" data-ref="pressure">🔥 壓力等級 (T1–T6)</button>
+  <button class="ref-btn" data-ref="mid">⚠️ 中關限制 (9)</button>
+  <button class="ref-btn" data-ref="boss">💀 尾關限制 (7)</button>
+</div>
+
+<div class="workspace" id="workspace">
+  <!-- LEFT: RESIZABLE EDITOR -->
+  <section class="editor-pane" id="editorPane">
+    <div class="editor-head">
+      <strong style="font-size:14px;color:var(--brass)" id="inspTitle">編輯區</strong>
+      <div class="spacer"></div>
+      <button class="btn sm" id="btnDupItem" style="display:none">複製</button>
+      <button class="btn sm danger" id="btnDelItem" style="display:none">刪除</button>
+    </div>
+    <div class="editor-body" id="inspBody">
+      <div class="empty-state">點選右側卡牌庫的任一張煉金卡或消耗卡，<br>即可在此處完整編輯。中間分隔線可左右拖曳調寬。</div>
+    </div>
+  </section>
+
+  <div class="splitter" id="splitter" title="左右拖曳調整編輯區與卡牌庫寬度"></div>
+
+  <!-- RIGHT: LIBRARY -->
+  <section class="library-pane">
+    <nav class="tabs">
+      <button class="active" data-tab="cards">🃏 卡槽煉金卡 (<span id="countCards">0</span>)</button>
+      <button data-tab="consumables">🔧 消耗卡：零件／藥水 (<span id="countConsumables">0</span>)</button>
+      <button data-tab="recipes">⚗️ 鍊成配方 (<span id="countRecipes">0</span>)</button>
+      <button data-tab="pricing">⚙️ 稀有度與定價</button>
+      <button data-tab="tags">🏷️ 隱藏標籤池 (<span id="countTags">0</span>)</button>
+      <button data-tab="pool">📊 抽池模擬</button>
+    </nav>
+
+    <!-- TAB: CARDS -->
+    <div class="tab-panel" id="tab-cards">
+      <div class="toolbar">
+        <input type="search" id="fSearch" placeholder="搜尋名稱 / ID / 敘述 / 標籤...">
+        <select id="fGroup">
+          <option value="">全部大類</option>
+          <option value="modify">一、機台改造</option>
+          <option value="array">二、鍊成陣</option>
+        </select>
+        <select id="fCategory"><option value="">全部子分類</option></select>
+        <select id="fRarity"><option value="">全部稀有度</option></select>
+        <select id="fStatus">
+          <option value="">全部狀態</option>
+          <option value="confirmed">已定案</option>
+          <option value="draft">草案</option>
+          <option value="todo">待補完</option>
+        </select>
+        <select id="fFlag">
+          <option value="">全部特性</option>
+          <option value="alchemyEncouraged">僅鼓勵鍊成</option>
+          <option value="isBullet">僅彈藥替換</option>
+          <option value="isFuse">僅保險絲</option>
+          <option value="isScaling">僅成長保值</option>
+        </select>
+        <select id="fCabinet"><option value="">全部機台</option></select>
+        <select id="fCabMode" style="display:none">
+          <option value="enabled">可出 (&gt;0)</option>
+          <option value="boosted">加權 (&gt;1)</option>
+          <option value="disabled">禁用 (=0)</option>
+        </select>
+        <div class="spacer"></div>
+        <button class="btn sm" id="btnToggleView">切換表格檢視</button>
+      </div>
+      <div class="scroll-area" id="cardsContainer"></div>
+    </div>
+
+    <!-- TAB: CONSUMABLES -->
+    <div class="tab-panel" id="tab-consumables" style="display:none">
+      <div class="toolbar">
+        <select id="fConsType">
+          <option value="">全部消耗卡</option>
+          <option value="part">煉金零件（盤面改裝）</option>
+          <option value="potion">煉金藥水（基礎數值強化）</option>
+        </select>
+        <select id="fConsRarity"><option value="">全部稀有度</option></select>
+        <span style="font-size:12px;color:var(--muted)">元素石、零件與藥水皆為卡牌，可直接使用亦可投入卡牌鍊成</span>
+      </div>
+      <div class="scroll-area" id="consumablesContainer"></div>
+    </div>
+
+    <!-- TAB: RECIPES -->
+    <div class="tab-panel" id="tab-recipes" style="display:none">
+      <div class="toolbar">
+        <button class="btn primary sm" id="btnAddRecipe">＋ 新增指定配方</button>
+        <span style="font-size:12px;color:var(--muted)">卡槽煉金卡、煉金零件（含元素石）與煉金藥水皆可互相配對鍊成</span>
+      </div>
+      <div class="scroll-area" id="recipesContainer"></div>
+    </div>
+
+    <!-- TAB: RARITY & PRICING TIERS -->
+    <div class="tab-panel" id="tab-pricing" style="display:none">
+      <div class="toolbar">
+        <span style="font-size:12.5px;color:var(--muted)">各品類獨立維護 N / R / SR / UR / LR 固定售價梯度；修改後即時套用至所有對應卡牌與選單顯示</span>
+      </div>
+      <div class="scroll-area" id="pricingContainer"></div>
+    </div>
+
+    <!-- TAB: HIDDEN TAG POOL -->
+    <div class="tab-panel" id="tab-tags" style="display:none">
+      <div class="toolbar">
+        <span style="font-size:12.5px;color:var(--muted)">後台隱藏標籤池：僅供非配方自由鍊成關聯加權與內部機制判定，不顯示於前端 UI</span>
+      </div>
+      <div class="scroll-area" id="tagPoolContainer"></div>
+    </div>
+
+    <!-- TAB: POOL ANALYZER -->
+    <div class="tab-panel" id="tab-pool" style="display:none">
+      <div class="toolbar">
+        <label style="font-size:12.5px">抽池品類：
+          <select id="poolKind">
+            <option value="card">卡槽煉金卡</option>
+            <option value="part">煉金零件</option>
+            <option value="potion">煉金藥水</option>
+          </select>
+        </label>
+        <label style="font-size:12.5px">機台：<select id="poolCabinet"></select></label>
+        <label style="font-size:12.5px">圖鑑：
+          <select id="poolDiscovery">
+            <option value="undiscovered">未開圖鑑（鼓勵鍊成 ×0.1）</option>
+            <option value="discovered">已開圖鑑（鼓勵鍊成 ×0.5）</option>
+          </select>
+        </label>
+        <label style="font-size:12.5px;display:flex;align-items:center;gap:4px">
+          <input type="checkbox" id="poolIncludeLR"> 含已解鎖 LR
+        </label>
+      </div>
+      <div class="scroll-area" id="poolContainer"></div>
+    </div>
+  </section>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<!-- QUICK-REFERENCE MODAL -->
+<div class="modal-backdrop" id="refModal">
+  <div class="modal-box">
+    <div class="modal-head">
+      <div class="modal-tabs">
+        <button data-ref-tab="cabinets">🎰 機台塗裝 (6)</button>
+        <button data-ref-tab="pressure">🔥 壓力等級 (T1–T6)</button>
+        <button data-ref-tab="mid">⚠️ 中關限制 (9)</button>
+        <button data-ref-tab="boss">💀 尾關限制 (7)</button>
+      </div>
+      <div class="spacer"></div>
+      <button class="btn sm" id="btnCloseRef">✕ 關閉 (Esc)</button>
+    </div>
+    <div class="modal-body" id="refModalBody"></div>
+  </div>
+</div>
+
+<script>
+(() => {
+  'use strict';
+  let data = null;
+  let selection = { kind: null, id: null }; // kind: 'card' | 'consumable'
+  let viewMode = 'grid';
+  let serverMode = false;
+  let fileHandle = null;
+  let dirty = false;
+
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+
+  function toast(msg, isErr = false) {
+    const el = $('toast');
+    el.textContent = msg;
+    el.style.borderColor = isErr ? 'var(--danger)' : 'var(--ok)';
+    el.style.background = isErr ? '#2e1818' : '#1f2a24';
+    el.classList.add('show');
+    clearTimeout(toast._t);
+    toast._t = setTimeout(() => el.classList.remove('show'), 2400);
+  }
+  function setDirty(v) { dirty = v; $('dirtyPill').style.display = v ? 'flex' : 'none'; }
+  function setConn(state, text) { $('connDot').className = 'dot ' + state; $('connText').textContent = text; }
+
+  function initSplitter() {
+    const pane = $('editorPane');
+    const splitter = $('splitter');
+    const saved = Number(localStorage.getItem('pachinchemy_editor_width'));
+    if (saved >= 340 && saved <= window.innerWidth * 0.78) pane.style.width = saved + 'px';
+    let dragging = false;
+    splitter.addEventListener('mousedown', e => {
+      dragging = true; splitter.classList.add('dragging');
+      document.body.style.cursor = 'col-resize'; document.body.style.userSelect = 'none'; e.preventDefault();
+    });
+    window.addEventListener('mousemove', e => {
+      if (!dragging) return;
+      pane.style.width = Math.min(Math.max(420, window.innerWidth * 0.78), Math.max(340, e.clientX)) + 'px';
+    });
+    window.addEventListener('mouseup', () => {
+      if (!dragging) return;
+      dragging = false; splitter.classList.remove('dragging');
+      document.body.style.cursor = ''; document.body.style.userSelect = '';
+      localStorage.setItem('pachinchemy_editor_width', String(Math.round(pane.getBoundingClientRect().width)));
+    });
+  }
+
+  async function init() {
+    initSplitter();
+    bindEvents();
+    if (location.protocol.startsWith('http')) {
+      try {
+        const res = await fetch('/api/cards', { cache: 'no-store' });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        data = await res.json();
+        serverMode = true;
+        setConn('ok', '本機伺服器已連線（Ctrl+S 直接寫回）');
+        onDataLoaded();
+        return;
+      } catch (e) { console.warn(e); }
+    }
+    serverMode = false;
+    $('btnOpenFile').style.display = '';
+    setConn('warn', '離線模式（請開啟 data/cards.json）');
+    $('cardsContainer').innerHTML = `<div class="empty-state">目前以本機檔案開啟。<br>建議雙擊 <code>tools/啟動卡牌編輯器.bat</code>，或點上方 <b>📂 開啟 cards.json</b>。</div>`;
+  }
+
+  function ensureSchema() {
+    data.consumables = data.consumables || [];
+    data.recipes = data.recipes || [];
+    data.meta.rarityOrder = data.meta.rarityOrder || ['N', 'R', 'SR', 'UR', 'LR'];
+    data.meta.priceTiers = data.meta.priceTiers || {
+      card:   { label: '卡槽煉金卡', prices: { N: 12, R: 20, SR: 32, UR: 48, LR: 80 } },
+      part:   { label: '煉金零件',   prices: { N: 10, R: 16, SR: 26, UR: 40, LR: 65 } },
+      potion: { label: '煉金藥水',   prices: { N: 8,  R: 14, SR: 22, UR: 34, LR: 55 } }
+    };
+  }
+
+  const rarityKeys = () => data?.meta?.rarityOrder || ['N', 'R', 'SR', 'UR', 'LR'];
+  const rarityInfo = k => data.meta.rarities[k] || { label: k, baseWeight: 100, color: '#aaa' };
+  const tierPrice = (tierKey, rarity) => data.meta.priceTiers?.[tierKey]?.prices?.[rarity] ?? 0;
+  const catInfo = id => data.meta.categories.find(c => c.id === id) || { id, group: '', groupLabel: '', label: id };
+  const statusLabel = s => s === 'confirmed' ? '已定案' : s === 'todo' ? '待補完' : '草案';
+  const statusCls = s => s === 'confirmed' ? 'confirmed' : s === 'todo' ? 'todo' : 'draft';
+  const allAlchemyItems = () => [
+    ...data.cards.map(c => ({ id: c.id, name: c.name, rarity: c.rarity, group: 'card', alchemyEncouraged: !!c.alchemyEncouraged })),
+    ...data.consumables.map(x => ({ id: x.id, name: x.name, rarity: x.rarity || 'N', group: x.type, alchemyEncouraged: !!x.alchemyEncouraged }))
+  ];
+
+  function onDataLoaded() {
+    ensureSchema();
+    setDirty(false);
+    populateFilterOptions();
+    if (selection.kind === 'card' && !data.cards.some(c => c.id === selection.id)) selection = { kind: null, id: null };
+    if (selection.kind === 'consumable' && !data.consumables.some(c => c.id === selection.id)) selection = { kind: null, id: null };
+    if (!selection.id && data.cards.length) selection = { kind: 'card', id: data.cards[0].id };
+    renderAll();
+  }
+
+  function populateFilterOptions() {
+    const fillRarity = (selId, tierKey) => {
+      const sel = $(selId);
+      const prev = sel.value;
+      sel.innerHTML = '<option value="">全部稀有度</option>' +
+        rarityKeys().map(k => {
+          const r = rarityInfo(k);
+          const pTxt = tierKey ? ` (${tierPrice(tierKey, k)}金)` : '';
+          return `<option value="${k}">${esc(r.label)}${pTxt}</option>`;
+        }).join('');
+      sel.value = prev;
+    };
+    fillRarity('fRarity', 'card');
+    fillRarity('fConsRarity', null);
+
+    const catSel = $('fCategory');
+    const prevCat = catSel.value;
+    catSel.innerHTML = '<option value="">全部子分類</option>' +
+      data.meta.categories.map(c => `<option value="${esc(c.id)}">${esc(c.groupLabel)}｜${esc(c.label)}</option>`).join('');
+    catSel.value = prevCat;
+
+    const cabSel = $('fCabinet');
+    const prevCab = cabSel.value;
+    cabSel.innerHTML = '<option value="">全部機台</option>' +
+      data.meta.cabinets.map(c => `<option value="${esc(c.id)}">${esc(c.name)}（${esc(c.subtitle)}）</option>`).join('');
+    cabSel.value = prevCab;
+
+    const poolCab = $('poolCabinet');
+    const prevPool = poolCab.value;
+    poolCab.innerHTML = data.meta.cabinets.map(c => `<option value="${esc(c.id)}">${esc(c.name)} — ${esc(c.subtitle)}</option>`).join('');
+    if (prevPool) poolCab.value = prevPool;
+  }
+
+  function filteredCards() {
+    if (!data) return [];
+    const q = $('fSearch').value.trim().toLowerCase();
+    const grp = $('fGroup').value;
+    const cat = $('fCategory').value;
+    const rarity = $('fRarity').value;
+    const status = $('fStatus').value;
+    const flag = $('fFlag').value;
+    const cab = $('fCabinet').value;
+    const cabMode = $('fCabMode').value;
+
+    return data.cards.filter(c => {
+      if (grp && catInfo(c.category).group !== grp) return false;
+      if (cat && c.category !== cat) return false;
+      if (rarity && c.rarity !== rarity) return false;
+      if (status && (c.status || 'draft') !== status) return false;
+      if (flag && !c[flag]) return false;
+      if (cab) {
+        const w = c.cabinetWeights?.[cab] ?? 1;
+        if (cabMode === 'enabled' && !(w > 0)) return false;
+        if (cabMode === 'boosted' && !(w > 1)) return false;
+        if (cabMode === 'disabled' && w !== 0) return false;
+      }
+      if (q) {
+        const hay = [c.id, c.name, c.description, c.refineNote, c.notes, ...(c.tags || [])].join(' ').toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }
+
+  function renderAll() {
+    if (!data) return;
+    $('countCards').textContent = data.cards.length;
+    $('countConsumables').textContent = data.consumables.length;
+    $('countRecipes').textContent = data.recipes.length;
+    $('countTags').textContent = data.meta.tagPool.reduce((s, g) => s + g.tags.length, 0);
+    populateFilterOptions();
+    renderCards();
+    renderConsumables();
+    renderInspector();
+    renderRecipes();
+    renderPricing();
+    renderTagPool();
+    renderPool();
+  }
+
+  function cardTileHtml(c) {
+    const r = rarityInfo(c.rarity);
+    const ci = catInfo(c.category);
+    const price = tierPrice('card', c.rarity);
+    const isSel = selection.kind === 'card' && selection.id === c.id;
+    const disabledCabs = data.meta.cabinets.filter(cb => (c.cabinetWeights?.[cb.id] ?? 1) === 0).map(cb => cb.name);
+    return `
+      <div class="card-tile rarity-${esc(c.rarity)} ${isSel ? 'selected' : ''}" data-card-id="${esc(c.id)}">
+        <div class="tile-head">
+          <span class="tile-name">${esc(c.name)}</span>
+          <span class="badge gold">${price} 金</span>
+        </div>
+        <div class="tile-id"><span style="color:${r.color};font-weight:700">${esc(c.rarity)}</span> · ${esc(c.id)} · ${esc(ci.label)}</div>
+        <div class="tile-desc">${esc(c.description || '（尚無敘述）')}</div>
+        <div class="badges">
+          <span class="badge ${statusCls(c.status)}">${statusLabel(c.status)}</span>
+          ${c.rarity === 'LR' ? '<span class="badge lr">嚴苛解鎖</span>' : ''}
+          ${c.alchemyEncouraged ? '<span class="badge alc">鼓勵鍊成</span>' : ''}
+          ${c.isBullet ? '<span class="badge flag">子彈</span>' : ''}
+          ${c.isFuse ? '<span class="badge flag">保險絲</span>' : ''}
+          ${c.isScaling ? '<span class="badge flag">成長保值</span>' : ''}
+          ${disabledCabs.length ? `<span class="badge" style="color:#ff9c9c">禁:${esc(disabledCabs.join('/'))}</span>` : ''}
+          ${(c.tags || []).map(t => `<span class="badge">#${esc(t)}</span>`).join('')}
+        </div>
+      </div>`;
+  }
+
+  function renderCards() {
+    const list = filteredCards();
+    const wrap = $('cardsContainer');
+    if (!list.length) {
+      wrap.innerHTML = '<div class="empty-state">沒有符合篩選條件的卡槽煉金卡。</div>';
+      return;
+    }
+    if (viewMode === 'grid') {
+      let html = '';
+      for (const cat of data.meta.categories) {
+        const items = list.filter(c => c.category === cat.id);
+        if (!items.length) continue;
+        html += `<div class="group-header"><span>${esc(cat.groupLabel)} — ${esc(cat.label)}</span><span style="font-weight:400;color:var(--muted)">${items.length} 張</span></div>`;
+        html += `<div class="card-grid">${items.map(cardTileHtml).join('')}</div>`;
+      }
+      wrap.innerHTML = html;
+    } else {
+      wrap.innerHTML = `
+      <table class="data-table">
+        <thead><tr><th>名稱 / ID</th><th>分類</th><th>稀有度</th><th>固定售價</th><th>標籤</th><th>敘述</th><th>狀態</th></tr></thead>
+        <tbody>
+          ${list.map(c => {
+            const r = rarityInfo(c.rarity);
+            const ci = catInfo(c.category);
+            const isSel = selection.kind === 'card' && selection.id === c.id;
+            return `<tr class="${isSel ? 'selected' : ''}" data-card-id="${esc(c.id)}" style="cursor:pointer">
+              <td><strong>${esc(c.name)}</strong><div class="tile-id">${esc(c.id)}</div></td>
+              <td><div style="font-size:11px;color:var(--muted)">${esc(ci.groupLabel)}</div>${esc(ci.label)}</td>
+              <td style="color:${r.color};font-weight:700">${esc(r.label)}</td>
+              <td style="color:var(--brass)">${tierPrice('card', c.rarity)} 金</td>
+              <td><div class="badges">${(c.tags||[]).length ? c.tags.map(t=>`<span class="badge">#${esc(t)}</span>`).join('') : '<span style="color:#5c667a">未貼</span>'}</div></td>
+              <td style="max-width:300px;color:#cfd6e4">${esc(c.description)}</td>
+              <td><span class="badge ${statusCls(c.status)}">${statusLabel(c.status)}</span></td>
+            </tr>`;
+          }).join('')}
+        </tbody>
+      </table>`;
+    }
+    wrap.querySelectorAll('[data-card-id]').forEach(el => {
+      el.onclick = () => { selection = { kind: 'card', id: el.dataset.cardId }; renderCards(); renderConsumables(); renderInspector(); };
+    });
+  }
+
+  function renderConsumables() {
+    if (!data) return;
+    const fType = $('fConsType').value;
+    const fRar = $('fConsRarity').value;
+    const list = data.consumables.filter(x => (!fType || x.type === fType) && (!fRar || (x.rarity || 'N') === fRar));
+    const wrap = $('consumablesContainer');
+    let html = '';
+    for (const ct of data.meta.consumableTypes) {
+      if (fType && fType !== ct.id) continue;
+      const items = list.filter(x => x.type === ct.id);
+      html += `<div class="group-header"><span>${esc(ct.label)}</span><span style="font-weight:400;color:var(--muted)">${items.length} 張</span></div>`;
+      if (!items.length) {
+        html += `<div style="color:var(--muted);font-size:12.5px;padding:10px 4px 16px">（無符合項目）</div>`;
+      } else {
+        html += `<div class="card-grid">${items.map(x => {
+          const rar = x.rarity || 'N';
+          const r = rarityInfo(rar);
+          const price = tierPrice(x.type, rar);
+          const isSel = selection.kind === 'consumable' && selection.id === x.id;
+          const isTemp = x.duration === 'temporary' || x.duration === 'stage';
+          return `
+          <div class="card-tile rarity-${esc(rar)} ${isSel ? 'selected' : ''}" data-cons-id="${esc(x.id)}">
+            <div class="tile-head">
+              <span class="tile-name">${esc(x.name)}</span>
+              <span class="badge gold">${price} 金</span>
+            </div>
+            <div class="tile-id"><span style="color:${r.color};font-weight:700">${esc(rar)}</span> · ${esc(x.id)} · ${isTemp ? '臨時' : '永久'}</div>
+            <div class="tile-desc">${esc(x.description || '（尚無敘述）')}</div>
+            <div class="badges">
+              <span class="badge ${statusCls(x.status)}">${statusLabel(x.status)}</span>
+              <span class="badge flag">${isTemp ? '臨時' : '永久'}</span>
+              ${x.alchemyEncouraged ? '<span class="badge alc">鼓勵鍊成</span>' : ''}
+              ${(x.tags || []).map(t => `<span class="badge">#${esc(t)}</span>`).join('')}
+            </div>
+          </div>`;
+        }).join('')}</div>`;
+      }
+    }
+    wrap.innerHTML = html;
+    wrap.querySelectorAll('[data-cons-id]').forEach(el => {
+      el.onclick = () => { selection = { kind: 'consumable', id: el.dataset.consId }; renderCards(); renderConsumables(); renderInspector(); };
+    });
+  }
+
+  function raritySelectOptions(tierKey, current) {
+    return rarityKeys().map(k => {
+      const r = rarityInfo(k);
+      const p = tierPrice(tierKey, k);
+      return `<option value="${k}" ${current === k ? 'selected' : ''}>${esc(r.label)} — ${p} 金 (權重 ${r.baseWeight})</option>`;
+    }).join('');
+  }
+
+  function tagPickerHtml(selectedTags) {
+    const set = new Set(selectedTags || []);
+    return data.meta.tagPool.map(g => `
+      <div class="tag-group-row">
+        <div class="tag-group-label">${esc(g.label)}（${esc(g.weightHint || '')}）</div>
+        <div class="tag-chips">
+          ${g.tags.map(t => `<span class="tag-chip ${set.has(t)?'active':''}" data-pick-tag="${esc(t)}">#${esc(t)}</span>`).join('')}
+        </div>
+      </div>`).join('');
+  }
+
+  function cabinetGridHtml(item) {
+    const r = rarityInfo(item.rarity || 'N');
+    return data.meta.cabinets.map(cb => {
+      const w = item.cabinetWeights?.[cb.id] ?? 1;
+      const cls = w === 0 ? 'disabled' : w > 1 ? 'boosted' : '';
+      const effU = (r.baseWeight * w * (item.alchemyEncouraged ? 0.1 : 1)).toFixed(1);
+      const effD = (r.baseWeight * w * (item.alchemyEncouraged ? 0.5 : 1)).toFixed(1);
+      return `
+      <div class="cab-box ${cls}">
+        <div class="cab-top"><strong>${esc(cb.name)}</strong><span class="cab-sub">權重 ${item.alchemyEncouraged ? `${effU}/${effD}` : effU}</span></div>
+        <div class="cab-ctrl">
+          <input type="number" step="0.1" min="0" max="5" data-cab="${cb.id}" value="${w}">
+          <button class="quick-w" type="button" data-cab-set="${cb.id}" data-val="0">禁0</button>
+          <button class="quick-w" type="button" data-cab-set="${cb.id}" data-val="1">1</button>
+          <button class="quick-w" type="button" data-cab-set="${cb.id}" data-val="2">2</button>
+        </div>
+      </div>`;
+    }).join('');
+  }
+
+  function renderInspector() {
+    const body = $('inspBody');
+    if (selection.kind === 'card') {
+      const c = data?.cards.find(x => x.id === selection.id);
+      if (c) return renderCardEditor(c, body);
+    } else if (selection.kind === 'consumable') {
+      const x = data?.consumables.find(y => y.id === selection.id);
+      if (x) return renderConsumableEditor(x, body);
+    }
+    $('btnDupItem').style.display = 'none';
+    $('btnDelItem').style.display = 'none';
+    $('inspTitle').textContent = '編輯區';
+    body.innerHTML = '<div class="empty-state">點選右側任一張煉金卡或消耗卡進行編輯。</div>';
+  }
+
+  function bindCommonEditorControls(item, body, mark) {
+    $('eTagPicker').querySelectorAll('[data-pick-tag]').forEach(chip => {
+      chip.onclick = () => {
+        const tag = chip.dataset.pickTag;
+        item.tags = item.tags || [];
+        const idx = item.tags.indexOf(tag);
+        if (idx >= 0) item.tags.splice(idx, 1); else item.tags.push(tag);
+        mark(); renderInspector();
+      };
+    });
+    $('btnClearTags').onclick = () => { item.tags = []; mark(); renderInspector(); };
+
+    body.querySelectorAll('input[data-cab]').forEach(inp => {
+      inp.oninput = () => { item.cabinetWeights = item.cabinetWeights || {}; item.cabinetWeights[inp.dataset.cab] = Math.max(0, Number(inp.value) || 0); mark(); };
+    });
+    body.querySelectorAll('button[data-cab-set]').forEach(btn => {
+      btn.onclick = () => { item.cabinetWeights = item.cabinetWeights || {}; item.cabinetWeights[btn.dataset.cabSet] = Number(btn.dataset.val); mark(); renderInspector(); };
+    });
+    $('btnResetWeights').onclick = () => { item.cabinetWeights = {}; for (const cb of data.meta.cabinets) item.cabinetWeights[cb.id] = 1; mark(); renderInspector(); };
+  }
+
+  function renderCardEditor(c, body) {
+    $('btnDupItem').style.display = '';
+    $('btnDelItem').style.display = '';
+    $('inspTitle').textContent = `編輯煉金卡：${c.name}`;
+    const price = tierPrice('card', c.rarity);
+
+    body.innerHTML = `
+      <div class="form-row">
+        <label class="field">卡牌名稱<input id="eName" value="${esc(c.name)}"></label>
+        <label class="field">唯一 ID（snake_case）<input id="eId" value="${esc(c.id)}" style="font-family:Consolas,monospace"></label>
+      </div>
+      <div class="form-row">
+        <label class="field">稀有度（自動對應卡槽煉金卡固定價）
+          <select id="eRarity">${raritySelectOptions('card', c.rarity)}</select>
+        </label>
+        <label class="field">子分類
+          <select id="eCategory">${data.meta.categories.map(x => `<option value="${x.id}" ${c.category===x.id?'selected':''}>${esc(x.groupLabel)}｜${esc(x.label)}</option>`).join('')}</select>
+        </label>
+      </div>
+      <div class="form-row">
+        <label class="field">定案狀態
+          <select id="eStatus">
+            <option value="confirmed" ${c.status==='confirmed'?'selected':''}>已定案</option>
+            <option value="draft" ${(!c.status||c.status==='draft')?'selected':''}>草案</option>
+            <option value="todo" ${c.status==='todo'?'selected':''}>待補完</option>
+          </select>
+        </label>
+        <div class="field" style="justify-content:flex-end">
+          <span style="font-size:12px;color:var(--muted)">目前售價：<strong style="color:var(--brass)">${price} 金</strong>（於「⚙️ 稀有度與定價」統一調整）</span>
+        </div>
+      </div>
+
+      <div class="section-title">機制旗標</div>
+      <div class="check-group">
+        <label><input type="checkbox" id="eAlc" ${c.alchemyEncouraged?'checked':''}> 鼓勵鍊成 (未開0.1 / 已開0.5)</label>
+        <label><input type="checkbox" id="eBullet" ${c.isBullet?'checked':''}> 彈藥替換（互斥）</label>
+        <label><input type="checkbox" id="eFuse" ${c.isFuse?'checked':''}> 保險絲（即時防爆）</label>
+        <label><input type="checkbox" id="eScaling" ${c.isScaling?'checked':''}> 成長型（卸下保值）</label>
+      </div>
+
+      <label class="field">卡牌效果敘述<textarea id="eDesc">${esc(c.description || '')}</textarea></label>
+      <label class="field">升級／同卡精煉說明（refineNote）<textarea id="eRefine" style="min-height:52px">${esc(c.refineNote || '')}</textarea></label>
+
+      <div class="section-title">
+        <span>隱藏標籤選擇（已選 ${(c.tags||[]).length} 個，不顯示於前端 UI）</span>
+        <button class="btn sm" id="btnClearTags" type="button">清空標籤</button>
+      </div>
+      <div class="tag-picker" id="eTagPicker">${tagPickerHtml(c.tags)}</div>
+
+      <details class="collapsible">
+        <summary>事件鉤子（Event Hooks · 已選 ${(c.hooks||[]).length} 個，交由 AI 維護，點擊展開）</summary>
+        <div class="hook-grid" id="eHooks">
+          ${data.meta.hooks.map(h => `<label><input type="checkbox" value="${h}" ${(c.hooks||[]).includes(h)?'checked':''}> ${h}</label>`).join('')}
+        </div>
+      </details>
+
+      <div class="section-title">
+        <span>六大機台出沒倍率 (cabinet_weight)</span>
+        <button class="btn sm" id="btnResetWeights" type="button">全部重設 1.0</button>
+      </div>
+      <div class="cabinet-grid">${cabinetGridHtml(c)}</div>
+
+      <label class="field">結構化參數 (params JSON)
+        <textarea id="eParams" style="min-height:68px;font-family:Consolas,monospace;font-size:12px">${esc(JSON.stringify(c.params || {}, null, 2))}</textarea>
+        <span id="eParamsStatus" class="ok-text">JSON 格式正確</span>
+      </label>
+      <label class="field">設計備註（notes）<textarea id="eNotes" style="min-height:54px">${esc(c.notes || '')}</textarea></label>
+    `;
+
+    const mark = (list = true) => { setDirty(true); if (list) renderCards(); renderPool(); renderTagPool(); };
+    $('eName').oninput = e => { c.name = e.target.value; $('inspTitle').textContent = `編輯煉金卡：${c.name}`; mark(); renderRecipes(); };
+    $('eId').onchange = e => {
+      const next = e.target.value.trim();
+      if (!next) { e.target.value = c.id; return; }
+      if (next !== c.id && allAlchemyItems().some(x => x.id === next)) { toast('ID 已存在', true); e.target.value = c.id; return; }
+      const old = c.id; c.id = next; selection.id = next;
+      for (const rec of data.recipes) { rec.inputs = rec.inputs.map(id => id === old ? next : id); if (rec.output === old) rec.output = next; }
+      mark(); renderRecipes();
+    };
+    $('eRarity').onchange = e => { c.rarity = e.target.value; mark(); renderInspector(); };
+    $('eCategory').onchange = e => { c.category = e.target.value; mark(); };
+    $('eStatus').onchange = e => { c.status = e.target.value; mark(); };
+    $('eAlc').onchange = e => { c.alchemyEncouraged = e.target.checked; mark(); renderInspector(); renderRecipes(); };
+    $('eBullet').onchange = e => { c.isBullet = e.target.checked; mark(); };
+    $('eFuse').onchange = e => { c.isFuse = e.target.checked; mark(); };
+    $('eScaling').onchange = e => { c.isScaling = e.target.checked; mark(); };
+    $('eDesc').oninput = e => { c.description = e.target.value; mark(); };
+    $('eRefine').oninput = e => { c.refineNote = e.target.value; mark(false); };
+    $('eNotes').oninput = e => { c.notes = e.target.value; mark(false); };
+    $('eHooks').querySelectorAll('input[type="checkbox"]').forEach(chk => {
+      chk.onchange = () => { c.hooks = Array.from($('eHooks').querySelectorAll('input:checked')).map(x => x.value); mark(false); };
+    });
+    $('eParams').oninput = e => {
+      try { c.params = JSON.parse(e.target.value || '{}'); $('eParamsStatus').textContent = 'JSON 格式正確'; $('eParamsStatus').className = 'ok-text'; mark(false); }
+      catch (err) { $('eParamsStatus').textContent = 'JSON 語法錯誤：' + err.message; $('eParamsStatus').className = 'error-text'; }
+    };
+    bindCommonEditorControls(c, body, mark);
+  }
+
+  function renderConsumableEditor(x, body) {
+    $('btnDupItem').style.display = '';
+    $('btnDelItem').style.display = '';
+    $('inspTitle').textContent = `編輯消耗卡：${x.name}`;
+    const rar = x.rarity || 'N';
+    const price = tierPrice(x.type, rar);
+
+    body.innerHTML = `
+      <div class="form-row">
+        <label class="field">消耗卡名稱<input id="cName" value="${esc(x.name)}"></label>
+        <label class="field">唯一 ID（snake_case）<input id="cId" value="${esc(x.id)}" style="font-family:Consolas,monospace"></label>
+      </div>
+      <div class="form-row">
+        <label class="field">稀有度（自動對應${x.type==='potion'?'煉金藥水':'煉金零件'}固定價）
+          <select id="cRarity">${raritySelectOptions(x.type, rar)}</select>
+        </label>
+        <label class="field">消耗卡品類
+          <select id="cType">${data.meta.consumableTypes.map(t => `<option value="${t.id}" ${x.type===t.id?'selected':''}>${esc(t.label)}</option>`).join('')}</select>
+        </label>
+      </div>
+      <div class="form-row-3">
+        <label class="field">作用期限
+          <select id="cDur">
+            <option value="permanent" ${(x.duration!=='temporary'&&x.duration!=='stage')?'selected':''}>永久</option>
+            <option value="temporary" ${(x.duration==='temporary'||x.duration==='stage')?'selected':''}>臨時（僅限本關）</option>
+          </select>
+        </label>
+        <label class="field">定案狀態
+          <select id="cStatus">
+            <option value="confirmed" ${x.status==='confirmed'?'selected':''}>已定案</option>
+            <option value="draft" ${(!x.status||x.status==='draft')?'selected':''}>草案</option>
+            <option value="todo" ${x.status==='todo'?'selected':''}>待補完</option>
+          </select>
+        </label>
+        <div class="field" style="justify-content:flex-end">
+          <span style="font-size:12px;color:var(--muted)">固定價：<strong style="color:var(--brass)">${price} 金</strong></span>
+        </div>
+      </div>
+
+      <div class="check-group">
+        <label><input type="checkbox" id="cAlc" ${x.alchemyEncouraged?'checked':''}> 鼓勵鍊成 (未開0.1 / 已開0.5)</label>
+      </div>
+
+      <label class="field">效果敘述<textarea id="cDesc">${esc(x.description || '')}</textarea></label>
+
+      <div class="section-title">
+        <span>隱藏標籤選擇（已選 ${(x.tags||[]).length} 個，參與非配方鍊成關聯加權）</span>
+        <button class="btn sm" id="btnClearTags" type="button">清空標籤</button>
+      </div>
+      <div class="tag-picker" id="eTagPicker">${tagPickerHtml(x.tags)}</div>
+
+      <div class="section-title">
+        <span>六大機台出沒倍率 (cabinet_weight)</span>
+        <button class="btn sm" id="btnResetWeights" type="button">全部重設 1.0</button>
+      </div>
+      <div class="cabinet-grid">${cabinetGridHtml(x)}</div>
+
+      <label class="field">結構化參數 (params JSON)
+        <textarea id="cParams" style="min-height:68px;font-family:Consolas,monospace;font-size:12px">${esc(JSON.stringify(x.params || {}, null, 2))}</textarea>
+        <span id="cParamsStatus" class="ok-text">JSON 格式正確</span>
+      </label>
+      <label class="field">設計備註（notes）<textarea id="cNotes" style="min-height:54px">${esc(x.notes || '')}</textarea></label>
+    `;
+
+    const mark = (list = true) => { setDirty(true); if (list) renderConsumables(); renderPool(); renderTagPool(); };
+    $('cName').oninput = e => { x.name = e.target.value; $('inspTitle').textContent = `編輯消耗卡：${x.name}`; mark(); renderRecipes(); };
+    $('cId').onchange = e => {
+      const next = e.target.value.trim();
+      if (!next) { e.target.value = x.id; return; }
+      if (next !== x.id && allAlchemyItems().some(y => y.id === next)) { toast('ID 已存在', true); e.target.value = x.id; return; }
+      const old = x.id; x.id = next; selection.id = next;
+      for (const rec of data.recipes) { rec.inputs = rec.inputs.map(id => id === old ? next : id); if (rec.output === old) rec.output = next; }
+      mark(); renderRecipes();
+    };
+    $('cRarity').onchange = e => { x.rarity = e.target.value; mark(); renderInspector(); };
+    $('cType').onchange = e => { x.type = e.target.value; mark(); renderInspector(); renderRecipes(); };
+    $('cDur').onchange = e => { x.duration = e.target.value; mark(); };
+    $('cStatus').onchange = e => { x.status = e.target.value; mark(); };
+    $('cAlc').onchange = e => { x.alchemyEncouraged = e.target.checked; mark(); renderInspector(); renderRecipes(); };
+    $('cDesc').oninput = e => { x.description = e.target.value; mark(); };
+    $('cNotes').oninput = e => { x.notes = e.target.value; mark(false); };
+    $('cParams').oninput = e => {
+      try { x.params = JSON.parse(e.target.value || '{}'); $('cParamsStatus').textContent = 'JSON 格式正確'; $('cParamsStatus').className = 'ok-text'; mark(false); }
+      catch (err) { $('cParamsStatus').textContent = 'JSON 語法錯誤：' + err.message; $('cParamsStatus').className = 'error-text'; }
+    };
+    bindCommonEditorControls(x, body, mark);
+  }
+
+  function renderPricing() {
+    if (!data) return;
+    const keys = rarityKeys();
+    const tiers = Object.entries(data.meta.priceTiers);
+    $('pricingContainer').innerHTML = `
+      <div class="pool-group-box">
+        <div class="section-title" style="margin:0"><span>一、品類獨立固定價格梯度（單位：金彈）</span></div>
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>品類</th>
+              ${keys.map(k => `<th style="color:${rarityInfo(k).color}">${esc(rarityInfo(k).label)}</th>`).join('')}
+            </tr>
+          </thead>
+          <tbody>
+            ${tiers.map(([tKey, tVal]) => `
+              <tr>
+                <td><strong>${esc(tVal.label)}</strong> <span class="tile-id">(${esc(tKey)})</span></td>
+                ${keys.map(k => `
+                  <td><input type="number" min="0" step="1" style="width:72px" data-price-tier="${esc(tKey)}" data-price-rar="${k}" value="${tVal.prices[k] ?? 0}"></td>
+                `).join('')}
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      </div>
+
+      <div class="pool-group-box">
+        <div class="section-title" style="margin:0"><span>二、五階稀有度基礎權重與 LR 解鎖規格</span></div>
+        <table class="data-table">
+          <thead><tr><th>稀有度</th><th>基礎抽池權重 (base_weight)</th><th>解鎖門檻說明</th></tr></thead>
+          <tbody>
+            ${keys.map(k => {
+              const r = rarityInfo(k);
+              return `
+              <tr>
+                <td><strong style="color:${r.color}">${esc(r.label)}</strong></td>
+                <td><input type="number" min="0" step="1" style="width:90px" data-rar-weight="${k}" value="${r.baseWeight}"></td>
+                <td><input type="text" style="width:100%" data-rar-note="${k}" value="${esc(r.unlockNote || '')}" placeholder="無特殊解鎖條件"></td>
+              </tr>`;
+            }).join('')}
+          </tbody>
+        </table>
+      </div>
+    `;
+
+    $('pricingContainer').querySelectorAll('[data-price-tier]').forEach(inp => {
+      inp.oninput = () => {
+        data.meta.priceTiers[inp.dataset.priceTier].prices[inp.dataset.priceRar] = Math.max(0, Number(inp.value) || 0);
+        setDirty(true);
+        populateFilterOptions();
+        renderCards();
+        renderConsumables();
+        renderInspector();
+      };
+    });
+    $('pricingContainer').querySelectorAll('[data-rar-weight]').forEach(inp => {
+      inp.oninput = () => {
+        data.meta.rarities[inp.dataset.rarWeight].baseWeight = Math.max(0, Number(inp.value) || 0);
+        setDirty(true);
+        renderInspector();
+        renderPool();
+      };
+    });
+    $('pricingContainer').querySelectorAll('[data-rar-note]').forEach(inp => {
+      inp.oninput = () => {
+        data.meta.rarities[inp.dataset.rarNote].unlockNote = inp.value;
+        setDirty(true);
+      };
+    });
+  }
+
+  function renderTagPool() {
+    if (!data) return;
+    const usage = new Map();
+    for (const item of [...data.cards, ...data.consumables]) {
+      for (const t of (item.tags || [])) usage.set(t, (usage.get(t) || 0) + 1);
+    }
+    const wrap = $('tagPoolContainer');
+    wrap.innerHTML = data.meta.tagPool.map((g, gIdx) => `
+      <div class="pool-group-box">
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+          <strong style="color:var(--brass);font-size:14px">${esc(g.label)}</strong>
+          <span class="badge">${esc(g.weightHint || '')}</span>
+          <span style="font-size:12px;color:var(--muted)">共 ${g.tags.length} 個標籤</span>
+          <div class="spacer"></div>
+          <input data-add-tag-input="${gIdx}" placeholder="輸入新標籤（免打#）" style="background:var(--bg);border:1px solid var(--border);border-radius:6px;padding:4px 8px;font-size:12.5px;width:170px">
+          <button class="btn sm primary" data-add-tag-btn="${gIdx}">＋ 新增</button>
+        </div>
+        <div class="tag-chips">
+          ${g.tags.map((t, tIdx) => `
+            <span class="pool-tag-item">
+              <span>#${esc(t)}</span>
+              <span class="cnt">(${usage.get(t) || 0}張)</span>
+              <button title="刪除標籤" data-del-tag="${gIdx}:${tIdx}">×</button>
+            </span>`).join('')}
+        </div>
+      </div>
+    `).join('');
+
+    wrap.querySelectorAll('[data-add-tag-btn]').forEach(btn => {
+      const gIdx = Number(btn.dataset.addTagBtn);
+      const add = () => {
+        const inp = wrap.querySelector(`[data-add-tag-input="${gIdx}"]`);
+        const val = inp.value.trim().replace(/^#/, '');
+        if (!val) return;
+        if (data.meta.tagPool.flatMap(g => g.tags).includes(val)) { toast(`標籤 #${val} 已存在`, true); return; }
+        data.meta.tagPool[gIdx].tags.push(val);
+        setDirty(true); renderAll(); toast(`已新增標籤 #${val}`);
+      };
+      btn.onclick = add;
+      wrap.querySelector(`[data-add-tag-input="${gIdx}"]`).addEventListener('keydown', e => { if (e.key === 'Enter') add(); });
+    });
+    wrap.querySelectorAll('[data-del-tag]').forEach(btn => {
+      btn.onclick = () => {
+        const [gIdx, tIdx] = btn.dataset.delTag.split(':').map(Number);
+        const tag = data.meta.tagPool[gIdx].tags[tIdx];
+        const used = usage.get(tag) || 0;
+        if (!confirm(used > 0 ? `確定刪除 #${tag}？並從 ${used} 張卡牌移除？` : `確定從標籤池刪除 #${tag}？`)) return;
+        data.meta.tagPool[gIdx].tags.splice(tIdx, 1);
+        for (const item of [...data.cards, ...data.consumables]) {
+          if (item.tags) item.tags = item.tags.filter(t => t !== tag);
+        }
+        setDirty(true); renderAll();
+      };
+    });
+  }
+
+  function renderRecipes() {
+    if (!data) return;
+    const wrap = $('recipesContainer');
+    const items = allAlchemyItems();
+    const itemMap = new Map(items.map(x => [x.id, x]));
+    const recipeOutputs = new Set(data.recipes.map(r => r.output));
+    const missingAlc = items.filter(x => x.alchemyEncouraged && !recipeOutputs.has(x.id));
+
+    const optGroup = (label, list, selected) =>
+      `<optgroup label="${esc(label)}">${list.map(x => `<option value="${esc(x.id)}" ${x.id===selected?'selected':''}>[${x.rarity}] ${esc(x.name)} (${esc(x.id)})</option>`).join('')}</optgroup>`;
+    const opts = selected =>
+      optGroup('卡槽煉金卡', items.filter(x => x.group === 'card'), selected) +
+      optGroup('煉金零件（含元素石）', items.filter(x => x.group === 'part'), selected) +
+      optGroup('煉金藥水', items.filter(x => x.group === 'potion'), selected);
+
+    let html = '';
+    if (missingAlc.length) {
+      html += `<div class="alert-box">⚠️ 以下標記為「鼓勵鍊成」的卡牌尚未設定指定配方：<strong>${missingAlc.map(x => esc(x.name)).join('、')}</strong></div>`;
+    }
+    if (!data.recipes.length) {
+      html += '<div class="empty-state">尚未建立任何指定配方。</div>';
+    } else {
+      html += data.recipes.map((r, idx) => {
+        const bad = !itemMap.has(r.inputs[0]) || !itemMap.has(r.inputs[1]) || !itemMap.has(r.output);
+        const sameIn = r.inputs[0] && r.inputs[0] === r.inputs[1];
+        return `
+        <div class="recipe-card" data-ridx="${idx}">
+          <div class="recipe-row">
+            <select data-rfield="in0">${opts(r.inputs[0])}</select>
+            <span class="arrow">＋</span>
+            <select data-rfield="in1">${opts(r.inputs[1])}</select>
+            <span class="arrow">➜</span>
+            <select data-rfield="out">${opts(r.output)}</select>
+            <div class="spacer"></div>
+            <button class="btn sm danger" data-rdel="${idx}">刪除</button>
+          </div>
+          ${bad ? '<div class="error-text">⚠️ 包含不存在的卡牌 ID</div>' : ''}
+          ${sameIn ? '<div class="error-text">⚠️ 兩張素材相同屬同卡精煉，無須列於此表</div>' : ''}
+          <input data-rfield="notes" value="${esc(r.notes || '')}" placeholder="配方備註..." style="background:var(--bg);border:1px solid var(--border);border-radius:6px;padding:5px 8px;font-size:12.5px">
+        </div>`;
+      }).join('');
+    }
+    wrap.innerHTML = html;
+    wrap.querySelectorAll('.recipe-card').forEach(el => {
+      const idx = Number(el.dataset.ridx);
+      const r = data.recipes[idx];
+      el.querySelector('[data-rfield="in0"]').onchange = e => { r.inputs[0] = e.target.value; setDirty(true); renderRecipes(); };
+      el.querySelector('[data-rfield="in1"]').onchange = e => { r.inputs[1] = e.target.value; setDirty(true); renderRecipes(); };
+      el.querySelector('[data-rfield="out"]').onchange = e => { r.output = e.target.value; setDirty(true); renderRecipes(); };
+      el.querySelector('[data-rfield="notes"]').oninput = e => { r.notes = e.target.value; setDirty(true); };
+      el.querySelector('[data-rdel]').onclick = () => { data.recipes.splice(idx, 1); setDirty(true); renderAll(); };
+    });
+  }
+
+  function renderPool() {
+    if (!data) return;
+    const pKind = $('poolKind').value;
+    const cabId = $('poolCabinet').value || data.meta.cabinets[0].id;
+    const disc = $('poolDiscovery').value === 'discovered';
+    const includeLR = $('poolIncludeLR').checked;
+
+    const source = pKind === 'card'
+      ? data.cards.map(c => ({ item: c, kind: 'card' }))
+      : data.consumables.filter(x => x.type === pKind).map(x => ({ item: x, kind: 'consumable' }));
+
+    const rows = source.map(({ item, kind }) => {
+      const rar = item.rarity || 'N';
+      const base = rarityInfo(rar).baseWeight;
+      const cw = item.cabinetWeights?.[cabId] ?? 1;
+      const dm = item.alchemyEncouraged ? (disc ? 0.5 : 0.1) : 1;
+      const lockedLR = rar === 'LR' && !includeLR;
+      const finalW = lockedLR ? 0 : base * cw * dm;
+      return { item, kind, rar, base, cw, dm, lockedLR, finalW };
+    });
+    const totalW = rows.reduce((s, x) => s + x.finalW, 0);
+    const active = rows.filter(x => x.finalW > 0).sort((a, b) => b.finalW - a.finalW);
+    const banned = rows.filter(x => x.cw === 0);
+    const rTotals = {};
+    for (const x of active) rTotals[x.rar] = (rTotals[x.rar] || 0) + x.finalW;
+
+    $('poolContainer').innerHTML = `
+      <div class="stats-strip">
+        <div class="stat-card"><div class="stat-label">有效卡數</div><div class="stat-val">${active.length} / ${rows.length}</div></div>
+        <div class="stat-card"><div class="stat-label">總權重</div><div class="stat-val">${totalW.toFixed(1)}</div></div>
+        ${rarityKeys().map(k => {
+          const r = rarityInfo(k);
+          return `<div class="stat-card"><div class="stat-label" style="color:${r.color}">${k}</div><div class="stat-val" style="color:${r.color}">${totalW ? ((rTotals[k]||0)/totalW*100).toFixed(1) : '0.0'}%</div></div>`;
+        }).join('')}
+      </div>
+      ${banned.length ? `<div class="alert-box">🚫 本機台已移出（cabinet_weight = 0）：<strong>${banned.map(x => esc(x.item.name)).join('、')}</strong></div>` : ''}
+      <table class="data-table">
+        <thead><tr><th>卡牌</th><th>稀有度</th><th>固定價</th><th>基礎</th><th>機台</th><th>圖鑑</th><th>最終權重</th><th>單抽機率</th></tr></thead>
+        <tbody>
+          ${active.map(x => {
+            const pct = totalW ? (x.finalW / totalW * 100) : 0;
+            const r = rarityInfo(x.rar);
+            return `<tr style="cursor:pointer" data-jump-kind="${x.kind}" data-jump-id="${esc(x.item.id)}">
+              <td><strong>${esc(x.item.name)}</strong> <span class="tile-id">${esc(x.item.id)}</span></td>
+              <td style="color:${r.color};font-weight:700">${x.rar}</td>
+              <td style="color:var(--brass)">${tierPrice(pKind, x.rar)}金</td>
+              <td>${x.base}</td>
+              <td style="color:${x.cw>1?'var(--ok)':'var(--text)'}">×${x.cw}</td>
+              <td style="color:${x.dm<1?'#e29cff':'var(--muted)'}">×${x.dm}</td>
+              <td><strong>${x.finalW.toFixed(1)}</strong></td>
+              <td><span class="bar-wrap"><span class="bar-fill" style="width:${Math.min(100, pct*4)}%"></span></span>${pct.toFixed(2)}%</td>
+            </tr>`;
+          }).join('')}
+        </tbody>
+      </table>`;
+    $('poolContainer').querySelectorAll('[data-jump-id]').forEach(el => {
+      el.onclick = () => { selection = { kind: el.dataset.jumpKind, id: el.dataset.jumpId }; renderInspector(); };
+    });
+  }
+
+  async function saveData() {
+    if (!data) return;
+    data.meta.updatedAt = new Date().toISOString().slice(0, 10);
+    const jsonText = JSON.stringify(data, null, 2) + '\n';
+    if (serverMode) {
+      try {
+        const res = await fetch('/api/cards', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: jsonText });
+        const j = await res.json();
+        if (!res.ok || !j.ok) throw new Error(j.error || 'HTTP ' + res.status);
+        setDirty(false); toast('已儲存至 data/cards.json');
+      } catch (e) { toast('儲存失敗：' + e.message, true); }
+      return;
+    }
+    if (fileHandle) {
+      try {
+        const w = await fileHandle.createWritable(); await w.write(jsonText); await w.close();
+        setDirty(false); toast('已直接寫回 cards.json');
+      } catch (e) { toast('寫入失敗：' + e.message, true); }
+      return;
+    }
+    exportJson(jsonText);
+  }
+
+  function exportJson(jsonText) {
+    if (!data) return;
+    const blob = new Blob([jsonText || (JSON.stringify(data, null, 2) + '\n')], { type: 'application/json;charset=utf-8' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'cards.json'; a.click();
+    URL.revokeObjectURL(a.href); toast('已下載 cards.json');
+  }
+
+  async function reloadData() {
+    if (dirty && !confirm('有尚未儲存的修改，確定重新載入並覆蓋嗎？')) return;
+    if (serverMode) {
+      const res = await fetch('/api/cards', { cache: 'no-store' });
+      data = await res.json(); onDataLoaded(); toast('已重新載入最新 data/cards.json');
+    } else if (fileHandle) {
+      const f = await fileHandle.getFile(); data = JSON.parse(await f.text()); onDataLoaded(); toast('已重新載入');
+    } else openLocalFile();
+  }
+
+  async function openLocalFile() {
+    if (window.showOpenFilePicker) {
+      try {
+        const [handle] = await window.showOpenFilePicker({ types: [{ description: 'JSON', accept: { 'application/json': ['.json'] } }] });
+        fileHandle = handle; const f = await handle.getFile(); data = JSON.parse(await f.text());
+        setConn('ok', '已掛載本機檔案（可直接寫回）'); onDataLoaded(); toast('已開啟 ' + f.name);
+      } catch (e) { if (e.name !== 'AbortError') toast('開啟失敗：' + e.message, true); }
+    } else {
+      const inp = document.createElement('input');
+      inp.type = 'file'; inp.accept = '.json';
+      inp.onchange = async () => {
+        const f = inp.files[0]; if (!f) return;
+        data = JSON.parse(await f.text());
+        onDataLoaded(); toast('已匯入 ' + f.name + '（儲存時將下載新檔）');
+      };
+      inp.click();
+    }
+  }
+
+  function defaultWeights() {
+    const w = {}; for (const cb of data.meta.cabinets) w[cb.id] = 1; return w;
+  }
+
+  function addNewCard(cloneFrom = null) {
+    if (!data) return;
+    let n = data.cards.length + 1;
+    while (allAlchemyItems().some(c => c.id === 'new_card_' + n)) n++;
+    const card = cloneFrom ? JSON.parse(JSON.stringify(cloneFrom)) : {
+      id: 'new_card_' + n, name: '新煉金卡 ' + n, rarity: 'N', category: 'hardware',
+      tags: [], alchemyEncouraged: false, isBullet: false, isFuse: false, isScaling: false,
+      hooks: ['onSlotScore'], description: '', refineNote: '', params: {}, cabinetWeights: defaultWeights(), status: 'draft', notes: ''
+    };
+    if (cloneFrom) { card.id = cloneFrom.id + '_copy_' + n; card.name = cloneFrom.name + ' (複製)'; }
+    data.cards.unshift(card);
+    selection = { kind: 'card', id: card.id };
+    setDirty(true); switchTab('cards'); renderAll(); $('eName')?.focus();
+  }
+
+  function addNewConsumable(cloneFrom = null) {
+    if (!data) return;
+    let n = data.consumables.length + 1;
+    while (allAlchemyItems().some(c => c.id === 'new_item_' + n)) n++;
+    const item = cloneFrom ? JSON.parse(JSON.stringify(cloneFrom)) : {
+      id: 'new_item_' + n, name: '新消耗卡 ' + n, type: 'potion', rarity: 'N', duration: 'permanent',
+      tags: [], alchemyEncouraged: false, description: '', params: {}, cabinetWeights: defaultWeights(), status: 'draft', notes: ''
+    };
+    if (cloneFrom) { item.id = cloneFrom.id + '_copy_' + n; item.name = cloneFrom.name + ' (複製)'; }
+    data.consumables.push(item);
+    selection = { kind: 'consumable', id: item.id };
+    setDirty(true); switchTab('consumables'); renderAll(); $('cName')?.focus();
+  }
+
+  function switchTab(name) {
+    document.querySelectorAll('nav.tabs button').forEach(b => b.classList.toggle('active', b.dataset.tab === name));
+    ['cards', 'consumables', 'recipes', 'pricing', 'tags', 'pool'].forEach(t => $('tab-' + t).style.display = t === name ? 'flex' : 'none');
+  }
+
+  function bindEvents() {
+    document.querySelectorAll('nav.tabs button').forEach(b => b.onclick = () => switchTab(b.dataset.tab));
+    ['fSearch', 'fGroup', 'fCategory', 'fRarity', 'fStatus', 'fFlag', 'fCabMode'].forEach(id => {
+      $(id).addEventListener('input', renderCards);
+      $(id).addEventListener('change', renderCards);
+    });
+    $('fCabinet').onchange = () => { $('fCabMode').style.display = $('fCabinet').value ? '' : 'none'; renderCards(); };
+    $('fConsType').onchange = renderConsumables;
+    $('fConsRarity').onchange = renderConsumables;
+    $('btnToggleView').onclick = () => {
+      viewMode = viewMode === 'grid' ? 'table' : 'grid';
+      $('btnToggleView').textContent = viewMode === 'grid' ? '切換表格檢視' : '切換卡片檢視';
+      renderCards();
+    };
+    $('btnSave').onclick = saveData;
+    $('btnReload').onclick = reloadData;
+    $('btnExport').onclick = () => exportJson();
+    $('btnOpenFile').onclick = openLocalFile;
+    $('btnAddCard').onclick = () => addNewCard();
+    $('btnAddConsumable').onclick = () => addNewConsumable();
+    $('btnDupItem').onclick = () => {
+      if (selection.kind === 'card') { const c = data.cards.find(x => x.id === selection.id); if (c) addNewCard(c); }
+      else if (selection.kind === 'consumable') { const x = data.consumables.find(y => y.id === selection.id); if (x) addNewConsumable(x); }
+    };
+    $('btnDelItem').onclick = () => {
+      if (selection.kind === 'card') {
+        const i = data.cards.findIndex(x => x.id === selection.id);
+        if (i < 0 || !confirm(`確定刪除煉金卡「${data.cards[i].name}」？`)) return;
+        data.cards.splice(i, 1);
+        selection = data.cards.length ? { kind: 'card', id: data.cards[0].id } : { kind: null, id: null };
+      } else if (selection.kind === 'consumable') {
+        const i = data.consumables.findIndex(x => x.id === selection.id);
+        if (i < 0 || !confirm(`確定刪除消耗卡「${data.consumables[i].name}」？`)) return;
+        data.consumables.splice(i, 1);
+        selection = data.consumables.length ? { kind: 'consumable', id: data.consumables[0].id } : { kind: null, id: null };
+      }
+      setDirty(true); renderAll();
+    };
+    $('btnAddRecipe').onclick = () => {
+      const items = allAlchemyItems();
+      if (items.length < 2) return;
+      data.recipes.push({ id: 'recipe_' + Date.now(), inputs: [items[0].id, items[1].id], output: items[0].id, notes: '' });
+      setDirty(true); renderAll();
+    };
+    ['poolKind', 'poolCabinet', 'poolDiscovery', 'poolIncludeLR'].forEach(id => $(id).onchange = renderPool);
+
+    // Quick-reference modal
+    const refData = {
+      cabinets: {
+        note: '六大「大業」機台塗裝：決定盤面配置、狂熱規則模組與商店抽卡 cabinet_weight。',
+        items: [
+          { title: '1. 原質（Prima Materia）', sub: '黃銅鍋爐偶｜經典蒸氣龐克', desc: '20 鉛彈、5 卡槽、標準 5 個五行化合槽（大槽）盤面、右側單蒸氣閥門與標準狂熱規則。' },
+          { title: '2. 黑化（Nigredo）', sub: '黑煙鴉醫（烏鴉）｜焦黑鑄鐵・爐鐵紅橘', desc: '加大轉化熔爐爐心；左右兩側皆設獨立蒸氣閥門；狂熱直接全盤分流為 10 半槽，固定出現 2 個爆爐口（移除《分流鍊成陣》等衝突卡）。' },
+          { title: '3. 白化（Albedo）', sub: '瓷偶修女（天鵝）｜優雅流線・亮銀', desc: '卡槽 -1 格（共 4 格）、盤面無蒸氣閥門（移除閥門類卡與《閥門鏽死》）；正面補償特色待補充。' },
+          { title: '4. 黃化（Citrinitas）', sub: '太陽君主（獅子）｜亮鍍金・琥珀黃', desc: '起始鉛彈 -5 顆（15 顆），投料進熔爐吐出金彈 +1（預設吐 4 顆）；商店物價與關卡金彈獎勵皆提高。' },
+          { title: '5. 紅化（Rubedo）', sub: '赤紅賢者（鳳凰）｜紅銅・暗紅寶石', desc: '取消每關保底 1 顆機台內賢者之石（初始 0/3，仍可累積至 3）；開局不發 1 顆機台外賢者石，改發 1 張《禁忌賢者石》至背包（不強制裝備）。' },
+          { title: '6. 終局（Ouroboros）', sub: '銜尾蛇｜原質機械＋以太流光', desc: '循環爐心規則：狂熱維持中央熔爐開啟，風險槽特化為《廢料口 scrap_slot》；進熔爐下波球 +1、落廢料口／歸零槽 -1，歸 0 才觸發爆爐判定；元素共鳴可擴大狂熱期熔爐；移出爆爐口鄰槽幾何卡；關卡目標分數較高。' }
+        ]
+      },
+      pressure: {
+        note: '壓力等級 Tier 1～6 逐級疊加，視覺直接呈現於右下發射拉桿上（數值統一置於 tuning.js 調參）。',
+        items: [
+          { title: 'Tier 1 — 常壓', sub: '基礎標準難度', desc: '無額外懲罰。' },
+          { title: 'Tier 2 — 增壓', sub: '經濟緊縮', desc: '通關固定金彈獎勵減半（無條件捨去）。' },
+          { title: 'Tier 3 — 高溫', sub: '分數門檻提升', desc: '所有關卡目標分數與 Boss HP ×1.2。' },
+          { title: 'Tier 4 — 鍊化', sub: '投料減量', desc: '每關起始鉛彈減少 2 顆。' },
+          { title: 'Tier 5 — 臨界', sub: '易碎基因系統', desc: '出現卡牌 30% 機率附帶「易碎」邊框；裝備完成該關結算有 30% 損毀消失；卡牌鍊成／精煉採基因遺傳：無+無 0%／有+無 50%／有+有 100%。' },
+          { title: 'Tier 6 — 超載', sub: '分數門檻疊乘', desc: '所有關卡目標分數與 Boss HP 再 ×1.5（與 Tier 3 乘算疊加，累計 ×1.8）。' }
+        ]
+      },
+      mid: {
+        note: '出現於 Ante 1-3、2-3、3-3、4-3（小小中×4），於進關前商店顯示；刷新消耗機台外賢者石數列：2, 3, 4, 5, 6, 7...',
+        items: [
+          { title: '1. 狂熱試煉', sub: 'must_fever', desc: '本關強制需要進入鍊成狂熱才算通關。' },
+          { title: '2. 閥門鏽死', sub: 'rusty_valve', desc: '本關蒸氣閥門不會打開（白化移出抽池；優先級低於卡牌永久開啟效果如滿級《閥門工匠》）。' },
+          { title: '3. 爐口收縮', sub: 'narrow_furnace', desc: '本關熔爐基礎捕獲半徑 ×0.9。' },
+          { title: '4. 配給縮減', sub: 'reduced_ration', desc: '本關起始鉛彈減少 3 顆。' },
+          { title: '5. 降溫運行', sub: 'cool_down', desc: '本關鍊成狂熱波次倍率基數 (wave_base) 降至 1.05。' },
+          { title: '6. 煉金耗損', sub: 'alchemy_loss', desc: '本關需每 15 顆金彈落槽才產出 1 顆機台內賢者之石。' },
+          { title: '7. 低效配方', sub: 'inefficient_recipe', desc: '本關投料階段進熔爐產出的金彈數量 -1（最低保底 1 顆，不會扣至 0）。' },
+          { title: '8. 鍊成封印', sub: 'sealed_slot', desc: '本關從全部卡槽（含空槽）中隨機封印 1 格卡片效果（進關後揭曉；被封卡槽禁止拖動）。' },
+          { title: '9. 禁忌賢者', sub: 'forbidden_sage', desc: '本關附加一次《禁忌賢者石》裝備效果（不佔卡槽；適用排他與複數疊加規則）。' }
+        ]
+      },
+      boss: {
+        note: '出現於第 15 關 Ante 5-3 尾關最終 Boss（暫定：黃銅鍋爐偶，HP 40,000；裝甲減傷與 1 HP 鎖血獨立判定：P3 解鎖、無護甲提早於 P2 解鎖）；刷新數列：3, 4, 6, 7, 9, 10...',
+        items: [
+          { title: '1. 爐口收縮（大）', sub: 'narrow_furnace_large', desc: '本關熔爐基礎捕獲半徑 ×0.8。' },
+          { title: '2. 雙重爆爐', sub: 'double_burst', desc: '鍊成狂熱盤面額外增加 1 個爆爐口（於終局機台特化為《雙重廢料口》）。' },
+          { title: '3. 低溫運行', sub: 'cryo_run', desc: '鍊成狂熱不乘波次倍率（wave_mult 鎖定 1.0），且風險槽每波必緊鄰大獎槽。' },
+          { title: '4. 賢者凝視', sub: 'sage_gaze', desc: '催化階段禁止額外投入機台外庫存賢者石，但投料階段取消機台內產石上限（stage_red_stone_cap 解除）。' },
+          { title: '5. 吞金爐心', sub: 'gold_devourer', desc: '投料階段進入轉化熔爐時不再吐出金彈。' },
+          { title: '6. 無效鍊成', sub: 'null_alchemy', desc: '兩側化合槽（土／火化合槽，即半槽 0,1,8,9）效果全面歸零：強制 0 分、不產金彈／賢者石貨幣、不阻擋大化合槽但不計入累計落珠數；終局機台狂熱落入額外判定球數 -1。' },
+          { title: '7. 強化裝甲', sub: 'reinforced_armor', desc: '本關 Boss 初始改為 2 層裝甲（須進入熔爐 2 次才完全破甲）；2 層裝甲期間傷害只剩 0.5×，破除 1 層後降為 0.8×（進入 P3 即解鎖鎖血，無護甲則提早於 P2 解鎖）。' }
+        ]
+      }
+    };
+
+    function openRefModal(tabKey) {
+      const m = $('refModal');
+      m.classList.add('open');
+      m.querySelectorAll('[data-ref-tab]').forEach(b => b.classList.toggle('active', b.dataset.refTab === tabKey));
+      const d = refData[tabKey];
+      $('refModalBody').innerHTML = `
+        <div class="alert-box" style="margin-bottom:12px">${esc(d.note)}</div>
+        <div class="ref-grid">
+          ${d.items.map(it => `
+            <div class="ref-card">
+              <div class="ref-card-title"><span>${esc(it.title)}</span></div>
+              <div class="ref-card-sub">${esc(it.sub)}</div>
+              <div class="ref-card-desc">${esc(it.desc)}</div>
+            </div>`).join('')}
+        </div>`;
+    }
+    document.querySelectorAll('[data-ref]').forEach(b => b.onclick = () => openRefModal(b.dataset.ref));
+    document.querySelectorAll('[data-ref-tab]').forEach(b => b.onclick = () => openRefModal(b.dataset.refTab));
+    $('btnCloseRef').onclick = () => $('refModal').classList.remove('open');
+    $('refModal').onclick = e => { if (e.target === $('refModal')) $('refModal').classList.remove('open'); };
+
+    window.addEventListener('keydown', e => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); saveData(); }
+      if (e.key === 'Escape') $('refModal').classList.remove('open');
+    });
+    window.addEventListener('beforeunload', e => { if (dirty) { e.preventDefault(); e.returnValue = ''; } });
+  }
+
+  init();
+})();
+</script>
+</body>
+</html>
