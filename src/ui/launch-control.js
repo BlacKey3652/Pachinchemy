@@ -29,10 +29,18 @@ export function createLaunchControl({
     dragLockUntil: 0
   };
 
-  function getMaxTravelPx() {
+  function getPowerMaxPullPx() {
     const dockH = dock.offsetHeight || 184;
     // Slightly raised 100% pull distance so thumbs don't need to reach the very bottom edge
     return Math.round(Math.min(118, Math.max(92, dockH * 0.66)));
+  }
+
+  function getVisualMaxPullPx(powerMax) {
+    const dockH = dock.offsetHeight || 184;
+    const knobH = knob.offsetHeight || 26;
+    const safeBot = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--safe-bottom-pad')) || 0;
+    // Knob continues tracking finger smoothly all the way to bottom of dock (power stays locked at 100%)
+    return Math.max(powerMax, Math.round(dockH - knobH - Math.max(4, safeBot * 0.4)));
   }
 
   function updateKnobVisual() {
@@ -92,12 +100,14 @@ export function createLaunchControl({
 
       const scale = getPhoneScale() || 1;
       const belowPx = Math.max(0, (e.clientY - restKnobY) / scale);
-      const maxPull = getMaxTravelPx();
-      rodMaxPx = Math.round(maxPull * 0.44);
+      const powerMaxPull = getPowerMaxPullPx();
+      const visualMaxPull = getVisualMaxPullPx(powerMaxPull);
+      rodMaxPx = Math.round(powerMaxPull * 0.44);
       state.rodMaxPx = rodMaxPx;
-      const pullPx = Math.min(maxPull, belowPx);
-      const u = pullPx / maxPull;
-      // Elastic progressive curve: at rodMaxPx (44% travel) power is ~36% (< 50%).
+      const pullPx = Math.min(visualMaxPull, belowPx);
+      const u = Math.min(1, pullPx / powerMaxPull);
+      // Elastic progressive curve: at rodMaxPx (44% of powerMaxPull) power is ~36% (< 50%),
+      // reaching 100% comfortably at powerMaxPull while knob can still be pulled to dock bottom.
       const power = Math.round((0.68 * u + 0.32 * u * u) * 100);
       const overRod = pullPx > rodMaxPx;
 

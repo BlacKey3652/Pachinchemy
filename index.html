@@ -113,8 +113,14 @@
             <div class="bsb-right" id="bsbRight"></div>
           </div>
 
-          <!-- Playfield Top-Right Menu Button (mirrors left Phase Emblem vertically; hides when drawer opens) -->
-          <button class="playfield-menu-btn" id="btnHudMenu" type="button" title="選單與測試除錯">☰</button>
+          <!-- Playfield Top-Right Menu Button (borderless bold 3-bar icon; visible whenever board is shown) -->
+          <button class="playfield-menu-btn" id="btnHudMenu" type="button" title="選單與測試除錯" aria-label="選單">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <line x1="3.5" y1="6" x2="20.5" y2="6"/>
+              <line x1="3.5" y1="12" x2="20.5" y2="12"/>
+              <line x1="3.5" y1="18" x2="20.5" y2="18"/>
+            </svg>
+          </button>
 
           <!-- Unified Vertical Cabinet Slider -->
           <div class="cabinet-slider" id="cabinetSlider">
@@ -127,10 +133,10 @@
                 <span class="pause-badge" id="pauseBadge">⏸ 已暫停</span>
                 <button class="skip-btn" id="btnSkip" type="button">⏩ Skip</button>
                 <div class="plunger-hit-zone hidden" id="plungerHitZone"></div>
-                <div class="target-banner" id="targetBanner">
-                  <span>👁 預覽盤面（原質機台）</span>
-                  <button class="target-cancel" id="btnCancelTarget" type="button">返回商店</button>
-                </div>
+                <!-- 未來進入盤面修改模式（如安裝零件）時此預覽覆蓋層會隱藏，改由修改確認完成後自動跳回商店 -->
+                <button class="preview-return-zone" id="previewReturnZone" type="button" aria-label="預覽盤面，點擊返回商店">
+                  <span class="preview-return-pill">👁 預覽盤面（原質機台）｜<strong>▲ 返回商店</strong></span>
+                </button>
               </div>
             </div>
 

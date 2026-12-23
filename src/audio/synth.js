@@ -162,8 +162,17 @@ export function createSynth() {
       noiseBurst({ duration: 0.25, gain: 0.18, cutoff: 950 });
       tone({ type: 'sawtooth', freq: 185, endFreq: 65, duration: 0.29, gain: 0.17 });
     },
-    bossHit() {
-      tone({ type: 'square', freq: 155, endFreq: 72, duration: 0.09, gain: 0.095 });
+    bossHit(tier = 1) {
+      if (tier >= 3) {
+        noiseBurst({ duration: 0.16, gain: 0.14, cutoff: 1450 });
+        tone({ type: 'sawtooth', freq: 135, endFreq: 48, duration: 0.18, gain: 0.14 });
+        tone({ type: 'triangle', freq: 290, endFreq: 95, duration: 0.14, gain: 0.09, delay: 0.01 });
+      } else if (tier === 2) {
+        tone({ type: 'square', freq: 165, endFreq: 64, duration: 0.13, gain: 0.115 });
+        tone({ type: 'triangle', freq: 340, endFreq: 140, duration: 0.1, gain: 0.07 });
+      } else {
+        tone({ type: 'square', freq: 155, endFreq: 72, duration: 0.09, gain: 0.095 });
+      }
     },
     armorBreak() {
       noiseBurst({ duration: 0.28, gain: 0.2, cutoff: 2200 });

@@ -36,6 +36,8 @@ const haptics = createHaptics();
 let stage = null;
 let drawerOpen = true; // Buy phase defaults to Shop open
 let pausedByDrawer = false;
+let pausedByCutIn = false;
+let isBoardModifyMode = false; // Reserved: future board-editing mode hides #previewReturnZone & auto-returns to Shop on confirm
 let fast2x = false;
 let toastTimer = null;
 let walletPinTimer = null;
@@ -97,9 +99,11 @@ const hud = createHudController({
 const statusBar = createStatusBarController({ getPhoneDims });
 
 const effects = createEffects({
-  onBossBeamHit: (dmg) => {
-    hud.applyVisualBossDamage(dmg);
-    synth.bossHit();
+  onBossBeamHit: (dmg, tier = 1) => {
+    hud.applyVisualBossDamage(dmg, tier);
+    synth.bossHit(tier);
+    if (tier >= 3) haptics.heavy();
+    else if (tier === 2) haptics.tap();
   }
 });
 
@@ -108,6 +112,9 @@ const overlays = createOverlays({
   synth,
   haptics,
   hookBus,
+  onCutInPauseChange: (paused) => {
+    pausedByCutIn = Boolean(paused);
+  },
   onProceedNextShop: () => {
     const hasMore = run.advanceToNextShop();
     if (!hasMore) {
@@ -125,6 +132,7 @@ const overlays = createOverlays({
     },
     jumpToPhase(phase) {
       if (run.macroMode !== 'play') enterPlayStage();
+      overlays.clearBanners();
       stage.debugJumpPhase(phase);
       if (phase === 'settle' && stage.state.settlement) {
         overlays.showSettlement(stage.state.settlement, run.currentStageIndex === 14);
@@ -211,10 +219,6 @@ const shopView = createShopView({
     haptics.tap();
     setDrawerOpen(false);
   },
-  onOpenMenu: () => {
-    haptics.tap();
-    overlays.openMenu();
-  },
   onInspectStage: (s) => overlays.openStageInspect(s)
 });
 
@@ -289,7 +293,8 @@ function handleVisualEvent(ev) {
       overlays.enqueueBanner({
         title: '元素共鳴',
         subtitle: ev.furnaceOpen ? '轉化熔爐捕獲半徑擴大！' : '四元素共鳴觸發！',
-        theme: 'resonance'
+        theme: 'resonance',
+        tier: 'small'
       });
       break;
     case 'goldScored':
@@ -303,11 +308,24 @@ function handleVisualEvent(ev) {
       break;
     case 'armorBreak':
       synth.armorBreak();
-      showToast(ev.armor === 0 ? 'Boss 裝甲完全擊碎！' : `Boss 破甲！剩餘 ${ev.armor} 層`);
+      haptics.heavy();
+      overlays.enqueueBanner({
+        title: ev.armor === 0 ? 'Boss 破甲・鎖血解除' : 'Boss 破甲',
+        subtitle: ev.armor === 0 ? '裝甲完全擊碎，可造成致命傷害！' : `剩餘 ${ev.armor} 層裝甲`,
+        theme: 'boss_break',
+        tier: 'major'
+      });
       hud.update();
       break;
     case 'bossBreak':
-      showToast('Boss 鎖血已解除！');
+      if (ev.reason !== 'armor_depleted' && ev.reason !== 'phase_fever') {
+        overlays.enqueueBanner({
+          title: '鎖血解除',
+          subtitle: 'Boss 防護瓦解，可造成致命傷害！',
+          theme: 'boss_break',
+          tier: 'major'
+        });
+      }
       hud.update();
       break;
     case 'highFeverAwaken':
@@ -317,14 +335,20 @@ function handleVisualEvent(ev) {
         title: '高級鍊成狂熱',
         subtitle: '底部化合槽槽分 ×2',
         theme: 'high_fever',
-        durationMs: 1650
+        tier: 'major',
+        durationMs: 1200
       });
       break;
     case 'burstHit':
       synth.burstHit();
       haptics.heavy();
       effects.addBurstEffect(ev.x, ev.y);
-      showToast('💥 命中爆爐口！');
+      overlays.enqueueBanner({
+        title: '命中爆爐口',
+        subtitle: '波次結算爆爐觸發！',
+        theme: 'burst',
+        tier: 'small'
+      });
       break;
     case 'slotScore': {
       const color = ev.isNullAlchemy
@@ -338,23 +362,30 @@ function handleVisualEvent(ev) {
               : ev.ballKind === 'core'
                 ? '#ff9d5c'
                 : '#f5efe0';
-      effects.addScorePopup({
-        x: ev.x,
-        y: ev.y,
-        text: ev.isNullAlchemy ? '0' : `+${ev.score}${ev.combo > 1 ? ` (${ev.combo})` : ''}`,
-        color,
-        size: ev.score >= 100 ? 18 : 14,
-        combo: ev.combo
-      });
-      synth.slotScore(ev.score, ev.combo, ev.highFever);
+      const label = ev.isNullAlchemy ? '0' : `+${ev.score}${ev.combo > 1 ? ` (${ev.combo})` : ''}`;
       if (stage.state.isBoss && ev.damage > 0) {
-        effects.addBossBeam({
+        effects.addBossDamageSequence({
           x: ev.x,
           y: ev.y,
+          text: label,
+          color,
+          size: ev.score >= 100 ? 18 : 14,
+          combo: ev.combo,
           damage: ev.damage,
-          color: ev.highFever ? '#ffe582' : '#ff7b54'
+          bossMaxHp: stage.state.boss?.maxHp || stage.state.target,
+          highFever: ev.highFever
+        });
+      } else {
+        effects.addScorePopup({
+          x: ev.x,
+          y: ev.y,
+          text: label,
+          color,
+          size: ev.score >= 100 ? 18 : 14,
+          combo: ev.combo
         });
       }
+      synth.slotScore(ev.score, ev.combo, ev.highFever);
       break;
     }
     case 'phaseChange':
@@ -362,14 +393,18 @@ function handleVisualEvent(ev) {
         overlays.enqueueBanner({
           title: '催化階段',
           subtitle: ev.extra > 0 ? `額外投入 ${ev.extra} 顆賢者之石` : '賢者之石投入熔爐開啟狂熱',
-          theme: 'catalyst'
+          theme: 'catalyst',
+          tier: 'major'
         });
         if (ev.extra > 0) statusBar.triggerBossExtraFlash(ev.extra);
       } else if (ev.phase === 'fever') {
         overlays.enqueueBanner({
           title: '鍊成狂熱',
-          subtitle: '爐心彈波次解放',
-          theme: 'fever'
+          subtitle: stage.state.isBoss && stage.state.boss && !stage.state.boss.hpLocked
+            ? '爐心彈波次解放・鎖血解除！'
+            : '爐心彈波次解放',
+          theme: 'fever',
+          tier: 'major'
         });
       }
       syncUI();
@@ -386,6 +421,7 @@ function handleVisualEvent(ev) {
 function buildStageInstance() {
   const stageDef = run.getCurrentStage();
   world.reset(run.getStageRng(stageDef.index).nextUint32());
+  overlays.clearBanners();
   effects.clear();
   stage = createStageController({
     world,
@@ -404,6 +440,8 @@ function enterBuyPhase() {
   run.macroMode = 'buy';
   drawerOpen = true;
   pausedByDrawer = false;
+  isBoardModifyMode = false;
+  overlays.clearBanners();
   fast2x = false;
   buildStageInstance();
   shopView.render(run.getCurrentStage());
@@ -441,6 +479,7 @@ function enterPlayStage() {
 
 function restartRun(seed) {
   overlays.hideAll();
+  overlays.clearBanners();
   hookBus.clearLog();
   run.reset(seed);
   world.reset(run.seed);
@@ -462,7 +501,7 @@ function syncUI() {
   phoneScreen.classList.toggle('phase-buy', buy);
   shopLayer.classList.toggle('show-backpack', !buy);
 
-  document.getElementById('targetBanner').classList.toggle('show', buy && !drawerOpen);
+  document.getElementById('previewReturnZone')?.classList.toggle('show', buy && !drawerOpen && !isBoardModifyMode);
   pauseBadge.classList.toggle('show', pausedByDrawer);
   speedBadge.classList.toggle('show', fast2x && !buy && !drawerOpen);
 
@@ -509,6 +548,7 @@ function bindSpeedHold() {
 btnSkip.addEventListener('click', (e) => {
   e.stopPropagation();
   if (!stage || !stage.canSkipFever()) return;
+  overlays.clearBanners();
   stage.fastForwardFever();
   effects.clear();
   if (stage.state.boss) hud.syncBossVisualHp(stage.state.boss.hp, stage.state.boss.maxHp);
@@ -541,7 +581,7 @@ function frame(ts) {
   const rawDt = Math.min(0.05, Math.max(0, (ts - lastTs) / 1000));
   lastTs = ts;
 
-  const isRunning = run.macroMode === 'play' && !pausedByDrawer && !overlays.isMenuOpen();
+  const isRunning = run.macroMode === 'play' && !pausedByDrawer && !pausedByCutIn && !overlays.isMenuOpen();
   if (isRunning && stage && stage.state.phase !== 'ready' && stage.state.phase !== 'settle') {
     const mult = fast2x ? 2 : 1;
     for (let i = 0; i < mult; i++) {

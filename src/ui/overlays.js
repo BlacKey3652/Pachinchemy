@@ -15,6 +15,7 @@ export function createOverlays({
   hookBus,
   onProceedNextShop,
   onRestartRun,
+  onCutInPauseChange,
   debugActions
 }) {
   const inspectBackdrop = document.getElementById('inspectBackdrop');
@@ -34,32 +35,58 @@ export function createOverlays({
   const btnHudMenu = document.getElementById('btnHudMenu');
   const stageBannerLayer = document.getElementById('stageBannerLayer');
 
-  // Non-blocking queued cut-in banner system (reserved for phase changes & future card/event triggers)
+  // Two-tier queued cut-in banner system:
+  // - tier: 'major' -> dramatic cut-in with scrim; briefly pauses background simulation
+  // - tier: 'small' -> compact non-blocking ribbon; does NOT pause simulation
   const bannerQueue = [];
   let bannerPlaying = false;
+  let bannerTimer = null;
+
+  function clearBanners() {
+    clearTimeout(bannerTimer);
+    bannerTimer = null;
+    bannerQueue.length = 0;
+    bannerPlaying = false;
+    if (stageBannerLayer) stageBannerLayer.innerHTML = '';
+    onCutInPauseChange?.(false);
+  }
 
   function playNextBanner() {
     if (bannerPlaying || !bannerQueue.length || !stageBannerLayer) return;
     bannerPlaying = true;
     const item = bannerQueue.shift();
-    const el = document.createElement('div');
-    el.className = `stage-banner theme-${item.theme || 'default'}`;
-    el.innerHTML = `
-      <div class="stage-banner-title">${item.title}</div>
-      ${item.subtitle ? `<div class="stage-banner-sub">${item.subtitle}</div>` : ''}
+    const tier = item.tier === 'major' ? 'major' : 'small';
+    const isMajor = tier === 'major';
+    const ms = item.durationMs ?? (isMajor ? 1050 : 1200);
+
+    onCutInPauseChange?.(isMajor);
+
+    const wrap = document.createElement('div');
+    wrap.className = `stage-banner-wrap is-${tier}`;
+    wrap.innerHTML = `
+      <div class="stage-banner tier-${tier} theme-${item.theme || 'default'}" style="--banner-ms: ${ms}ms;">
+        <div class="stage-banner-title">${item.title}</div>
+        ${item.subtitle ? `<div class="stage-banner-sub">${item.subtitle}</div>` : ''}
+      </div>
     `;
     stageBannerLayer.innerHTML = '';
-    stageBannerLayer.appendChild(el);
-    const ms = item.durationMs ?? 1450;
-    setTimeout(() => {
-      if (stageBannerLayer.contains(el)) el.remove();
+    stageBannerLayer.appendChild(wrap);
+
+    clearTimeout(bannerTimer);
+    bannerTimer = setTimeout(() => {
+      bannerTimer = null;
+      if (stageBannerLayer.contains(wrap)) wrap.remove();
       bannerPlaying = false;
-      playNextBanner();
+      if (bannerQueue.length > 0) {
+        playNextBanner();
+      } else {
+        onCutInPauseChange?.(false);
+      }
     }, ms);
   }
 
-  function enqueueBanner({ title, subtitle = '', theme = 'default', durationMs = 1450 }) {
-    bannerQueue.push({ title, subtitle, theme, durationMs });
+  function enqueueBanner({ title, subtitle = '', theme = 'default', tier = 'small', durationMs }) {
+    bannerQueue.push({ title, subtitle, theme, tier, durationMs });
     playNextBanner();
   }
 
@@ -353,6 +380,7 @@ export function createOverlays({
     showSettlement,
     showRunSummary,
     enqueueBanner,
+    clearBanners,
     openMenu,
     closeMenu,
     hideAll,

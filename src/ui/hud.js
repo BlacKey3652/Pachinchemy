@@ -225,16 +225,17 @@ export function createHudController({
     update();
   }
 
-  function applyVisualBossDamage(dmg) {
+  function applyVisualBossDamage(dmg, tier = 1) {
     const snap = getStageSnapshot?.();
     if (!snap?.boss) return;
     if (visualBossHp === null) visualBossHp = snap.boss.maxHp;
     visualBossMaxHp = snap.boss.maxHp;
     const minHp = snap.boss.hpLocked ? 1 : 0;
     visualBossHp = Math.max(minHp, Math.max(snap.boss.hp, visualBossHp - dmg));
-    hud.classList.remove('hit-shake');
+    hud.classList.remove('hit-shake-1', 'hit-shake-2', 'hit-shake-3');
     void hud.offsetWidth;
-    hud.classList.add('hit-shake');
+    const cls = tier >= 3 ? 'hit-shake-3' : tier === 2 ? 'hit-shake-2' : 'hit-shake-1';
+    hud.classList.add(cls);
     update();
   }
 

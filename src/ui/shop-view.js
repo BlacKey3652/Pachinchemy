@@ -2,15 +2,15 @@
  * Minimal prototype shop view: shows upcoming stage info & random modifier preview,
  * a preview-board button, and the primary "進入下一關" button.
  */
-export function createShopView({ onEnterStage, onPreviewBoard, onInspectStage, onOpenMenu }) {
+export function createShopView({ onEnterStage, onPreviewBoard, onInspectStage }) {
   const shopView = document.getElementById('shopView');
-  const btnCancelTarget = document.getElementById('btnCancelTarget');
+  const previewReturnZone = document.getElementById('previewReturnZone');
   const btnCloseBackpack = document.getElementById('btnCloseBackpack');
 
   let closeBackpackCb = null;
   let returnShopCb = null;
 
-  btnCancelTarget.addEventListener('click', () => returnShopCb?.());
+  previewReturnZone?.addEventListener('click', () => returnShopCb?.());
   btnCloseBackpack.addEventListener('click', () => closeBackpackCb?.());
 
   function render(stageDef) {
@@ -55,13 +55,11 @@ export function createShopView({ onEnterStage, onPreviewBoard, onInspectStage, o
       </div>
 
       <div class="shop-actions">
-        <button class="shop-act-btn" id="btnShopMenu" type="button" title="選單與測試除錯">☰</button>
         <button class="shop-act-btn" id="btnPreviewBoard" type="button">👁 盤面</button>
         <button class="shop-act-btn primary" id="btnNextStage" type="button">▶ 進入下一關</button>
       </div>
     `;
 
-    shopView.querySelector('#btnShopMenu')?.addEventListener('click', () => onOpenMenu?.());
     shopView.querySelector('#btnPreviewBoard')?.addEventListener('click', () => onPreviewBoard?.());
     shopView.querySelector('#btnNextStage')?.addEventListener('click', () => onEnterStage?.());
     shopView.querySelector('#shopModBox')?.addEventListener('click', () => onInspectStage?.(stageDef));
