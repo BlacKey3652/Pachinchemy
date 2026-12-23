@@ -33,11 +33,13 @@ export function getEffectiveSlotValue(baseSlotValue, group, ctx) {
 export function scoreBall(ball, slotInfo, ctx) {
   const p = ctx.params;
   const isNull = Boolean(slotInfo.isNullAlchemy);
+  const scoreSign = ball.kind === 'forbidden_stone' ? -1 : 1;
 
   if (isNull) {
     return {
       score: 0,
       rawScore: 0,
+      scoreSign,
       ballBase: ball.kind === 'core' ? p.base.core : ball.base,
       baseSlotValue: slotInfo.baseValue,
       effectiveSlotValue: 0,
@@ -66,18 +68,15 @@ export function scoreBall(ball, slotInfo, ctx) {
   const tempMult = ball.tempMult ?? 1.0;
   const machineMult = p.machineMult ?? 1.0;
 
-  const rawScore = ballBase * effectiveSlotValue * comboMult * waveMult * machineMult * tempMult;
-  let score;
-  if (ball.kind === 'forbidden_stone' && rawScore < 0) {
-    score = Math.round(rawScore);
-  } else {
-    // Intentional minimum 1-point guarantee for positive scoring balls.
-    score = Math.max(1, Math.round(rawScore));
-  }
+  // Magnitude accumulates positively; independent scoreSign applies only at final settlement (never via tempMult).
+  const rawMag = Math.abs(ballBase) * effectiveSlotValue * comboMult * waveMult * machineMult * tempMult;
+  const rawScore = scoreSign * rawMag;
+  const score = scoreSign * Math.max(1, Math.round(rawMag));
 
   return {
     score,
     rawScore,
+    scoreSign,
     ballBase,
     baseSlotValue: slotInfo.baseValue,
     effectiveSlotValue,
@@ -93,8 +92,8 @@ export function scoreBall(ball, slotInfo, ctx) {
 }
 
 /**
- * Applies Boss armor mitigation (2 layers = 0.5x, 1 layer = 0.8x, 0 = 1.0x)
- * and independent 1 HP lock check.
+ * Applies Boss armor mitigation symmetrically to both positive damage and negative forbidden_stone healing
+ * (2 layers = 0.5x, 1 layer = 0.8x, 0 = 1.0x), with null_alchemy (score === 0) taking priority over +/-1 floor.
  */
 export function applyBossDamage(score, bossState) {
   if (!bossState) return { damage: 0, newHp: 0, newMaxHp: 0, mitigatedMult: 1.0 };
@@ -108,18 +107,20 @@ export function applyBossDamage(score, bossState) {
     };
   }
 
-  // Negative score (forbidden stone) heals Boss and can overflow maxHp.
-  if (score < 0) {
-    const heal = Math.abs(score);
-    const newHp = bossState.hp + heal;
-    const newMaxHp = Math.max(bossState.maxHp, newHp);
-    return { damage: -heal, newHp, newMaxHp, mitigatedMult: 1.0 };
-  }
-
   const layers = Math.max(0, Math.min(2, bossState.armor | 0));
   const mult = TUNING.BOSS_ARMOR_MULT[layers] ?? 1.0;
-  const damage = Math.max(1, Math.round(score * mult));
-  const rawNewHp = Math.max(0, bossState.hp - damage);
+  // Symmetric rounding prevents JS Math.round asymmetry on negative values.
+  const mitigated = Math.sign(score) * Math.max(1, Math.round(Math.abs(score) * mult));
+
+  // Negative mitigated delta (forbidden stone) heals Boss symmetrically and can overflow maxHp.
+  if (mitigated < 0) {
+    const heal = Math.abs(mitigated);
+    const newHp = bossState.hp + heal;
+    const newMaxHp = Math.max(bossState.maxHp, newHp);
+    return { damage: mitigated, newHp, newMaxHp, mitigatedMult: mult };
+  }
+
+  const rawNewHp = Math.max(0, bossState.hp - mitigated);
   const newHp = bossState.hpLocked ? Math.max(1, rawNewHp) : rawNewHp;
-  return { damage, newHp, newMaxHp: bossState.maxHp, mitigatedMult: mult };
+  return { damage: mitigated, newHp, newMaxHp: bossState.maxHp, mitigatedMult: mult };
 }

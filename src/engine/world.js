@@ -39,6 +39,19 @@ export class World {
       scale: 1.0
     };
 
+    // True contact-transfer cabinet nudge state (mid-air balls are unaffected)
+    this.nudge = {
+      active: false,
+      time: 0,
+      duration: 0.14,
+      ampX: 0,
+      ampY: 0,
+      vx: 0,
+      vy: 0,
+      lastAt: -999,
+      cooldown: 0.65
+    };
+
     this.valves = this.board.valves.map((v) => ({
       def: v,
       active: true,
@@ -128,6 +141,90 @@ export class World {
 
   getActiveCount() {
     return this.balls.length;
+  }
+
+  /**
+   * Triggers a rigid-body contact-transfer cabinet nudge (FB-013).
+   * hitXNorm in [0..1]: tapping left (<0.5) kicks cabinet right (+X), tapping right (>0.5) kicks left (-X).
+   * Mid-air balls are completely unaffected; only balls contacting pins/rails/pads/valves receive impulse.
+   */
+  triggerNudge(hitXNorm = 0.5) {
+    const n = this.nudge;
+    const elapsed = this.time - n.lastAt;
+    if (elapsed < n.cooldown) {
+      return { triggered: false, cooldownRemaining: n.cooldown - elapsed };
+    }
+    const clampedX = clamp(Number.isFinite(hitXNorm) ? hitXNorm : 0.5, 0, 1);
+    const rawSide = (0.5 - clampedX) * 2; // left tap -> +1 (push right), right tap -> -1 (push left)
+    const dirX = Math.abs(rawSide) < 0.12 ? (rawSide >= 0 ? 0.35 : -0.35) : clamp(rawSide, -1, 1);
+
+    n.active = true;
+    n.time = 0;
+    n.duration = 0.14;
+    n.ampX = dirX * 165;
+    n.ampY = -125;
+    n.vx = n.ampX;
+    n.vy = n.ampY;
+    n.lastAt = this.time;
+
+    return {
+      triggered: true,
+      dirX,
+      visualAmpX: dirX * 4.5,
+      visualAmpY: -2.2
+    };
+  }
+
+  advanceNudge() {
+    const n = this.nudge;
+    if (!n.active) {
+      n.vx = 0;
+      n.vy = 0;
+      return;
+    }
+    const u = n.time / n.duration;
+    if (u >= 1) {
+      n.active = false;
+      n.vx = 0;
+      n.vy = 0;
+      return;
+    }
+    const env = 1 - u;
+    const waveX = Math.sin((u + 0.08) * Math.PI * 1.45) * env;
+    const waveY = Math.max(0, Math.sin((u + 0.12) * Math.PI) * env);
+    n.vx = n.ampX * waveX;
+    n.vy = n.ampY * waveY;
+    n.time += STEP;
+  }
+
+  getNudgeCooldownRemaining() {
+    return Math.max(0, this.nudge.cooldown - (this.time - this.nudge.lastAt));
+  }
+
+  /**
+   * Creates a lightweight pure-physics copy of current balls, furnace, and valve states
+   * for visual-only 8x Skip background playback without affecting main simulation state.
+   */
+  cloneForVisualPlayback() {
+    const copy = new World(this.board, { seed: (this.rng.nextUint32() ^ 0x5a5a5a5a) >>> 0 });
+    copy.time = this.time;
+    copy.furnace = { ...this.furnace };
+    copy.valves = this.valves.map((v) => ({
+      ...v,
+      openingObj: null,
+      occupied: false
+    }));
+    copy.balls = this.balls
+      .filter((b) => b.phase !== 'waiting')
+      .map((b) => ({
+        ...b,
+        lastHit: new Map(),
+        status: b.status ? { ...b.status } : {},
+        jet: b.jet ? { ...b.jet } : null,
+        valveRoute: null,
+        meta: b.meta ? { ...b.meta } : {}
+      }));
+    return copy;
   }
 
   createBall(kind, x, y, vx, vy, opts = {}) {
@@ -502,11 +599,11 @@ export class World {
       let info;
 
       if (target.segments) {
-        info = collideRail(b, obj, target.segments);
+        info = collideRail(b, obj, target.segments, this.nudge.vx, this.nudge.vy);
         if (info.hit) this.emitHit(target.kind, obj.id, b, info);
       } else {
         if (obj.facing && (b.x - obj.x) * obj.facing <= 0) continue;
-        info = collideCircle(b, obj, target.bounce, target.friction);
+        info = collideCircle(b, obj, target.bounce, target.friction, this.nudge.vx, this.nudge.vy);
         if (info.hit) {
           const extra = target.kind === 'pin'
             ? {
@@ -536,6 +633,7 @@ export class World {
 
   advanceTick() {
     this.time += STEP;
+    this.advanceNudge();
     this.advanceValves();
 
     for (let i = 0; i < this.balls.length; ) {
@@ -614,7 +712,7 @@ export class World {
 
       if (b.valveRoute) {
         const v = b.valveRoute.valve;
-        collideRail(b, v.def.shelf);
+        collideRail(b, v.def.shelf, null, this.nudge.vx, this.nudge.vy);
         this.trackValvePass(v, b, oldX, oldY);
         continue;
       }
@@ -626,7 +724,7 @@ export class World {
         if (!v.active) continue;
         if (b.kind === 'core' || b.kind === 'forbidden_stone') continue;
         if (!v.open) {
-          const hit = collideRail(b, v.def.figure);
+          const hit = collideRail(b, v.def.figure, null, this.nudge.vx, this.nudge.vy);
           if (hit.hit) {
             this.emitHit('valveGuard', v.def.id, b, hit);
             if (!v.rusty) {

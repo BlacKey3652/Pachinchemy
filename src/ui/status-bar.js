@@ -11,6 +11,9 @@ export function createStatusBarController({ getPhoneDims }) {
   const shopStonesEl = document.getElementById('bsbShopStones');
   const feverEl = document.getElementById('bsbFeverLights');
   const rightEl = document.getElementById('bsbRight');
+  const menuBtnEl = document.getElementById('btnHudMenu');
+  const iconStripEl = document.getElementById('stageIconStrip');
+  const dimMaskEl = document.getElementById('boardDimMask');
 
   let lastPouchHtml = '';
   let lastRightHtml = '';
@@ -74,10 +77,8 @@ export function createStatusBarController({ getPhoneDims }) {
   function renderShopStones(stageState) {
     const cap = stageState?.economy?.stageRedStoneCap;
     let html;
-    let width;
     if (cap === null) {
       html = `<div class="shop-stone-inf"><span class="shop-stone-dot lit"></span><span>∞</span></div>`;
-      width = 24;
     } else {
       const total = cap || 3;
       let dots = '';
@@ -85,13 +86,13 @@ export function createStatusBarController({ getPhoneDims }) {
         dots += `<span class="shop-stone-dot${i === 0 ? ' lit' : ''}"></span>`;
       }
       html = `<div class="shop-stone-dots">${dots}</div>`;
-      width = total * 7 + (total - 1) * 3;
     }
     if (html !== lastShopStoneHtml) {
       lastShopStoneHtml = html;
       shopStonesEl.innerHTML = html;
     }
-    return width;
+    // Fixed 62px slot matching #bsbStonePouch so gold pip bar has ZERO horizontal jump (FB-019)
+    return 62;
   }
 
   function update({ stageState, drawerOpen, activeBallsCount }) {
@@ -107,22 +108,23 @@ export function createStatusBarController({ getPhoneDims }) {
     const leftSafePlay = 90;
     const rightSafePlay = 72;
 
-    if (drawerOpen) {
-      const shopStoneW = renderShopStones(stageState);
-      const availW = barW - 24 - groupGap - shopStoneW;
-      let pipW = 6;
-      let pipGap = 2.5;
-      if (req * pipW + (req - 1) * pipGap > availW) {
-        pipGap = 1.6;
-        pipW = Math.max(3.6, (availW - (req - 1) * pipGap) / req);
-      }
-      goldEl.style.setProperty('--gold-pip-w', `${pipW.toFixed(2)}px`);
-      goldEl.style.gap = `${pipGap}px`;
-      const goldW = req * pipW + Math.max(0, req - 1) * pipGap;
+    // Shared horizontal layout math keeps #bsbGoldBar locked horizontally during drawer transitions (FB-019)
+    const availMid = Math.max(120, barW - leftSafePlay - rightSafePlay - groupGap - pouchW);
+    let pipW = 6;
+    let pipGap = 2.5;
+    if (req * pipW + (req - 1) * pipGap > availMid) {
+      pipGap = 1.6;
+      pipW = Math.max(3.6, (availMid - (req - 1) * pipGap) / req);
+    }
+    goldEl.style.setProperty('--gold-pip-w', `${pipW.toFixed(2)}px`);
+    goldEl.style.gap = `${pipGap}px`;
+    const goldW = req * pipW + Math.max(0, req - 1) * pipGap;
+    const totalW = goldW + groupGap + pouchW;
+    const startX = Math.max(leftSafePlay, (barW - totalW) / 2);
 
+    if (drawerOpen) {
+      renderShopStones(stageState);
       updateGoldPips(req, req);
-      const totalW = goldW + groupGap + shopStoneW;
-      const startX = Math.max(12, (barW - totalW) / 2);
 
       goldEl.classList.remove('hidden');
       goldEl.style.transform = `translate3d(${startX.toFixed(1)}px, -50%, 0)`;
@@ -132,7 +134,7 @@ export function createStatusBarController({ getPhoneDims }) {
       shopStonesEl.style.transform = `translate3d(${(startX + goldW + groupGap).toFixed(1)}px, -50%, 0)`;
 
       feverEl.classList.add('hidden');
-      rightEl.innerHTML = '';
+      if (lastRightHtml !== '') { lastRightHtml = ''; rightEl.innerHTML = ''; }
       return;
     }
 
@@ -144,22 +146,8 @@ export function createStatusBarController({ getPhoneDims }) {
       const isAtCap = econ && econ.stageRedStoneCap !== null && econ.stageRedStone >= econ.stageRedStoneCap;
       const lit = isAtCap ? req : (econ?.goldForStone ?? 0);
 
-      const availMid = Math.max(120, barW - leftSafePlay - rightSafePlay - groupGap - pouchW);
-      let pipW = 6;
-      let pipGap = 2.5;
-      if (req * pipW + (req - 1) * pipGap > availMid) {
-        pipGap = 1.6;
-        pipW = Math.max(3.6, (availMid - (req - 1) * pipGap) / req);
-      }
-      goldEl.style.setProperty('--gold-pip-w', `${pipW.toFixed(2)}px`);
-      goldEl.style.gap = `${pipGap}px`;
-      const goldW = req * pipW + Math.max(0, req - 1) * pipGap;
-
       updateGoldPips(req, lit);
       if (stageState) renderStonePouch(stageState, false);
-
-      const totalW = goldW + groupGap + pouchW;
-      const startX = Math.max(leftSafePlay, (barW - totalW) / 2);
 
       goldEl.classList.remove('hidden');
       goldEl.style.transform = `translate3d(${startX.toFixed(1)}px, -50%, 0)`;
@@ -212,12 +200,26 @@ export function createStatusBarController({ getPhoneDims }) {
     }
   }
 
-  function applyDragVisual(p, boardBarH, peekH = 18) {
+  function applyDragVisual(p, boardBarH = 24, peekH = 18, dimBoard = false) {
     const clamped = Math.max(0, Math.min(1, p));
+    const fadeOp = String(Math.max(0, 1 - clamped * 2.2));
     bar.classList.add('is-dragging');
     bar.style.height = `${(boardBarH - clamped * (boardBarH - peekH)).toFixed(1)}px`;
-    phaseEl.style.opacity = String(Math.max(0, 1 - clamped * 2.2));
-    rightEl.style.opacity = String(Math.max(0, 1 - clamped * 2.2));
+    phaseEl.style.opacity = fadeOp;
+    rightEl.style.opacity = fadeOp;
+    if (menuBtnEl) {
+      menuBtnEl.style.transition = 'none';
+      menuBtnEl.style.opacity = fadeOp;
+      menuBtnEl.style.transform = `translateY(${(-clamped * 12).toFixed(1)}px) scale(${(1 - clamped * 0.28).toFixed(3)})`;
+    }
+    if (iconStripEl) {
+      iconStripEl.style.transition = 'none';
+      iconStripEl.style.opacity = fadeOp;
+    }
+    if (dimMaskEl && dimBoard) {
+      dimMaskEl.style.transition = 'none';
+      dimMaskEl.style.opacity = clamped > 0.08 ? String(Math.min(1, (clamped - 0.08) / 0.35)) : '0';
+    }
     const pipH = 17 - clamped * 10;
     bar.querySelectorAll('.gold-pip').forEach((pip) => {
       pip.style.height = `${pipH.toFixed(1)}px`;
@@ -229,6 +231,19 @@ export function createStatusBarController({ getPhoneDims }) {
     bar.style.height = '';
     phaseEl.style.opacity = '';
     rightEl.style.opacity = '';
+    if (menuBtnEl) {
+      menuBtnEl.style.transition = '';
+      menuBtnEl.style.opacity = '';
+      menuBtnEl.style.transform = '';
+    }
+    if (iconStripEl) {
+      iconStripEl.style.transition = '';
+      iconStripEl.style.opacity = '';
+    }
+    if (dimMaskEl) {
+      dimMaskEl.style.transition = '';
+      dimMaskEl.style.opacity = '';
+    }
     bar.querySelectorAll('.gold-pip').forEach((pip) => {
       pip.style.height = '';
     });

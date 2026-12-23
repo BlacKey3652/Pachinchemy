@@ -141,6 +141,7 @@ export function createStageController({ world, run, stageDef, hookBus, rng, onVi
     waveCounts: Array(10).fill(0),
     waveBurstTriggered: false,
     waveFuseRevived: false,
+    fuseBurned: false,
     enteredFever: false,
 
     // Slot layout
@@ -185,6 +186,9 @@ export function createStageController({ world, run, stageDef, hookBus, rng, onVi
       },
       addMachineMult(delta) {
         params.machineMult = Math.max(0.1, Number((params.machineMult + delta).toFixed(4)));
+      },
+      markFuseBurned() {
+        state.fuseBurned = true;
       }
     };
   }
@@ -457,6 +461,7 @@ export function createStageController({ world, run, stageDef, hookBus, rng, onVi
       catalystHits: state.catalystFurnaceHits,
       feverWaves: state.wave,
       highFever: state.highFever,
+      fuseBurned: state.fuseBurned,
       actualCleared,
       failReasons,
       // Prototype rule: always allow proceeding to next stage
@@ -749,26 +754,29 @@ export function createStageController({ world, run, stageDef, hookBus, rng, onVi
     }
   }
 
-  function canSkipFever() {
-    if (state.phase !== 'fever') return false;
-    if (isBoss) return state.boss.hp <= 0;
+  function canSkipStage() {
+    if (state.phase !== 'launch' && state.phase !== 'catalyst' && state.phase !== 'fever') return false;
+    // Forbidden sage override restricts Skip to Phase 3 only.
+    if (state.modKey === 'forbidden_sage' && state.phase !== 'fever') return false;
+    if (isBoss) return !state.boss.hpLocked && state.boss.hp <= 0;
+    if (params.mustFever && !state.enteredFever) return false;
     return state.score >= state.target;
   }
 
   /**
-   * Headless fast-forward simulation of all remaining Phase 3 waves.
-   * Preserves 100% of events, hooks, scores, and rewards.
+   * Headless fast-forward simulation from any active stage phase (P1-P3) to final settlement.
+   * Preserves 100% of events, hooks, scores, rewards, and fuse burns.
    */
-  function fastForwardFever(maxSteps = 60 * 180) {
-    if (state.phase !== 'fever') return false;
+  function fastForwardStage(maxSteps = 60 * 300) {
+    if (state.phase === 'ready' || state.phase === 'settle') return false;
     state.isFastForwarding = true;
     try {
       let steps = 0;
-      while (state.phase === 'fever' && steps < maxSteps) {
+      while (state.phase !== 'settle' && steps < maxSteps) {
         tick(1 / 60);
         steps += 1;
       }
-      if (state.phase === 'fever') {
+      if (state.phase !== 'settle') {
         enterSettle();
       }
     } finally {
@@ -815,8 +823,10 @@ export function createStageController({ world, run, stageDef, hookBus, rng, onVi
     isSlotSealed,
     startLaunch,
     tick,
-    canSkipFever,
-    fastForwardFever,
+    canSkipStage,
+    fastForwardStage,
+    canSkipFever: canSkipStage,
+    fastForwardFever: fastForwardStage,
     makeHookContext,
     debugJumpPhase,
     debugToggleHighFever,

@@ -12,6 +12,10 @@ export function createEffects({ onBossBeamHit = null } = {}) {
   let shakeAmp = 0;
   let shakeDuration = 0.28;
   let burstFlash = 0;
+  let nudgeShakeTime = 0;
+  let nudgeShakeDuration = 0.14;
+  let nudgeShakeX = 0;
+  let nudgeShakeY = 0;
 
   function triggerShake(duration, amp) {
     if (amp >= shakeAmp || shakeTime <= 0) {
@@ -19,6 +23,13 @@ export function createEffects({ onBossBeamHit = null } = {}) {
       shakeTime = Math.max(shakeTime, duration);
       shakeAmp = Math.max(shakeAmp, amp);
     }
+  }
+
+  function addNudgeShake(ampX = 3.5, ampY = -2.0) {
+    nudgeShakeDuration = 0.14;
+    nudgeShakeTime = 0.14;
+    nudgeShakeX = ampX;
+    nudgeShakeY = ampY;
   }
 
   function addScorePopup({ x, y, text, color = '#fff2d0', size = 14, combo = 1 }) {
@@ -53,7 +64,8 @@ export function createEffects({ onBossBeamHit = null } = {}) {
     combo = 1,
     damage = 0,
     bossMaxHp = 0,
-    highFever = false
+    highFever = false,
+    targetHpRatio = 0.5
   }) {
     if (!damage || damage <= 0) {
       addScorePopup({ x, y, text, color, size, combo });
@@ -75,14 +87,19 @@ export function createEffects({ onBossBeamHit = null } = {}) {
         ? (highFever ? '#ffe582' : '#ffad42')
         : (highFever ? '#ffe582' : '#ff9166');
 
+    const hpFrac = Math.max(0.03, Math.min(0.98, Number.isFinite(targetHpRatio) ? targetHpRatio : 0.5));
+    const targetX = 14 + hpFrac * 372 + (Math.random() - 0.5) * 8;
+    const arcOffset = (Math.random() < 0.5 ? -1 : 1) * (28 + Math.random() * 44);
+
     bossSeqs.push({
       phase: 'hold',
       x,
       y: Math.min(500, y),
       launchX: x,
       launchY: Math.min(500, y),
-      x1: 195 + (Math.random() - 0.5) * 70,
+      x1: targetX,
       y1: -12,
+      arcOffset,
       text: text || `-${Math.round(damage)}`,
       color: tier === 3 ? '#fff3b8' : color,
       beamColor,
@@ -113,6 +130,9 @@ export function createEffects({ onBossBeamHit = null } = {}) {
     if (shakeTime > 0) {
       shakeTime = Math.max(0, shakeTime - dt);
       if (shakeTime === 0) shakeAmp = 0;
+    }
+    if (nudgeShakeTime > 0) {
+      nudgeShakeTime = Math.max(0, nudgeShakeTime - dt);
     }
 
     for (let i = popups.length - 1; i >= 0; i--) {
@@ -167,35 +187,52 @@ export function createEffects({ onBossBeamHit = null } = {}) {
     }
   }
 
-  function drawBeamBody(c, x0, y0, x1, y1, u, color, tier) {
+  function evalQuadBezier(x0, y0, cx, cy, x1, y1, t) {
+    const inv = 1 - t;
+    return {
+      x: inv * inv * x0 + 2 * inv * t * cx + t * t * x1,
+      y: inv * inv * y0 + 2 * inv * t * cy + t * t * y1
+    };
+  }
+
+  function drawBeamBody(c, x0, y0, x1, y1, u, color, tier, arcOffset = 0) {
     const ease = u * u * (3 - 2 * u);
     const tailLen = tier === 3 ? 0.28 : tier === 2 ? 0.22 : 0.15;
     const width = tier === 3 ? 9 : tier === 2 ? 5.5 : 3;
     const headR = tier === 3 ? 9.5 : tier === 2 ? 6.5 : 4;
 
-    const bx = x0 + (x1 - x0) * ease;
-    const by = y0 + (y1 - y0) * ease;
-    const tx = x0 + (x1 - x0) * Math.max(0, ease - tailLen);
-    const ty = y0 + (y1 - y0) * Math.max(0, ease - tailLen);
+    const tStart = Math.max(0, ease - tailLen);
+    const tEnd = ease;
+    const midX = (x0 + x1) * 0.5 + arcOffset;
+    const midY = (y0 + y1) * 0.5;
+    const segs = 8;
+
+    const traceCurve = () => {
+      c.beginPath();
+      for (let i = 0; i <= segs; i++) {
+        const pt = evalQuadBezier(x0, y0, midX, midY, x1, y1, tStart + ((tEnd - tStart) * i) / segs);
+        if (i === 0) c.moveTo(pt.x, pt.y);
+        else c.lineTo(pt.x, pt.y);
+      }
+    };
+
+    const head = evalQuadBezier(x0, y0, midX, midY, x1, y1, tEnd);
 
     c.save();
     c.lineCap = 'round';
+    c.lineJoin = 'round';
     c.strokeStyle = color;
     c.lineWidth = width;
     c.shadowColor = color;
     c.shadowBlur = tier === 3 ? 18 : tier === 2 ? 12 : 8;
-    c.beginPath();
-    c.moveTo(tx, ty);
-    c.lineTo(bx, by);
+    traceCurve();
     c.stroke();
 
     if (tier >= 2) {
       c.shadowBlur = 0;
       c.strokeStyle = '#fff9df';
       c.lineWidth = tier === 3 ? 3.5 : 2.2;
-      c.beginPath();
-      c.moveTo(tx, ty);
-      c.lineTo(bx, by);
+      traceCurve();
       c.stroke();
     }
 
@@ -203,7 +240,7 @@ export function createEffects({ onBossBeamHit = null } = {}) {
     c.shadowColor = color;
     c.shadowBlur = tier === 3 ? 16 : 8;
     c.beginPath();
-    c.arc(bx, by, headR, 0, Math.PI * 2);
+    c.arc(head.x, head.y, headR, 0, Math.PI * 2);
     c.fill();
     c.restore();
   }
@@ -257,7 +294,7 @@ export function createEffects({ onBossBeamHit = null } = {}) {
         c.restore();
       } else if (sq.phase === 'fly') {
         const u = Math.min(1, sq.age / sq.flyDuration);
-        drawBeamBody(c, sq.launchX, sq.launchY, sq.x1, sq.y1, u, sq.beamColor, sq.tier);
+        drawBeamBody(c, sq.launchX, sq.launchY, sq.x1, sq.y1, u, sq.beamColor, sq.tier, sq.arcOffset || 0);
         if (u < 0.35) {
           const nu = u / 0.35;
           c.save();
@@ -301,6 +338,7 @@ export function createEffects({ onBossBeamHit = null } = {}) {
     furnacePulse = 0;
     shakeTime = 0;
     shakeAmp = 0;
+    nudgeShakeTime = 0;
     burstFlash = 0;
   }
 
@@ -310,17 +348,26 @@ export function createEffects({ onBossBeamHit = null } = {}) {
     addBurstEffect,
     addBossDamageSequence,
     addBossBeam,
+    addNudgeShake,
     update,
     draw,
     clear,
     getFurnacePulse: () => furnacePulse,
     getShakeOffset: () => {
-      if (shakeTime <= 0) return { x: 0, y: 0 };
-      const decay = shakeTime / shakeDuration;
-      return {
-        x: (Math.random() - 0.5) * 2 * shakeAmp * decay,
-        y: (Math.random() - 0.5) * 2 * shakeAmp * decay
-      };
+      let sx = 0;
+      let sy = 0;
+      if (shakeTime > 0) {
+        const decay = shakeTime / shakeDuration;
+        sx += (Math.random() - 0.5) * 2 * shakeAmp * decay;
+        sy += (Math.random() - 0.5) * 2 * shakeAmp * decay;
+      }
+      if (nudgeShakeTime > 0) {
+        const u = 1 - nudgeShakeTime / nudgeShakeDuration;
+        const env = 1 - u;
+        sx += Math.sin((u + 0.08) * Math.PI * 1.45) * nudgeShakeX * env;
+        sy += Math.max(0, Math.sin((u + 0.12) * Math.PI) * env) * nudgeShakeY;
+      }
+      return { x: sx, y: sy };
     }
   };
 }

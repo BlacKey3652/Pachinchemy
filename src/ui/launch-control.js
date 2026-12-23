@@ -135,17 +135,71 @@ export function createLaunchControl({
   bindSurface(hitZone);
   bindSurface(knob);
 
+  let frozenLocked = false;
+  let releaseTimer = null;
+
+  function invertPowerToPullPx(power01) {
+    const p = Math.max(0.05, Math.min(1, Number.isFinite(power01) ? power01 : 0.5));
+    // Invert 0.32*u^2 + 0.68*u - p = 0
+    const u = Math.max(0, Math.min(1, (-0.68 + Math.sqrt(0.68 * 0.68 + 4 * 0.32 * p)) / (2 * 0.32)));
+    const powerMaxPull = getPowerMaxPullPx();
+    rodMaxPx = Math.round(powerMaxPull * 0.44);
+    state.rodMaxPx = rodMaxPx;
+    return u * powerMaxPull;
+  }
+
+  function setFrozenPower(power01) {
+    clearTimeout(releaseTimer);
+    knob.classList.remove('releasing');
+    if (power01 === null || power01 === undefined) {
+      frozenLocked = false;
+      knob.classList.remove('frozen-locked');
+      state.pulling = false;
+      state.pullPx = 0;
+      state.power = 0;
+      updateKnobVisual();
+      return;
+    }
+    const pullPx = invertPowerToPullPx(power01);
+    frozenLocked = true;
+    state.pulling = true;
+    state.pullPx = pullPx;
+    state.power = Math.round(Math.max(0.05, Math.min(1, power01)) * 100);
+    knob.classList.add('frozen-locked');
+    updateKnobVisual();
+  }
+
+  function playReleaseAnim(onDone) {
+    clearTimeout(releaseTimer);
+    knob.classList.add('releasing');
+    // ~0.16s jitter hold then ~0.24s spring snap-back (~0.4s total)
+    releaseTimer = setTimeout(() => {
+      knob.classList.remove('releasing', 'frozen-locked');
+      frozenLocked = false;
+      state.pulling = false;
+      state.pullPx = 0;
+      state.power = 0;
+      updateKnobVisual();
+      releaseTimer = setTimeout(() => onDone?.(), 240);
+    }, 160);
+  }
+
   function syncMode(isP0) {
-    hitZone.classList.toggle('hidden', !isP0);
+    hitZone.classList.toggle('hidden', !isP0 || frozenLocked);
     knob.textContent = 'T1';
-    knob.title = isP0
-      ? 'P0 待發射：下拉到底蓄力（超出推桿行程開始高張力震動）'
-      : '非發射階段：滑動介面抽屜';
+    knob.title = frozenLocked
+      ? '中離回歸凍結態：點擊畫面續播'
+      : isP0
+        ? 'P0 待機：下拉蓄力發射（超出推桿行程開始高張力震動）'
+        : '非發射階段：滑動介面抽屜';
   }
 
   return {
     state,
     syncMode,
+    setFrozenPower,
+    playReleaseAnim,
+    isFrozen: () => frozenLocked,
     getDragLockUntil: () => state.dragLockUntil
   };
 }

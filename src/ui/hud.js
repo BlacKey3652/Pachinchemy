@@ -337,6 +337,15 @@ export function createHudController({
 
   initNodes();
 
+  function getBossVisualHpRatio() {
+    const snap = getStageSnapshot?.();
+    if (!snap?.boss) return 0.5;
+    const rem = visualBossHp !== null ? visualBossHp : snap.boss.hp;
+    const maxHp = visualBossMaxHp !== null ? visualBossMaxHp : snap.boss.maxHp;
+    if (!maxHp || maxHp <= 0) return 0;
+    return Math.max(0, Math.min(1, rem / maxHp));
+  }
+
   return {
     update,
     rebuild,
@@ -345,6 +354,7 @@ export function createHudController({
     centerOnCurrentStage,
     syncBossVisualHp,
     applyVisualBossDamage,
+    getBossVisualHpRatio,
     layoutArcMap
   };
 }

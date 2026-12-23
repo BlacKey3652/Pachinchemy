@@ -2352,6 +2352,34 @@
         <button class="seg-btn" data-el="zones">角落紋章</button>
         <button class="seg-btn" data-el="bulbs">四顆燈泡</button>
       </div>
+
+      <div class="slider-head">
+        <span>FB-010 土元素釘 HSV 細調（銅釘已調至 H=34°）</span>
+        <span style="display:inline-flex;align-items:center;gap:6px;">
+          <span id="earthSwatch" style="display:inline-block;width:12px;height:12px;border-radius:50%;background:#dfbd5b;border:1px solid rgba(255,255,255,0.4);"></span>
+          <strong id="vEarthHex" style="color:var(--gold);font-family:Consolas,monospace;font-size:11.5px;">#dfbd5b</strong>
+          <button class="seg-btn" id="btnResetEarthHsv" style="flex:0 0 auto;padding:1px 6px;font-size:10px;">重設46°</button>
+        </span>
+      </div>
+      <div class="slider-item">
+        <div class="slider-head"><span>色相 H (Hue)</span><span class="slider-val" id="vEarthH">46°</span></div>
+        <input type="range" id="sEarthH" min="0" max="360" value="46" />
+      </div>
+      <div class="slider-item">
+        <div class="slider-head"><span>飽和度 S (Saturation)</span><span class="slider-val" id="vEarthS">59%</span></div>
+        <input type="range" id="sEarthS" min="0" max="100" value="59" />
+      </div>
+      <div class="slider-item">
+        <div class="slider-head"><span>明度 V (Value)</span><span class="slider-val" id="vEarthV">87%</span></div>
+        <input type="range" id="sEarthV" min="0" max="100" value="87" />
+      </div>
+      <div class="slider-head"><span>FB-010 土元素釘漸層樣式（預設亮白加深暗緣）</span></div>
+      <div class="seg-row" id="grpEarthDot">
+        <button class="seg-btn active" data-edot="bright">亮白漸層(深暗緣)</button>
+        <button class="seg-btn" data-edot="dark_dot">暗土漸層(偏心)</button>
+        <button class="seg-btn" data-edot="dark_core">暗土漸層(中心)</button>
+        <button class="seg-btn" id="btnToggleElRing">外環: 關閉</button>
+      </div>
     </div>
 
     <!-- Proportion Sliders -->
@@ -2482,8 +2510,29 @@
     plungerPullPx: 0,    // live P0 downward pull travel (px)
     plungerPower: 0,     // 0..100% charge
     dragLockUntil: 0,    // brief anti-misdrag cooldown (0.35s) right after releasing launch plunger
-    elLevels: [3, 2, 1, 0]
+    elLevels: [3, 2, 1, 0],
+    earthH: 46,          // FB-010 Earth HSV (H=46, S=59, V=87 -> #dfbd5b; separated from Copper H=34!)
+    earthS: 59,
+    earthV: 87,
+    earthDotStyle: 'bright', // FB-010: bright (deep dark rim) | dark_dot | dark_core
+    showElRing: false        // FB-010: test without outer ring on all 4 element pins
   };
+
+  function hsvToHex(h, s, v) {
+    const sn = s / 100, vn = v / 100;
+    const c = vn * sn;
+    const x = c * (1 - Math.abs(((h / 60) % 2) - 1));
+    const m = vn - c;
+    let r = 0, g = 0, b = 0;
+    if (h < 60)       { r = c; g = x; b = 0; }
+    else if (h < 120) { r = x; g = c; b = 0; }
+    else if (h < 180) { r = 0; g = c; b = x; }
+    else if (h < 240) { r = 0; g = x; b = c; }
+    else if (h < 300) { r = x; g = 0; b = c; }
+    else              { r = c; g = 0; b = x; }
+    const toHex = n => Math.round((n + m) * 255).toString(16).padStart(2, '0');
+    return `#${toHex(r)}${toHex(g)}${toHex(b)}`;
+  }
 
   function isBuyPhase() { return state.macroMode === 'buy'; }
   function isDrawerOpen() {
@@ -2823,7 +2872,7 @@
     shopStonesEl.classList.add('hidden');
 
     if (p === 'p0' || p === 'p1_run' || p === 'p1_done') {
-      phaseEl.textContent = '投料';
+      phaseEl.textContent = p === 'p0' ? '待機' : '投料';
       const lit = p === 'p0' ? 0 : (req > 10 ? 11 : 7);
       updateGoldBarPips(goldEl, req, lit, `金球計數條 (${lit}/${req})`);
       updateStonePouchElement(pouchEl, { isCatalystRelease: false, isStartState: p === 'p0' });
@@ -3132,8 +3181,11 @@
     const isSplit = state.splitSlots || state.cabinet === 'nigredo';
     const isTarget = state.macroMode === 'buy' && state.buySub === 'preview';
 
-    const elColors = ['#ff6a45', '#52c7f2', '#82e09b', '#dfb25b'];
+    // Live HSV-tuned Earth color + confirmed constant Lv.0 balanced ring (detached from 4-element strips!)
+    const earthHex = hsvToHex(state.earthH, state.earthS, state.earthV);
+    const elColors = ['#ff6a45', '#52c7f2', '#82e09b', earthHex];
     const elOp = lv => lv === 0 ? 0.14 : lv === 1 ? 0.42 : lv === 2 ? 0.72 : 1.0;
+    const staticRing = { r: 7.8, sw: 1.55, so: 0.92, fo: 0.20 };
 
     // 4-Element Scene Indicators (strips / zones / bulbs), centered around playfield [12..355] (mid=183.5)
     let elMarkup = '';
@@ -3207,14 +3259,30 @@
     pinCoords.forEach(([x, y], idx) => {
       const hasGear = idx === 6 || idx === 16;
       const elIdx = idx === 1 ? 0 : idx === 2 ? 1 : idx === 15 ? 2 : idx === 17 ? 3 : -1;
-      const fill = elIdx >= 0 ? elColors[elIdx] : '#d4a454';
+      const isEl = elIdx >= 0;
+      const isEarth = elIdx === 3;
+      const col = isEl ? elColors[elIdx] : '#d49d55';
+      const stroke = isEl ? col : '#7d5e35';
       if (hasGear) {
         pins += `<circle cx="${x}" cy="${y}" r="10" fill="none" stroke="#c89242" stroke-width="2" stroke-dasharray="3 2.5"/>`;
       }
       if (isTarget && (idx === 7 || idx === 22 || idx === 23)) {
         pins += `<circle cx="${x}" cy="${y}" r="12" fill="none" stroke="#57c7e8" stroke-width="2" class="target-ring" style="cursor:pointer"/>`;
       }
-      pins += `<circle cx="${x}" cy="${y}" r="4.8" fill="${fill}" stroke="#3b2916" stroke-width="1.4"/>`;
+      if (isEl) {
+        // Element pin: r=5.2 + thin 0.75px self-colored border (outer radius 5.575, physical collision unchanged at 4.65)
+        const gradId = isEarth
+          ? (state.earthDotStyle === 'dark_dot' ? 'elGradEarthDarkOff' : state.earthDotStyle === 'dark_core' ? 'elGradEarthDarkCtr' : 'elGradEarthBright')
+          : `elGrad${elIdx}`;
+        const elPinR = isEarth ? 6 : 5.5;
+        pins += `<circle cx="${x}" cy="${y}" r="${elPinR}" fill="url(#${gradId})" stroke="${stroke}" stroke-width="0.75"/>`;
+      } else {
+        // Normal copper pin: r=4.65, NO outer border (stroke="none"), H=34° highlight gradient + single dark slotted groove
+        pins += `<circle cx="${x}" cy="${y}" r="4.65" fill="url(#copperPinGrad)" stroke="none"/>`;
+        const deg = ((idx * 37 + 22) % 150) - 75;
+        const rLen = 2.85;
+        pins += `<line x1="${x - rLen}" y1="${y}" x2="${x + rLen}" y2="${y}" transform="rotate(${deg} ${x} ${y})" stroke="#38230e" stroke-width="1.25" stroke-linecap="round" pointer-events="none"/>`;
+      }
     });
 
     // Bottom Pockets & Physical Dividers:
@@ -3358,6 +3426,44 @@
           <stop offset="50%" stop-color="#ff8c38"/>
           <stop offset="100%" stop-color="#ff2e4c"/>
         </linearGradient>
+        <!-- Copper Pin Radial Highlight Gradient (H=34° warm copper-brass, separated from Earth H=46°!) -->
+        <radialGradient id="copperPinGrad" cx="50%" cy="50%" r="50%" fx="34%" fy="34%">
+          <stop offset="0%" stop-color="#ffd9a8"/>
+          <stop offset="55%" stop-color="#d49d55"/>
+          <stop offset="100%" stop-color="#6e4a1d"/>
+        </radialGradient>
+        <!-- Element Pin Radial Gradients (matching src/render/board-painter.js) -->
+        <radialGradient id="elGrad0" cx="50%" cy="50%" r="50%" fx="34%" fy="34%">
+          <stop offset="0%" stop-color="#fff7ea"/>
+          <stop offset="55%" stop-color="${elColors[0]}"/>
+          <stop offset="100%" stop-color="#261a14"/>
+        </radialGradient>
+        <radialGradient id="elGrad1" cx="50%" cy="50%" r="50%" fx="34%" fy="34%">
+          <stop offset="0%" stop-color="#fff7ea"/>
+          <stop offset="55%" stop-color="${elColors[1]}"/>
+          <stop offset="100%" stop-color="#261a14"/>
+        </radialGradient>
+        <radialGradient id="elGrad2" cx="50%" cy="50%" r="50%" fx="34%" fy="34%">
+          <stop offset="0%" stop-color="#fff7ea"/>
+          <stop offset="55%" stop-color="${elColors[2]}"/>
+          <stop offset="100%" stop-color="#261a14"/>
+        </radialGradient>
+        <radialGradient id="elGradEarthBright" cx="50%" cy="50%" r="50%" fx="34%" fy="34%">
+          <stop offset="0%" stop-color="#fff7ea"/>
+          <stop offset="44%" stop-color="${earthHex}"/>
+          <stop offset="80%" stop-color="#2c1708"/>
+          <stop offset="100%" stop-color="#120803"/>
+        </radialGradient>
+        <radialGradient id="elGradEarthDarkOff" cx="50%" cy="50%" r="50%" fx="34%" fy="34%">
+          <stop offset="0%" stop-color="#3d240d"/>
+          <stop offset="55%" stop-color="${earthHex}"/>
+          <stop offset="100%" stop-color="#fff7ea"/>
+        </radialGradient>
+        <radialGradient id="elGradEarthDarkCtr" cx="50%" cy="50%" r="50%" fx="50%" fy="50%">
+          <stop offset="0%" stop-color="#3d240d"/>
+          <stop offset="55%" stop-color="${earthHex}"/>
+          <stop offset="100%" stop-color="#fff7ea"/>
+        </radialGradient>
       </defs>
       <!-- Upper Playfield shifted down +8 units (reclaimed 8px given to Top HUD -> 70px; scoring pockets cover lower 8 units of dividers!) -->
       <g transform="translate(0, ${shiftY})">
@@ -3563,6 +3669,18 @@
     document.querySelectorAll('#grpText .seg-btn').forEach(b => b.classList.toggle('active', b.dataset.text === state.textMode));
     document.querySelectorAll('#grpWallet .seg-btn').forEach(b => b.classList.toggle('active', b.dataset.wallet === state.walletPos));
     document.querySelectorAll('#grpElStyle .seg-btn').forEach(b => b.classList.toggle('active', b.dataset.el === state.elStyle));
+    document.querySelectorAll('#grpEarthDot .seg-btn[data-edot]').forEach(b => b.classList.toggle('active', b.dataset.edot === state.earthDotStyle));
+    $('btnToggleElRing').textContent = state.showElRing ? '外環: 開啟' : '外環: 關閉';
+    $('btnToggleElRing').classList.toggle('active', state.showElRing);
+    const earthHexNow = hsvToHex(state.earthH, state.earthS, state.earthV);
+    $('sEarthH').value = state.earthH;
+    $('sEarthS').value = state.earthS;
+    $('sEarthV').value = state.earthV;
+    $('vEarthH').textContent = `${state.earthH}°`;
+    $('vEarthS').textContent = `${state.earthS}%`;
+    $('vEarthV').textContent = `${state.earthV}%`;
+    $('vEarthHex').textContent = earthHexNow;
+    $('earthSwatch').style.background = earthHexNow;
     document.querySelectorAll('#grpDevice .seg-btn').forEach(b => b.classList.toggle('active', b.dataset.dev === `${state.phoneW}x${state.phoneH}`));
     document.querySelectorAll('#grpStoneMode .seg-btn').forEach(b => b.classList.toggle('active', b.dataset.smode === state.stoneMode));
     $('btnToggleSplit').classList.toggle('active', state.splitSlots || state.cabinet === 'nigredo');
@@ -3621,6 +3739,27 @@
   document.querySelectorAll('#grpText .seg-btn').forEach(b => b.onclick = () => { state.textMode = b.dataset.text; saveLayoutPrefs(); syncUI(); });
   document.querySelectorAll('#grpWallet .seg-btn').forEach(b => b.onclick = () => { state.walletPos = b.dataset.wallet; saveLayoutPrefs(); syncUI(); });
   document.querySelectorAll('#grpElStyle .seg-btn').forEach(b => b.onclick = () => { state.elStyle = b.dataset.el; saveLayoutPrefs(); syncUI(); });
+  document.querySelectorAll('#grpEarthDot .seg-btn[data-edot]').forEach(b => b.onclick = () => { state.earthDotStyle = b.dataset.edot; syncUI(); });
+  $('btnToggleElRing').onclick = () => { state.showElRing = !state.showElRing; syncUI(); };
+  const bindEarthHsv = (id, key) => {
+    $(id).addEventListener('input', (e) => {
+      state[key] = parseInt(e.target.value, 10);
+      const hex = hsvToHex(state.earthH, state.earthS, state.earthV);
+      $('vEarthH').textContent = `${state.earthH}°`;
+      $('vEarthS').textContent = `${state.earthS}%`;
+      $('vEarthV').textContent = `${state.earthV}%`;
+      $('vEarthHex').textContent = hex;
+      $('earthSwatch').style.background = hex;
+      renderBoardSvg();
+    });
+  };
+  bindEarthHsv('sEarthH', 'earthH');
+  bindEarthHsv('sEarthS', 'earthS');
+  bindEarthHsv('sEarthV', 'earthV');
+  $('btnResetEarthHsv').onclick = () => {
+    state.earthH = 46; state.earthS = 59; state.earthV = 87;
+    syncUI();
+  };
   document.querySelectorAll('#grpStoneMode .seg-btn').forEach(b => b.onclick = () => {
     state.stoneMode = b.dataset.smode;
     state.bossAllInActive = false;

@@ -10,20 +10,20 @@
 
 開始任何設計討論、資料編輯或程式實作前，請依序閱讀以下文件：
 
-1. **[core_rules.md](core_rules.md)（現為 v13）**
+1. **[core_rules.md](core_rules.md)（現為 v14）**
    - 遊戲的**核心機制、物理接口、資料模型、計分公式與互動優先序**（純規則為主）。
    - 原則：只定義通用規則與系統邏輯，**不寫死個別卡牌數值**。
-2. **[docs/ui_layout.md](docs/ui_layout.md)（現為 v1.2）**
+2. **[docs/ui_layout.md](docs/ui_layout.md)（現為 v1.3）**
    - 手機直式介面佈局、基準比例（`402 × 815` / iPhone 17 PWA Standalone `402 × 874`）、統一圖示對齊、動態轉場、拉桿手感與**實作防呆紅線**的唯一資料源；搭配互動驗證頁 [tools/layout-sandbox.html](tools/layout-sandbox.html)。
 3. **[data/cards.json](data/cards.json)（Schema v3）**
    - 全品類卡牌、五階稀有度與品類獨立價格梯度、六大機台抽池權重（`cabinetWeights`）、隱藏標籤池（`tagPool`）與指定配方（`recipes`）的**唯一資料源**。
    - 單張卡牌專屬的特殊互動規則與邊界案例，統一記錄於該卡的 `notes`（設計備註）。
-4. **[docs/architecture.md](docs/architecture.md)**
-   - `src/` 模組分層、事件鉤子資料流、`scoreBall()` 純函式計分管線與 M0～M6 開發里程碑。
+4. **[docs/architecture.md](docs/architecture.md)（現為 v0.2）**
+   - `src/` 模組分層、18 事件鉤子資料流、`scoreBall()` 純函式計分管線、決定性鎖定／全階段 Skip 與 M0～M6 開發里程碑。
 5. **[reference/README.md](reference/README.md)**（及 `reference/extracted/`）
    - 原版參考小鋼珠遊戲的**唯讀範本**（`marble_physics.js` 固定步長物理引擎、`rush_rules.js` 波次賠率與十格分流邏輯）。
 6. **[CHANGELOG.md](CHANGELOG.md)** & **[docs/feedback.md](docs/feedback.md)**
-   - 語意化版本變更紀錄（目前為 **`v0.1.1`**）與對應之待修改試玩回饋表（先列回饋與預計修改方向，確認後再一併修改並發佈）。
+   - 語意化版本變更紀錄（目前為 **`v0.1.2`**）與對應之待修改試玩回饋表（先列回饋與預計修改方向，確認後再一併修改並發佈）。
 
 ---
 
@@ -33,15 +33,15 @@
 Pachinchemy/
   README.md                 ← 本指南（新 Agent 入口）
   CHANGELOG.md              ← 開發版本日誌（語意化版本紀錄）
-  core_rules.md             ← 核心規則與系統架構規格書（v13，純規則為主）
+  core_rules.md             ← 核心規則與系統架構規格書（v14，純規則為主）
   index.html                ← 遊戲原型主入口頁（GitHub Pages 直接載入）
   啟動遊戲.bat               ← 本機一鍵啟動遊戲原型（http://localhost:8766/）
   data/
     cards.json              ← 單一卡牌／消耗品／定價／配方／標籤池資料源
     cards.json.bak          ← 編輯器每次儲存自動產生的備份（.gitignore 排除）
   docs/
-    ui_layout.md            ← 介面佈局、互動手感與實作防呆規範書（v1.2）
-    architecture.md         ← 程式架構設計與里程碑規劃
+    ui_layout.md            ← 介面佈局、互動手感與實作防呆規範書（v1.3）
+    architecture.md         ← 程式架構設計與里程碑規劃（v0.2）
     feedback.md             ← 待修改試玩回饋與排程追蹤（對應 CHANGELOG.md）
   .agents/skills/
     feedback/SKILL.md       ← 工作區指令 /feedback（收錄回饋與擬定修改方向）
@@ -81,9 +81,9 @@ Pachinchemy/
 - **隱藏標籤池（`meta.tagPool`）**：僅用於後台「非配方自由鍊成」關聯加權與內部機制判定，**不顯示於前端 UI，亦不作為卡片分類或圖鑑篩選依據**；未經使用者指示勿自動批量幫卡牌貼標籤。
 - **底部五行化合槽固定排序**：由左至右對應 5 個五行化合槽（大槽）固定為 **`土(0) / 金(1) / 水(2) / 木(3) / 火(4)`**（含首尾環繞符合「相鄰相生、隔槽相剋」）。
 - **直式三段＋垂直一體機台佈局（詳見 [docs/ui_layout.md](docs/ui_layout.md)）**：
-  - 主畫面採極簡圖示＋數值呈現、全場統一金彈／賢者之石／爐心彈視覺圖示與固定卡牌尺寸，卡牌與干擾統一長按跳出同比例近滿版大說明卡。
-  - 頂部 HUD（`62px (+safe-top)`，戰況 ↔ 無連線圓弧地圖）→ 機台頂部狀態條（`24px` ↔ `18px` 輪廓極細條）→ 底部貼齊物理檯面（`BOARD_VIEW`）→ 底部整合區（`184px`：五行計數槽 → 基礎分儀表條 → 卡槽 → 雙貨幣列，**購買階段貨幣固定底端、遊戲階段跟隨整合區**）。
-  - 右側同一顆懸浮拉桿鈕在 `P0`（待機）為下拉蓄力發射器（上修 `100%` 力道距離但實體鈕仍可拉到底、超載加強震動、上方通道生長力度條），非 `P0` 鎖死為 1:1 跟手滑動鈕（購買切商店／預覽檯面，遊戲上滑暫停模擬看唯讀背包）。
+  - 主畫面採極簡圖示＋數值呈現、全場統一金彈／賢者之石／逆時發條（銀色小齒輪）／爐心彈視覺圖示與固定卡牌尺寸，卡牌與干擾統一長按跳出同比例近滿版大說明卡。
+  - 頂部 HUD（`62px (+safe-top)`，戰況 ↔ 無連線圓弧地圖）→ 機台頂部狀態條（`24px` ↔ `18px` 輪廓極細條，下方配置純圖示提示區 `3x`/`⏸`/`⏭`）→ 底部貼齊物理檯面（`BOARD_VIEW`）→ 底部整合區（`184px`：五行計數槽 → 基礎分儀表條 → 卡槽 → **三貨幣列**，購買階段貨幣固定底端、遊戲階段跟隨整合區）。
+  - 右側同一顆懸浮拉桿鈕在 `P0`（待機）為下拉蓄力發射器（上修 `100%` 力道距離但實體鈕仍可拉到底、超載加強震動、上方通道生長力度條），中離回歸時預拉鎖定於先前力道＋共用機台變暗遮罩；非 `P0` 鎖死為 1:1 跟手滑動鈕（購買切商店／預覽檯面，遊戲上滑暫停模擬看唯讀背包並套用共用變暗遮罩）。
 - **四元素指示燈**：盤面四元素狀態以**非線性分段亮度＋瀕熄微閃**呈現，不使用進度條；視覺形式預計**融入彈珠台場景設計**（可為燈條、發光區塊等造型，不限定為單顆燈泡）。
 - **消耗卡效期標示**：煉金零件卡面於商店、卡包與背包皆須明確標示 **`[永久]`** 或 **`[臨時]`**（僅限本關）。
 
@@ -96,6 +96,7 @@ Pachinchemy/
   - 平衡數值集中置於 `src/rules/tuning.js`；卡牌與定價資料直接由 `data/cards.json` 載入。
 - **`element_interactions.js` 實作紅線**：`core_rules.md §7.4` 規劃之元素與球種狀態微互動查表模組，**目前僅預留空接口，任何具體微互動規則實作前皆須經人類確認**。
 - **卡牌資料共編防衝突**：使用者會透過 `tools/啟動卡牌編輯器.bat` 本機編輯 `data/cards.json`（或搬至另一台電腦編輯再覆蓋回來）。在修改 `data/cards.json` 前，務必先重新讀取最新磁碟版本，避免覆蓋使用者剛存的修改。
+- **發射後結果決定性鎖定紅線**：自 `P0 → P1` 放手發射起，關卡結果由鎖定之起始狀態決定，中離再回歸不得刷新結果（僅未來「真實搖台」預留為手動例外）；後續設計與開發若發現任何可能引入不可控或意外重抽的實作缺口，須即時發現並提出。
 - **回饋與發佈工作流（工作區指令）**：
   - **`/feedback`**：收錄新一波試玩回饋至 [docs/feedback.md](docs/feedback.md)（標記 `[待確認]` 與預計修改方向），等待使用者確認後才動工。
   - **`/release`**：依已確認項目修改原型 → 執行瀏覽器與 `tests/sim.test.html` 驗收 → 同步歸檔 `docs/feedback.md` 並更新 [CHANGELOG.md](CHANGELOG.md) → 透過 `tools/publish-github.ps1` 增量推送至 GitHub（自動更新 GitHub Pages）。
@@ -105,15 +106,15 @@ Pachinchemy/
 
 ## 4. 核心系統速覽（10 秒心智模型）
 
-- **單局結構**：5 大關 × 3 關 = 15 關，排程 **`小・小・中` × 4 ＋ `小・小・尾`**（第 15 關 Ante 5-3 為最終 Boss，需進狂熱破防）；**每關開始前進入商店**（開局自帶 `20` 金彈 ＋ `1` 顆機台外賢者之石）。
+- **單局結構**：5 大關 × 3 關 = 15 關，排程 **`小・小・中` × 4 ＋ `小・小・尾`**（第 15 關 Ante 5-3 為最終 Boss，需雙軌破防解鎖擊殺）；**每關開始前進入商店**（開局自帶 `20` 金彈 ＋ `1` 顆機台外賢者之石 ＋ `1` 個 `逆時發條` 銀色小齒輪；敗北有剩餘逆時發條時自動消耗退回 `P0` 頭且不回溯狀態）。
 - **單關四階段**：
-  - `Phase 0 待機`：涵蓋進關前商店整備期與按下進關後拉拉桿前的待機期（進關即觸發開關事件與干擾，鎖定商店與背包拆裝，僅允許卡槽排序；`P0 → P1` 不播過場動態）。
-  - `Phase 1 投料`：下拉拉桿蓄力放手自動連發 20 顆鉛彈；進熔爐吐 3 金彈，金彈落槽 `+1 gold` 且每 10 顆產 1 顆機台內賢者之石（上限 3）。
+  - `Phase 0 待機`：涵蓋進關前商店整備期與按下進關後拉拉桿前的待發射期，機台狀態徽章統一顯示**待機**；僅此階段允許拖曳卡槽排序（按進關後鎖定商店與背包拆裝，並即時觸發開關事件與《鍊成封印》，被封槽不可動；`P0 → P1` 不播過場動態，放手即寫入 `P1` 開頭鎖定快照）。
+  - `Phase 1 投料`：拉桿放手起進入（徽章切為**投料**，**卡槽順序自此刻至本關結算全面鎖定禁拖**）；自動連發 20 顆鉛彈，進熔爐吐 3 金彈，金彈落槽 `+1 gold` 且每 10 顆產 1 顆機台內賢者之石（上限 3）。
   - `Phase 2 催化`：釋放機台內賢者之石（尾關可梭哈機台外庫存）；**進熔爐消耗消失並開狂熱**（多顆進洞疊高 `high_fever_prob_mult`），**落底計分者轉化為機台外賢者之石貨幣 `+1`**。
-  - `Phase 3 鍊成狂熱`：釋放爐心彈波次制；採「5 大槽 × 2 半槽（`0..9`）」化合槽模型與獨立風險槽（一般機台 `burst_slot`／終局機台 `scrap_slot`）；復活順序 **① 保險絲即時 → ② 機率復活 → ③ 復活庫存**。
+  - `Phase 3 鍊成狂熱`：釋放爐心彈波次制；採「5 大槽 × 2 半槽（`0..9`）」化合槽模型與獨立風險槽（一般機台 `burst_slot`／終局機台 `scrap_slot`）；復活順序 **① 保險絲即時 → ② 機率復活 → ③ 復活庫存**。全階段（`P1～P3`）滿足過關條件支援 `⏭` 無頭快進（禁忌賢者石生效時僅限 `P3`）。
 - **計分公式（無整關 Base × Mult，採單珠入袋即時累加）**：
   - `effective_slot_value = (base_slot_value + slot_potion_bonus[group]) * high_fever_slot_mult`（Phase 3 覺醒時 `×2` 並亮金字）
-  - `score = Math.max(1, Math.round(ball_base * effective_slot_value * combo_mult * [wave_mult] * machine_mult * ball_temp_mult))`（`null_alchemy` 歸零槽與 `forbidden_stone` 負分例外）
+  - `score = score_sign * Math.max(1, Math.round(ball_base * effective_slot_value * combo_mult * [wave_mult] * machine_mult * ball_temp_mult))`（`forbidden_stone` 基礎分存正數 `5`、末端乘獨立 `score_sign = -1`；Boss 裝甲對稱減傷正傷害與回血；`null_alchemy` 歸零槽優先於保底強制為 `0`）
 - **雙層變化**：橫向 6 台「大業」機台（`原質 / 黑化 / 白化 / 黃化 / 紅化 / 終局`）× 縱向 6 層壓力等級（`Tier 1 常壓 ～ Tier 6 超載`，外觀呈現於發射拉桿；Tier 5 引入 `易碎` 邊框與通用基因遺傳 `0% / 50% / 100%`）。
 
 ---
@@ -121,13 +122,13 @@ Pachinchemy/
 ## 5. 目前專案進度與待補項目
 
 ### 已完成
-- [x] 核心規則與系統規格書定案（[core_rules.md](core_rules.md) v13）
-- [x] 介面佈局、互動手感與實作防呆規範書定案（[docs/ui_layout.md](docs/ui_layout.md) v1.2）
-- [x] 技術架構草案與 M0～M6 里程碑規劃（[docs/architecture.md](docs/architecture.md)）
+- [x] 核心規則與系統規格書定案（[core_rules.md](core_rules.md) v14）
+- [x] 介面佈局、互動手感與實作防呆規範書定案（[docs/ui_layout.md](docs/ui_layout.md) v1.3）
+- [x] 技術架構與 M0～M6 里程碑規劃（[docs/architecture.md](docs/architecture.md) v0.2）
 - [x] 本機視覺化卡牌共編工具與本機伺服器（[tools/card-editor.html](tools/card-editor.html)、[tools/啟動卡牌編輯器.bat](tools/啟動卡牌編輯器.bat)）
 - [x] 直式 UI 動態佈局沙盒（[tools/layout-sandbox.html](tools/layout-sandbox.html)）
 - [x] 初始卡牌庫 Schema v3（[data/cards.json](data/cards.json)：23 張卡槽煉金卡、8 張煉金零件、5 張五行煉金藥水、1 條指定配方、22 個隱藏標籤、五階稀有度與品類獨立固定定價）
-- [x] **`v0.1.0` ～ `v0.1.1` 單局 15 關原質機台可玩原型**（`src/` 物理引擎＋規則層＋8 中關／7 Boss 干擾＋18 事件鉤子骨架＋iPhone 17 PWA 滿版與音效震動＋兩層級過場＋Boss 數字發射分級動畫＋Phase 0 待機；詳見 [CHANGELOG.md](CHANGELOG.md)）
+- [x] **`v0.1.0` ～ `v0.1.2` 單局 15 關原質機台可玩原型**（`src/` 物理引擎＋真實接觸搖台＋規則層＋**8／9 項中關干擾〔原型暫略 `forbidden_sage` 禁忌賢者〕**／7 項 Boss 干擾＋18 事件鉤子骨架＋iPhone 17 PWA 滿版與音效震動＋純圖示提示區／全階段 Skip＋第三種貨幣 `逆時發條`＋中離 `P1` 鎖定快照＋Boss 弧線光束／貨幣增加回饋＋`score_sign` 對稱公式；詳見 [CHANGELOG.md](CHANGELOG.md)）
 - [x] 版本日誌（[CHANGELOG.md](CHANGELOG.md)）與公開試玩發佈（GitHub Pages）
 
 ### 尚待企劃補完（請與使用者討論後再定案）

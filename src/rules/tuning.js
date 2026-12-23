@@ -5,6 +5,7 @@ export const TUNING = Object.freeze({
   // Run starting resources
   INITIAL_GOLD: 20,
   INITIAL_RED_STONE_CURRENCY: 1,
+  INITIAL_REWIND_SPRING: 1,
   CARD_SLOT_CAP: 5,
 
   // Per-stage loading
@@ -30,12 +31,12 @@ export const TUNING = Object.freeze({
   FURNACE_SCALE_LAUNCH: 1.0,
   FURNACE_SCALE_CATALYST: 0.70,
 
-  // Base ball scores (gold is always dynamically lead * 2)
+  // Base ball scores (gold is always dynamically lead * 2; forbidden_stone stores positive 5 & uses score_sign = -1)
   BASE_SCORES: Object.freeze({
     lead: 1,
     red_stone: 5,
     core: 10,
-    forbidden_stone: -5
+    forbidden_stone: 5
   }),
 
   // Multipliers & combo

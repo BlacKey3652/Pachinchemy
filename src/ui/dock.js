@@ -33,8 +33,85 @@ export function createDockController({
 
   const walletGold = document.getElementById('walletGold');
   const walletStone = document.getElementById('walletStone');
+  const walletRewind = document.getElementById('walletRewind');
   const fixedWalletGold = document.getElementById('fixedWalletGold');
   const fixedWalletStone = document.getElementById('fixedWalletStone');
+  const fixedWalletRewind = document.getElementById('fixedWalletRewind');
+
+  const walletGoldItem = document.getElementById('walletGoldItem');
+  const walletStoneItem = document.getElementById('walletStoneItem');
+  const walletRewindItem = document.getElementById('walletRewindItem');
+  const fixedWalletGoldItem = document.getElementById('fixedWalletGoldItem');
+  const fixedWalletStoneItem = document.getElementById('fixedWalletStoneItem');
+  const fixedWalletRewindItem = document.getElementById('fixedWalletRewindItem');
+
+  let prevWallet = { gold: run.gold, stone: run.redStoneCurrency, rewind: run.rewindSpring ?? 0 };
+  const activeDeltaFloats = { gold: null, stone: null, rewind: null };
+
+  function triggerWalletGain(kind, delta) {
+    if (delta <= 0) return;
+    const isBuy = run.macroMode === 'buy';
+    const itemEl = kind === 'gold'
+      ? (isBuy ? fixedWalletGoldItem : walletGoldItem)
+      : kind === 'stone'
+        ? (isBuy ? fixedWalletStoneItem : walletStoneItem)
+        : (isBuy ? fixedWalletRewindItem : walletRewindItem);
+    if (!itemEl) return;
+
+    itemEl.classList.remove('wallet-pop');
+    void itemEl.offsetWidth;
+    itemEl.classList.add('wallet-pop');
+
+    // Merge rapid consecutive increments into a single floating +N bubble
+    const now = performance.now();
+    const cur = activeDeltaFloats[kind];
+    if (cur && cur.parent === itemEl && now - cur.ts < 450 && cur.el.isConnected) {
+      cur.total += delta;
+      cur.ts = now;
+      cur.el.textContent = `+${cur.total}`;
+      cur.el.style.animation = 'none';
+      void cur.el.offsetWidth;
+      cur.el.style.animation = '';
+      clearTimeout(cur.timer);
+      cur.timer = setTimeout(() => { cur.el.remove(); activeDeltaFloats[kind] = null; }, 740);
+      return;
+    }
+
+    const fl = document.createElement('span');
+    fl.className = `wallet-delta-float ${kind}`;
+    fl.textContent = `+${delta}`;
+    itemEl.appendChild(fl);
+    const timer = setTimeout(() => { fl.remove(); if (activeDeltaFloats[kind]?.el === fl) activeDeltaFloats[kind] = null; }, 740);
+    activeDeltaFloats[kind] = { el: fl, parent: itemEl, total: delta, ts: now, timer };
+  }
+
+  function syncWallet(animate = true) {
+    const g = run.gold;
+    const s = run.redStoneCurrency;
+    const r = run.rewindSpring ?? 0;
+
+    if (animate) {
+      if (g > prevWallet.gold) triggerWalletGain('gold', g - prevWallet.gold);
+      if (s > prevWallet.stone) triggerWalletGain('stone', s - prevWallet.stone);
+      if (r > prevWallet.rewind) triggerWalletGain('rewind', r - prevWallet.rewind);
+    }
+    prevWallet = { gold: g, stone: s, rewind: r };
+
+    const gStr = String(g);
+    const sStr = String(s);
+    const rStr = String(r);
+    if (walletGold) walletGold.textContent = gStr;
+    if (walletStone) walletStone.textContent = sStr;
+    if (walletRewind) walletRewind.textContent = rStr;
+    if (fixedWalletGold) fixedWalletGold.textContent = gStr;
+    if (fixedWalletStone) fixedWalletStone.textContent = sStr;
+    if (fixedWalletRewind) fixedWalletRewind.textContent = rStr;
+  }
+
+  function resetWalletBaseline() {
+    prevWallet = { gold: run.gold, stone: run.redStoneCurrency, rewind: run.rewindSpring ?? 0 };
+    syncWallet(false);
+  }
 
   function alignPocketsAndPlunger() {
     const w = boardCanvasBox.clientWidth;
@@ -128,12 +205,7 @@ export function createDockController({
     gaugeCore.textContent = String(params.base.core);
     gaugeMult.textContent = `×${Number(params.machineMult).toFixed(1)}`;
 
-    const gStr = String(run.gold);
-    const sStr = String(run.redStoneCurrency);
-    walletGold.textContent = gStr;
-    walletStone.textContent = sStr;
-    fixedWalletGold.textContent = gStr;
-    fixedWalletStone.textContent = sStr;
+    syncWallet(true);
 
     renderCards(stageState?.sealedSlotIndex ?? -1);
   }
@@ -152,7 +224,7 @@ export function createDockController({
     slider.style.transform = `translate3d(0, ${(-p * travel).toFixed(1)}px, 0)`;
 
     if (dragging) {
-      statusBar.applyDragVisual(p, 28, 18);
+      statusBar.applyDragVisual(p, 24, 18, run.macroMode === 'play');
       if (run.macroMode === 'play') {
         onDragPauseChange?.(p > 0.18);
       }
@@ -245,6 +317,8 @@ export function createDockController({
 
   return {
     update,
+    syncWallet,
+    resetWalletBaseline,
     alignPocketsAndPlunger,
     measureCardSize,
     syncDrawerPosition,

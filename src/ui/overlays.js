@@ -34,6 +34,8 @@ export function createOverlays({
   const menuCard = document.getElementById('menuCard');
   const btnHudMenu = document.getElementById('btnHudMenu');
   const stageBannerLayer = document.getElementById('stageBannerLayer');
+  const rewindOverlay = document.getElementById('rewindOverlay');
+  const rewindTextEl = document.getElementById('rewindText');
 
   // Two-tier queued cut-in banner system:
   // - tier: 'major' -> dramatic cut-in with scrim; briefly pauses background simulation
@@ -135,7 +137,7 @@ export function createOverlays({
       ${reasonsHtml}
       <div class="settle-grid">
         ${mainMetric}
-        <div class="settle-stat"><span class="lbl">狂熱波次</span><span class="val">${settlement.feverWaves > 0 ? `W${settlement.feverWaves}${settlement.highFever ? '（高級）' : ''}` : '未進入'}</span></div>
+        <div class="settle-stat"><span class="lbl">狂熱波次</span><span class="val">${settlement.feverWaves > 0 ? `W${settlement.feverWaves}${settlement.highFever ? '（高級）' : ''}` : '未進入'}${settlement.fuseBurned ? `<span class="settle-fuse-burned">🔥 保險絲已燒毀</span>` : ''}</span></div>
         <div class="settle-stat"><span class="lbl">拾取金彈 / 過關獎勵</span><span class="val">+${settlement.goldEarned} / +${settlement.clearGold}</span></div>
         <div class="settle-stat"><span class="lbl">轉化機台外賢者石</span><span class="val">+${settlement.currencyStonesGained}</span></div>
       </div>
@@ -214,8 +216,18 @@ export function createOverlays({
         <button class="dbg-btn" id="btnSeedCopy" type="button">Seed: ${run.seed}</button>
       </div>
 
+      ${run.macroMode === 'play' ? `
       <div class="dbg-section">
-        <div class="dbg-lbl">跳轉關卡（立即進入 P0）</div>
+        <div class="dbg-lbl">逆時發條重試（退回商店・不回溯狀態）</div>
+        <div class="dbg-row">
+          <button class="dbg-btn ${run.rewindSpring > 0 ? 'warn' : ''}" id="btnUseRewind" type="button" ${run.rewindSpring > 0 ? '' : 'disabled'}>
+            ⚙️ 消耗逆時發條重試（剩 ${run.rewindSpring ?? 0}）
+          </button>
+        </div>
+      </div>` : ''}
+
+      <div class="dbg-section">
+        <div class="dbg-lbl">跳轉關卡（立即進入 P0 待機）</div>
         <div class="dbg-row">
           <select class="dbg-select" id="dbgStageSelect">${stageOptions}</select>
           <button class="dbg-btn active" id="btnJumpStage" type="button">跳關</button>
@@ -223,14 +235,17 @@ export function createOverlays({
       </div>
 
       <div class="dbg-section">
-        <div class="dbg-lbl">當前關卡階段 / 狂熱</div>
+        <div class="dbg-lbl">當前關卡階段 / 狂熱 / 測試搖台</div>
         <div class="dbg-row">
-          <button class="dbg-btn active" id="btnRetryStage" type="button">↻ 重試本關</button>
-          <button class="dbg-btn" data-phase="ready" type="button">P0 投料</button>
+          <button class="dbg-btn active" id="btnRetryStage" type="button">↻ 重試（回商店）</button>
+          <button class="dbg-btn" data-phase="ready" type="button">P0 待機</button>
           <button class="dbg-btn" data-phase="catalyst" type="button">P2 催化</button>
           <button class="dbg-btn" data-phase="fever" type="button">P3 狂熱</button>
           <button class="dbg-btn" data-phase="settle" type="button">結算</button>
           <button class="dbg-btn" id="btnToggleHighFever" type="button">切換高級狂熱</button>
+          <button class="dbg-btn ${debugActions.isNudgeEnabled?.() ? 'active' : ''}" id="btnToggleNudge" type="button">
+            ${debugActions.isNudgeEnabled?.() ? '👋 允許拍打：開（停用加速）' : '👋 允許拍打：關'}
+          </button>
         </div>
       </div>
 
@@ -240,6 +255,7 @@ export function createOverlays({
           <button class="dbg-btn" id="btnAddGold" type="button">金彈 +20</button>
           <button class="dbg-btn" id="btnAddStageStone" type="button">機台內石 +1</button>
           <button class="dbg-btn" id="btnAddCurrStone" type="button">機台外石 +2</button>
+          <button class="dbg-btn" id="btnAddRewind" type="button">發條 +1</button>
           <button class="dbg-btn" id="btnAddScore" type="button">分數 +500</button>
         </div>
         <div class="dbg-row">
@@ -298,9 +314,21 @@ export function createOverlays({
     menuCard.querySelector('#btnSeedCopy')?.addEventListener('click', () => {
       navigator.clipboard?.writeText(String(run.seed)).catch(() => {});
     });
+    menuCard.querySelector('#btnUseRewind')?.addEventListener('click', () => {
+      closeMenu();
+      debugActions.useRewindSpring();
+    });
     menuCard.querySelector('#btnRetryStage')?.addEventListener('click', () => {
       closeMenu();
-      debugActions.retryStage();
+      debugActions.retryStageToShop();
+    });
+    menuCard.querySelector('#btnToggleNudge')?.addEventListener('click', () => {
+      debugActions.toggleNudgeMode();
+      openMenu();
+    });
+    menuCard.querySelector('#btnAddRewind')?.addEventListener('click', () => {
+      debugActions.addRewindSpring(1);
+      openMenu();
     });
     menuCard.querySelectorAll('[data-wuxing]').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -368,11 +396,22 @@ export function createOverlays({
     menuModal.classList.remove('show');
   }
 
+  function playRewindAnim(reasonText, onDone) {
+    if (!rewindOverlay) { onDone?.(); return; }
+    if (rewindTextEl) rewindTextEl.textContent = reasonText || '逆時發條回溯中…';
+    rewindOverlay.classList.add('show');
+    setTimeout(() => {
+      rewindOverlay.classList.remove('show');
+      onDone?.();
+    }, 850);
+  }
+
   function hideAll() {
     inspectBackdrop.classList.remove('show');
     settleModal.classList.remove('show');
     summaryModal.classList.remove('show');
     menuModal.classList.remove('show');
+    rewindOverlay?.classList.remove('show');
   }
 
   return {
@@ -381,6 +420,7 @@ export function createOverlays({
     showRunSummary,
     enqueueBanner,
     clearBanners,
+    playRewindAnim,
     openMenu,
     closeMenu,
     hideAll,

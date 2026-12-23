@@ -49,6 +49,7 @@ export function createRun(options = {}) {
     cardSlotCap: cabinet.cardSlotCap ?? TUNING.CARD_SLOT_CAP,
     gold: TUNING.INITIAL_GOLD,
     redStoneCurrency: TUNING.INITIAL_RED_STONE_CURRENCY,
+    rewindSpring: TUNING.INITIAL_REWIND_SPRING,
     slotPotionBonus: [0, 0, 0, 0, 0], // Earth(0), Metal(1), Water(2), Wood(3), Fire(4)
     baseScoreBonus: { lead: 0, red_stone: 0, core: 0 },
     machineMultBonus: 0,
@@ -56,6 +57,8 @@ export function createRun(options = {}) {
     backpack: [],
     sealedSlotIndex: -1,
     stages,
+    stageRetryCounts: Array(15).fill(0),
+    shopGenerationId: 0,
     currentStageIndex: 0,
     macroMode: 'buy', // 'buy' | 'play'
     history: [],
@@ -66,7 +69,69 @@ export function createRun(options = {}) {
     },
 
     getStageRng(stageIndex) {
-      return this.rng.fork(`stage-${stageIndex}`);
+      const retry = this.stageRetryCounts[stageIndex] || 0;
+      return retry > 0
+        ? this.rng.fork(`stage-${stageIndex}-retry-${retry}`)
+        : this.rng.fork(`stage-${stageIndex}`);
+    },
+
+    consumeRewindSpringForCurrentStage() {
+      if (this.rewindSpring <= 0) return false;
+      this.rewindSpring -= 1;
+      this.stageRetryCounts[this.currentStageIndex] = (this.stageRetryCounts[this.currentStageIndex] || 0) + 1;
+      this.shopGenerationId += 1;
+      this.macroMode = 'buy';
+      this.sealedSlotIndex = -1;
+      return true;
+    },
+
+    exportSnapshot() {
+      return {
+        seed: this.seed,
+        currentStageIndex: this.currentStageIndex,
+        stageRetryCounts: this.stageRetryCounts.slice(),
+        shopGenerationId: this.shopGenerationId,
+        gold: this.gold,
+        redStoneCurrency: this.redStoneCurrency,
+        rewindSpring: this.rewindSpring,
+        slotPotionBonus: this.slotPotionBonus.slice(),
+        baseScoreBonus: { ...this.baseScoreBonus },
+        machineMultBonus: this.machineMultBonus,
+        stageModifierKeys: this.stages.map((s) => s.modifier?.key ?? null),
+        history: this.history.map((h) => ({ ...h })),
+        completed: this.completed
+      };
+    },
+
+    restoreSnapshot(snap) {
+      if (!snap || !Number.isFinite(snap.seed)) return false;
+      this.seed = normalizeSeed(snap.seed);
+      this.rng = createRng(this.seed);
+      this.stages = buildStages(this.rng.fork('modifiers'), this.cabinet);
+      if (Array.isArray(snap.stageModifierKeys)) {
+        snap.stageModifierKeys.forEach((key, idx) => {
+          if (this.stages[idx]) this.stages[idx].modifier = key ? getModifierByKey(key) : null;
+        });
+      }
+      this.currentStageIndex = Math.max(0, Math.min(this.stages.length - 1, snap.currentStageIndex | 0));
+      this.stageRetryCounts = Array.isArray(snap.stageRetryCounts) && snap.stageRetryCounts.length === 15
+        ? snap.stageRetryCounts.slice()
+        : Array(15).fill(0);
+      this.shopGenerationId = snap.shopGenerationId | 0;
+      this.gold = Number.isFinite(snap.gold) ? snap.gold : TUNING.INITIAL_GOLD;
+      this.redStoneCurrency = Number.isFinite(snap.redStoneCurrency) ? snap.redStoneCurrency : TUNING.INITIAL_RED_STONE_CURRENCY;
+      this.rewindSpring = Number.isFinite(snap.rewindSpring) ? snap.rewindSpring : TUNING.INITIAL_REWIND_SPRING;
+      this.slotPotionBonus = Array.isArray(snap.slotPotionBonus) && snap.slotPotionBonus.length === 5
+        ? snap.slotPotionBonus.slice()
+        : [0, 0, 0, 0, 0];
+      this.baseScoreBonus = snap.baseScoreBonus
+        ? { lead: snap.baseScoreBonus.lead || 0, red_stone: snap.baseScoreBonus.red_stone || 0, core: snap.baseScoreBonus.core || 0 }
+        : { lead: 0, red_stone: 0, core: 0 };
+      this.machineMultBonus = Number.isFinite(snap.machineMultBonus) ? snap.machineMultBonus : 0;
+      this.history = Array.isArray(snap.history) ? snap.history.map((h) => ({ ...h })) : [];
+      this.completed = Boolean(snap.completed);
+      this.sealedSlotIndex = -1;
+      return true;
     },
 
     setStageModifier(stageIndex, modKey) {
@@ -120,6 +185,7 @@ export function createRun(options = {}) {
       this.rng = createRng(this.seed);
       this.gold = TUNING.INITIAL_GOLD;
       this.redStoneCurrency = TUNING.INITIAL_RED_STONE_CURRENCY;
+      this.rewindSpring = TUNING.INITIAL_REWIND_SPRING;
       this.slotPotionBonus = [0, 0, 0, 0, 0];
       this.baseScoreBonus = { lead: 0, red_stone: 0, core: 0 };
       this.machineMultBonus = 0;
@@ -127,6 +193,8 @@ export function createRun(options = {}) {
       this.backpack = [];
       this.sealedSlotIndex = -1;
       this.stages = buildStages(this.rng.fork('modifiers'), this.cabinet);
+      this.stageRetryCounts = Array(15).fill(0);
+      this.shopGenerationId = 0;
       this.currentStageIndex = 0;
       this.macroMode = 'buy';
       this.history = [];

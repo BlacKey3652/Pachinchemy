@@ -14,7 +14,7 @@ export function clampMass(mass) {
 
 const NO_HIT = Object.freeze({ hit: false, impact: 0, impulse: 0, cx: 0, cy: 0, nx: 0, ny: 0 });
 
-export function resolveCircleContact(b, cx, cy, d2, limit, elasticity, friction, gearSpeed = 0) {
+export function resolveCircleContact(b, cx, cy, d2, limit, elasticity, friction, gearSpeed = 0, boardVx = 0, boardVy = 0) {
   const dist = Math.sqrt(d2);
   const nx = dist > 1e-8 ? (b.x - cx) / dist : 0;
   const ny = dist > 1e-8 ? (b.y - cy) / dist : -1;
@@ -22,7 +22,10 @@ export function resolveCircleContact(b, cx, cy, d2, limit, elasticity, friction,
   b.x += nx * penetration;
   b.y += ny * penetration;
 
-  const vn = b.vx * nx + b.vy * ny;
+  // Relative velocity incorporates optional rigid cabinet surface velocity (true contact-transfer nudge)
+  const rvx = b.vx - boardVx;
+  const rvy = b.vy - boardVy;
+  const vn = rvx * nx + rvy * ny;
   if (vn >= 0) return NO_HIT;
 
   const impact = -vn;
@@ -30,8 +33,8 @@ export function resolveCircleContact(b, cx, cy, d2, limit, elasticity, friction,
   const bounce = impact < 32 ? 0 : elasticity;
   const normalDv = (1 + bounce) * impact;
 
-  // Tangential slip incorporates optional spinning gear surface speed.
-  const tangentVx = -b.vx * ny + b.vy * nx;
+  // Tangential slip incorporates optional spinning gear surface speed & cabinet motion.
+  const tangentVx = -rvx * ny + rvy * nx;
   const slip = tangentVx - b.spin * b.r - gearSpeed;
   const tangentDv = clamp(-slip / 3, -friction * normalDv, friction * normalDv);
 
@@ -50,7 +53,7 @@ export function resolveCircleContact(b, cx, cy, d2, limit, elasticity, friction,
   };
 }
 
-export function collideRail(b, shape, segments) {
+export function collideRail(b, shape, segments, boardVx = 0, boardVy = 0) {
   const pad = b.r + shape.r;
   if (
     b.x < shape.minX - pad ||
@@ -82,10 +85,10 @@ export function collideRail(b, shape, segments) {
     }
   }
   if (!touched) return NO_HIT;
-  return resolveCircleContact(b, cx, cy, best, pad, shape.restitution, shape.friction, 0);
+  return resolveCircleContact(b, cx, cy, best, pad, shape.restitution, shape.friction, 0, boardVx, boardVy);
 }
 
-export function collideCircle(b, obj, elasticity, friction) {
+export function collideCircle(b, obj, elasticity, friction, boardVx = 0, boardVy = 0) {
   const effR = obj.gear ? obj.r + obj.gear.radiusDelta : obj.r;
   const limit = b.r + effR;
   const dx = b.x - obj.x;
@@ -94,7 +97,7 @@ export function collideCircle(b, obj, elasticity, friction) {
   const d2 = dx * dx + dy * dy;
   if (d2 >= limit * limit) return NO_HIT;
   const gearSpeed = obj.gear ? obj.gear.omega * effR : 0;
-  return resolveCircleContact(b, obj.x, obj.y, d2, limit, elasticity, friction, gearSpeed);
+  return resolveCircleContact(b, obj.x, obj.y, d2, limit, elasticity, friction, gearSpeed, boardVx, boardVy);
 }
 
 export function collideBalls(a, b, simTime) {

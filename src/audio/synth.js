@@ -203,6 +203,16 @@ export function createSynth() {
         tone({ type: 'triangle', freq: f, duration: 0.24, gain: 0.14, delay: i * 0.07 });
       });
     },
+    nudge() {
+      noiseBurst({ duration: 0.06, gain: 0.09, cutoff: 820 });
+      tone({ type: 'triangle', freq: 140, endFreq: 72, duration: 0.09, gain: 0.14 });
+    },
+    rewind() {
+      [783.99, 659.25, 523.25, 440, 392].forEach((f, i) => {
+        tone({ type: 'triangle', freq: f, endFreq: f * 0.9, duration: 0.11, gain: 0.09, delay: i * 0.075 });
+      });
+      noiseBurst({ duration: 0.35, gain: 0.055, cutoff: 1900, delay: 0.02 });
+    },
     stageClear() {
       const notes = [440, 554.37, 659.25, 880];
       notes.forEach((f, i) => {

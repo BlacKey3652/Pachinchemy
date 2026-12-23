@@ -303,6 +303,87 @@
       return `元素釘=[${els.join(',')}], 閥門(P1/P2/P3)=[true/false/false], resetComboEachWave=false`;
     });
 
+    // Test 8 (FB-017): score_sign refactor & symmetric Boss armor mitigation (no forbidden_sage gameplay wired yet)
+    test('FB-017：score_sign 獨立正負號與 Boss 裝甲對稱減傷回血', () => {
+      assert(TUNING.BASE_SCORES.forbidden_stone === 5, `禁忌賢者石基礎分應為正數 5，實得 ${TUNING.BASE_SCORES.forbidden_stone}`);
+      const params = { base: { ...TUNING.BASE_SCORES }, comboBase: 1.1, waveBase: 1.1, machineMult: 1.0 };
+      const ctx = { params, phase: 'catalyst', combo: 1, slotPotionBonus: [0, 0, 0, 0, 0] };
+      const fRes = scoreBall({ kind: 'forbidden_stone', base: 5, tempMult: 1 }, { baseValue: 5, group: 2, isNullAlchemy: false }, ctx);
+      assert(fRes.scoreSign === -1 && fRes.score === -25, `預期 scoreSign=-1, score=-25，實得 sign=${fRes.scoreSign}, score=${fRes.score}`);
+
+      const nullRes = scoreBall({ kind: 'forbidden_stone', base: 5, tempMult: 1 }, { baseValue: 5, group: 0, isNullAlchemy: true }, ctx);
+      assert(nullRes.score === 0, `null_alchemy 應優先歸零，實得 ${nullRes.score}`);
+
+      const boss2 = { hp: 100, maxHp: 100, armor: 2, hpLocked: true };
+      const heal2 = applyBossDamage(-25, boss2);
+      // symmetric round(25 * 0.5) = 13 -> heal = 13 -> overflow maxHp 113
+      assert(heal2.damage === -13 && heal2.newHp === 113 && heal2.newMaxHp === 113, `2層裝甲對稱回血異常: ${JSON.stringify(heal2)}`);
+      const dmg2 = applyBossDamage(25, boss2);
+      assert(dmg2.damage === 13 && dmg2.newHp === 87, `2層裝甲對稱扣血異常: ${JSON.stringify(dmg2)}`);
+
+      const boss1 = { hp: 100, maxHp: 100, armor: 1, hpLocked: true };
+      const heal1 = applyBossDamage(-1, boss1);
+      assert(heal1.damage === -1 && heal1.newHp === 101, `±1 保底應對稱: ${JSON.stringify(heal1)}`);
+      const zero = applyBossDamage(0, boss2);
+      assert(zero.damage === 0 && zero.newHp === 100, '歸零槽不應觸發 ±1 保底');
+      return `fScore=${fRes.score}, 2層對稱=(${dmg2.damage}/${heal2.damage}), overflowMax=${heal2.newMaxHp}`;
+    });
+
+    // Test 9 (FB-013): True contact-transfer nudge leaves mid-air balls unaffected & enforces sim-time cooldown
+    test('FB-013：真實接觸傳遞搖台（半空不受影響、接觸吃方向力、連拍冷卻）', () => {
+      const board = createBoard(CLASSIC_CABINET);
+      const world = new World(board, { seed: 42 });
+      const airBall = world.createBall('lead', 180, 120, 0, 0, { phase: 'field' });
+      const res1 = world.triggerNudge(0.1); // tap left -> kick right (+dirX)
+      assert(res1.triggered && res1.dirX > 0, `左拍應向右推，實得 ${JSON.stringify(res1)}`);
+      const res2 = world.triggerNudge(0.9);
+      assert(!res2.triggered && res2.cooldownRemaining > 0, '冷卻期間連拍應被阻擋');
+
+      world.stepFixed(4);
+      assert(airBall.vx === 0, `半空中自由落體球水平速度應維持 0，實得 ${airBall.vx}`);
+
+      // Contact ball directly touching a regular copper pin
+      const w2 = new World(board, { seed: 42 });
+      const pin = board.pins[0];
+      const contactBall = w2.createBall('lead', pin.x - 1, pin.y - pin.r - board.ballRadius + 0.5, 0, 10, { phase: 'field' });
+      w2.triggerNudge(0.1);
+      w2.stepFixed(1);
+      assert(Math.abs(contactBall.vx) > 0, `接觸釘子的球應吃到搖台方向速度，實得 vx=${contactBall.vx}`);
+      return `半空vx=${airBall.vx}, 接觸釘子vx=${contactBall.vx.toFixed(2)}, 冷卻阻擋=true`;
+    });
+
+    // Test 10 (FB-007 + FB-014 + FB-015): Full-stage Skip gating, rewind spring progression & snapshot round-trip
+    test('FB-007/014/015：全階段 Skip 閘門、逆時發條重試種子推進與 P1 快照往返', () => {
+      const run = createRun({ seed: 909 });
+      assert(run.rewindSpring === 1, '新局開局應自帶 1 個逆時發條');
+
+      const board = createBoard(CLASSIC_CABINET);
+      const world = new World(board, { seed: 909 });
+      const hookBus = createHookBus(() => run.equippedCards, () => false);
+      const st = createStageController({ world, run, stageDef: run.stages[0], hookBus, rng: createRng(909) });
+      st.startLaunch(0.5);
+      st.state.score = st.state.target;
+      assert(st.canSkipStage() === true, '一般關 P1 達標後應允許 Skip');
+
+      // must_fever blocks P1 Skip until P3
+      run.setStageModifier(0, 'must_fever');
+      const stMust = createStageController({ world: new World(board, { seed: 909 }), run, stageDef: run.stages[0], hookBus, rng: createRng(909) });
+      stMust.startLaunch(0.5);
+      stMust.state.score = stMust.state.target;
+      assert(stMust.canSkipStage() === false, '狂熱試煉未進 P3 前不應允許 Skip');
+
+      // Rewind spring consumes 1, keeps gold, advances retry seed
+      run.gold = 77;
+      const oldShopGen = run.shopGenerationId;
+      assert(run.consumeRewindSpringForCurrentStage() === true, '應成功消耗逆時發條');
+      assert(run.rewindSpring === 0 && run.gold === 77 && run.shopGenerationId === oldShopGen + 1 && run.macroMode === 'buy', '逆時發條應保留金彈、推進商店ID並回買階段');
+
+      const snap = run.exportSnapshot();
+      const run2 = createRun({ seed: 1 });
+      assert(run2.restoreSnapshot(snap) && run2.gold === 77 && run2.stageRetryCounts[0] === 1 && run2.rewindSpring === 0, '快照還原應完整保留資源與重試計數');
+      return `Skip閘門=PASS, 發條保留gold=${run.gold}, retry=${run.stageRetryCounts[0]}, shopGen=${run.shopGenerationId}`;
+    });
+
     // Render report
     let passed = 0;
     for (const r of results) {

@@ -157,7 +157,7 @@ export function createBoardPainter(canvas, board) {
     fire: '#ff6a45',
     water: '#52c7f2',
     air: '#82e09b',
-    earth: '#dfb25b'
+    earth: '#dfbd5b'
   };
 
   function drawPin(c, pin) {
@@ -171,44 +171,57 @@ export function createBoardPainter(canvas, board) {
       c.stroke();
       c.restore();
     }
-    const g = c.createRadialGradient(pin.x - 1.5, pin.y - 1.5, 0.8, pin.x, pin.y, pin.r);
+
     if (pin.element && ELEMENT_COLORS[pin.element]) {
+      // Visual radius enlarged slightly without altering physical pin.r (4.65)
+      const visR = pin.element === 'earth' ? 6.0 : 5.5;
       const col = ELEMENT_COLORS[pin.element];
-      g.addColorStop(0, '#fff7ea');
-      g.addColorStop(0.55, col);
-      g.addColorStop(1, '#261a14');
-    } else {
-      g.addColorStop(0, '#ffe3a8');
-      g.addColorStop(0.55, '#d4a454');
-      g.addColorStop(1, '#6e4c1d');
+      const g = c.createRadialGradient(pin.x - 1.6, pin.y - 1.6, 0.7, pin.x, pin.y, visR);
+      if (pin.element === 'earth') {
+        g.addColorStop(0, '#fff7ea');
+        g.addColorStop(0.44, '#dfbd5b');
+        g.addColorStop(0.80, '#2c1708');
+        g.addColorStop(1, '#120803');
+      } else {
+        g.addColorStop(0, '#fff7ea');
+        g.addColorStop(0.55, col);
+        g.addColorStop(1, '#261a14');
+      }
+      c.beginPath();
+      c.arc(pin.x, pin.y, visR, 0, Math.PI * 2);
+      c.fillStyle = g;
+      c.fill();
+      c.lineWidth = 0.75;
+      c.strokeStyle = col;
+      c.stroke();
+      return;
     }
+
+    // Regular copper pin (H=34°, no outer stroke, matte single-line flat screw slot)
+    const g = c.createRadialGradient(pin.x - 1.4, pin.y - 1.4, 0.6, pin.x, pin.y, pin.r);
+    g.addColorStop(0, '#ffd9a8');
+    g.addColorStop(0.55, '#d49d55');
+    g.addColorStop(1, '#6e4a1d');
     c.beginPath();
     c.arc(pin.x, pin.y, pin.r, 0, Math.PI * 2);
     c.fillStyle = g;
     c.fill();
-    c.lineWidth = pin.element ? 1.4 : 1.2;
-    c.strokeStyle = pin.element ? ELEMENT_COLORS[pin.element] : '#332210';
-    c.stroke();
-  }
 
-  function drawActiveElementPinGlow(c, elementSnap) {
-    if (!elementSnap) return;
-    for (const pin of board.pins) {
-      if (!pin.element) continue;
-      const info = elementSnap.brightness?.[pin.element];
-      if (!info?.active) continue;
-      const col = ELEMENT_COLORS[pin.element];
-      c.save();
-      c.globalAlpha = 0.35 + info.brightness * 0.5;
-      c.strokeStyle = col;
-      c.lineWidth = 1.6;
-      c.shadowColor = col;
-      c.shadowBlur = 9;
-      c.beginPath();
-      c.arc(pin.x, pin.y, pin.r + 3, 0, Math.PI * 2);
-      c.stroke();
-      c.restore();
-    }
+    // Deterministic pseudo-random slot angle from pin coordinates
+    const seed = Math.sin(pin.x * 12.9898 + pin.y * 78.233) * 43758.5453;
+    const angle = (seed - Math.floor(seed)) * Math.PI;
+    const half = 2.85;
+    const dx = Math.cos(angle) * half;
+    const dy = Math.sin(angle) * half;
+    c.save();
+    c.strokeStyle = '#38230e';
+    c.lineWidth = 1.25;
+    c.lineCap = 'round';
+    c.beginPath();
+    c.moveTo(pin.x - dx, pin.y - dy);
+    c.lineTo(pin.x + dx, pin.y + dy);
+    c.stroke();
+    c.restore();
   }
 
   function drawElementStrips(c, elementSnap, simTime) {
@@ -216,7 +229,7 @@ export function createBoardPainter(canvas, board) {
       { el: 'fire', x: 18, y: 128, h: 112, color: '#ff6a45' },
       { el: 'water', x: 18, y: 320, h: 108, color: '#52c7f2' },
       { el: 'air', x: 342, y: 128, h: 112, color: '#82e09b' },
-      { el: 'earth', x: 342, y: 320, h: 108, color: '#dfb25b' }
+      { el: 'earth', x: 342, y: 320, h: 108, color: '#dfbd5b' }
     ];
     for (const s of meta) {
       const info = elementSnap?.brightness?.[s.el] ?? { active: false, brightness: 0, blink: false };
@@ -637,7 +650,6 @@ export function createBoardPainter(canvas, board) {
     ctx.drawImage(staticCanvas, 0, 0, logicalW, logicalH);
 
     drawElementStrips(ctx, elementSnap, world.time);
-    drawActiveElementPinGlow(ctx, elementSnap);
     drawFurnace(ctx, world.furnace, effects?.getFurnacePulse?.() ?? 0);
     drawValves(ctx, world.valves);
     drawSlotsAndDividers(ctx, stageState);
