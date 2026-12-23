@@ -475,7 +475,7 @@ html.is-standalone {
 .hud-right-col {
   position: absolute;
   right: 10px;
-  top: calc((var(--hud-h) - 14px) / 2);
+  top: 50%;
   transform: translateY(-50%);
   z-index: 11;
   display: flex;
