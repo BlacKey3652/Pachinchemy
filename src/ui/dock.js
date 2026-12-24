@@ -11,6 +11,7 @@ export function createDockController({
   canSlideDrawer,
   isDrawerOpen,
   setDrawerOpen,
+  onDrawerCreak,
   onDragPauseChange,
   getDragLockUntil
 }) {
@@ -247,6 +248,7 @@ export function createDockController({
     let startY = 0;
     let startP = 0;
     let curP = 0;
+    let lastCreakP = 0;
     let moved = false;
     let lastY = 0;
     let lastT = 0;
@@ -264,8 +266,13 @@ export function createDockController({
       if (!active) return;
       active = false;
       if (!moved) {
-        if (allowTapToggle) setDrawerOpen(!isDrawerOpen());
-        else syncDrawerPosition();
+        if (allowTapToggle) {
+          const nextOpen = !isDrawerOpen();
+          onDrawerCreak?.(nextOpen ? 0.6 : 0.4, nextOpen ? 1 : -1);
+          setDrawerOpen(nextOpen);
+        } else {
+          syncDrawerPosition();
+        }
         return;
       }
       let targetOpen = startP === 1;
@@ -273,6 +280,9 @@ export function createDockController({
       else if (velY > 0.32) targetOpen = false;
       else targetOpen = startP === 0 ? curP > 0.3 : curP > 0.7;
 
+      if (targetOpen !== (startP === 1)) {
+        onDrawerCreak?.(targetOpen ? 0.85 : 0.15, targetOpen ? 1 : -1);
+      }
       setDrawerOpen(targetOpen);
     }
 
@@ -291,6 +301,7 @@ export function createDockController({
       velY = 0;
       startP = isDrawerOpen() ? 1 : 0;
       curP = startP;
+      lastCreakP = startP;
       try { el.setPointerCapture(e.pointerId); } catch {}
     });
 
@@ -313,6 +324,10 @@ export function createDockController({
       const travel = getTravelPx();
       const rawP = startP - dy / travel;
       curP = rawP < 0 ? rawP * 0.16 : rawP > 1 ? 1 + (rawP - 1) * 0.16 : rawP;
+      if (Math.abs(curP - lastCreakP) >= 0.055) {
+        onDrawerCreak?.(Math.max(0, Math.min(1, curP)), curP >= lastCreakP ? 1 : -1);
+        lastCreakP = curP;
+      }
       applyProgress(curP, true);
     });
 

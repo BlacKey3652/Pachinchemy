@@ -54,30 +54,31 @@ export function createEffects({ onBossBeamHit = null } = {}) {
   }
 
   function addFurnaceRipple(x, y, color = '#ffbe5c', opts = {}) {
-    // Outward-to-inward collapsing rings + centripetal energy streaks into furnace core (FB-026)
+    // Inward-spiraling vortex light beams drawn into furnace core (no concentric rings)
     const biasAngle = (Number.isFinite(opts.entryX) && Number.isFinite(opts.entryY))
       ? Math.atan2(opts.entryY - y, opts.entryX - x)
       : null;
-    const streaks = [];
-    const count = 8;
+    const beamsList = [];
+    const count = 7;
     for (let i = 0; i < count; i++) {
-      let ang = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.25;
-      if (biasAngle !== null && i < 2) {
-        ang = biasAngle + (i === 0 ? -0.22 : 0.22);
+      let ang = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.24;
+      if (biasAngle !== null && i === 0) {
+        ang = biasAngle;
       }
-      streaks.push({
+      beamsList.push({
         angle: ang,
-        startR: 38 + Math.random() * 14,
-        len: 8 + Math.random() * 7
+        startR: 42 + Math.random() * 10,
+        arcSpan: 0.45 + Math.random() * 0.2,
+        twist: 1.35 + Math.random() * 0.22
       });
     }
     suctions.push({
       x,
       y,
       color,
-      streaks,
+      beams: beamsList,
       age: 0,
-      duration: 0.34
+      duration: 0.36
     });
     furnacePulse = 1.0;
   }
@@ -91,8 +92,8 @@ export function createEffects({ onBossBeamHit = null } = {}) {
       const ang = baseAngle + (Math.PI * 2 * i) / rayCount + (Math.random() - 0.5) * 0.14;
       rays.push({
         angle: ang,
-        innerR: 5,
-        outerR: (level >= 3 ? 30 : 24) + Math.random() * 5
+        innerR: 4.5,
+        outerR: (level >= 3 ? 20 : 16) + Math.random() * 3
       });
     }
     pinBursts.push({
@@ -101,7 +102,7 @@ export function createEffects({ onBossBeamHit = null } = {}) {
       color,
       rays,
       age: 0,
-      duration: 0.28
+      duration: 0.26
     });
   }
 
@@ -332,78 +333,77 @@ export function createEffects({ onBossBeamHit = null } = {}) {
       c.restore();
     }
 
-    // Inward-collapsing furnace suction rings + centripetal energy streaks (FB-026)
+    // Inward-spiraling vortex light beams drawn into furnace core (no concentric rings)
     for (const sc of suctions) {
       const u = Math.min(1, sc.age / sc.duration);
       const easeIn = u * u;
       c.save();
-      // Outer ring collapsing quickly toward core
-      const r1 = 48 - 44 * easeIn;
-      c.globalAlpha = Math.sin(u * Math.PI) * 0.92;
-      c.strokeStyle = sc.color;
-      c.lineWidth = 3.0 * (1 - u * 0.45);
-      c.shadowColor = sc.color;
-      c.shadowBlur = 10;
-      c.beginPath();
-      c.arc(sc.x, sc.y, Math.max(2, r1), 0, Math.PI * 2);
-      c.stroke();
-
-      // Secondary staggered ring
-      const u2 = Math.max(0, Math.min(1, (u - 0.14) / 0.86));
-      if (u2 > 0) {
-        const r2 = 34 - 30 * u2 * u2;
-        c.globalAlpha = Math.sin(u2 * Math.PI) * 0.85;
-        c.strokeStyle = '#fff3cf';
-        c.lineWidth = 2.0 * (1 - u2 * 0.5);
-        c.beginPath();
-        c.arc(sc.x, sc.y, Math.max(2, r2), 0, Math.PI * 2);
-        c.stroke();
-      }
-
-      // Centripetal streaks rushing straight into furnace center
       c.lineCap = 'round';
-      for (const st of sc.streaks) {
-        const curR = st.startR * (1 - easeIn) + 3 * easeIn;
-        const tailR = curR + st.len * (1 - u * 0.65);
-        const x0 = sc.x + Math.cos(st.angle) * tailR;
-        const y0 = sc.y + Math.sin(st.angle) * tailR;
-        const x1 = sc.x + Math.cos(st.angle) * curR;
-        const y1 = sc.y + Math.sin(st.angle) * curR;
-        c.globalAlpha = (1 - u * 0.7) * 0.92;
+      c.lineJoin = 'round';
+
+      const segs = 10;
+      for (const bm of sc.beams) {
+        const headT = Math.min(1, easeIn * 1.08);
+        const tailT = Math.max(0, headT - bm.arcSpan * (1 - u * 0.28));
+        if (headT <= tailT) continue;
+
+        const traceSpiral = () => {
+          c.beginPath();
+          for (let i = 0; i <= segs; i++) {
+            const t = tailT + ((headT - tailT) * i) / segs;
+            const r = bm.startR * (1 - t) + 2.5 * t;
+            const ang = bm.angle + t * bm.twist;
+            const px = sc.x + Math.cos(ang) * r;
+            const py = sc.y + Math.sin(ang) * r;
+            if (i === 0) c.moveTo(px, py);
+            else c.lineTo(px, py);
+          }
+        };
+
+        const alpha = Math.sin(Math.min(1, u * 1.05) * Math.PI * 0.92);
+        c.globalAlpha = Math.max(0, alpha * 0.9);
         c.strokeStyle = sc.color;
-        c.lineWidth = 2.2 * (1 - u * 0.4);
-        c.beginPath();
-        c.moveTo(x0, y0);
-        c.lineTo(x1, y1);
+        c.shadowColor = sc.color;
+        c.shadowBlur = 10;
+        c.lineWidth = 3.2 * (1 - u * 0.35);
+        traceSpiral();
+        c.stroke();
+
+        // Thin bright filament core
+        c.shadowBlur = 0;
+        c.globalAlpha = Math.max(0, alpha * 0.85);
+        c.strokeStyle = '#fff7df';
+        c.lineWidth = 1.25 * (1 - u * 0.3);
+        traceSpiral();
         c.stroke();
       }
 
-      // Brief bright implosion flash at end
-      if (u > 0.65) {
-        const fu = (u - 0.65) / 0.35;
-        c.globalAlpha = Math.sin(fu * Math.PI) * 0.9;
+      // Compact bright implosion flash at core
+      if (u > 0.62) {
+        const fu = (u - 0.62) / 0.38;
+        c.globalAlpha = Math.sin(fu * Math.PI) * 0.88;
         c.fillStyle = '#fff7df';
         c.beginPath();
-        c.arc(sc.x, sc.y, 12 * (1 - fu * 0.5), 0, Math.PI * 2);
+        c.arc(sc.x, sc.y, 9.5 * (1 - fu * 0.5), 0, Math.PI * 2);
         c.fill();
       }
       c.restore();
     }
 
-    // Radial element pin hit bursts (FB-027)
+    // Radial element pin hit bursts (FB-027, shrunk by 1/3)
     for (const pb of pinBursts) {
       const u = Math.min(1, pb.age / pb.duration);
       const easeOut = 1 - Math.pow(1 - u, 2.2);
       c.save();
       c.lineCap = 'round';
       c.shadowColor = pb.color;
-      c.shadowBlur = 9;
+      c.shadowBlur = 7;
       for (const ray of pb.rays) {
-        const rIn = ray.innerR + (ray.outerR * 0.55 - ray.innerR) * easeOut;
+        const rIn = ray.innerR + (ray.outerR * 0.52 - ray.innerR) * easeOut;
         const rOut = ray.innerR + (ray.outerR - ray.innerR) * easeOut;
         c.globalAlpha = 1 - u;
         c.strokeStyle = pb.color;
-        c.lineWidth = 2.6 * (1 - u * 0.55);
+        c.lineWidth = 2.1 * (1 - u * 0.5);
         c.beginPath();
         c.moveTo(pb.x + Math.cos(ray.angle) * rIn, pb.y + Math.sin(ray.angle) * rIn);
         c.lineTo(pb.x + Math.cos(ray.angle) * rOut, pb.y + Math.sin(ray.angle) * rOut);
@@ -413,7 +413,7 @@ export function createEffects({ onBossBeamHit = null } = {}) {
       c.globalAlpha = (1 - u) * 0.95;
       c.fillStyle = '#fffaf0';
       c.beginPath();
-      c.arc(pb.x, pb.y, 6.2 * (1 - u * 0.65), 0, Math.PI * 2);
+      c.arc(pb.x, pb.y, 4.4 * (1 - u * 0.65), 0, Math.PI * 2);
       c.fill();
       c.restore();
     }
@@ -508,6 +508,15 @@ export function createEffects({ onBossBeamHit = null } = {}) {
     draw,
     clear,
     getActiveEffectCounts: () => ({ suctions: suctions.length, pinBursts: pinBursts.length }),
+    getLastPinBurstMaxR: () => {
+      if (!pinBursts.length) return 0;
+      const last = pinBursts[pinBursts.length - 1];
+      return Math.max(0, ...last.rays.map((r) => r.outerR));
+    },
+    getLastSuctionBeamCount: () => {
+      if (!suctions.length) return 0;
+      return suctions[suctions.length - 1].beams?.length || 0;
+    },
     getFurnacePulse: () => furnacePulse,
     getShakeOffset: () => {
       let sx = 0;

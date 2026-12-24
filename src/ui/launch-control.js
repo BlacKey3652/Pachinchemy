@@ -11,7 +11,8 @@ export function createLaunchControl({
   haptics,
   onPullStart,
   onFire,
-  onRatchetTick
+  onRatchetTick,
+  onOverdriveTick
 }) {
   const screen = document.getElementById('phoneScreen');
   const knob = document.getElementById('plungerKnob');
@@ -19,6 +20,14 @@ export function createLaunchControl({
   const dock = document.getElementById('bottomDock');
 
   let rodMaxPx = 46;
+  let overdriveTimer = null;
+
+  function stopOverdriveSound() {
+    if (overdriveTimer !== null) {
+      clearInterval(overdriveTimer);
+      overdriveTimer = null;
+    }
+  }
 
   const state = {
     pulling: false,
@@ -63,6 +72,7 @@ export function createLaunchControl({
       state.power = 0;
       state.lastDetent = 0;
       screen.classList.remove('plunger-pulling');
+      stopOverdriveSound();
       haptics?.stopOverdrive();
       updateKnobVisual();
 
@@ -122,6 +132,20 @@ export function createLaunchControl({
           if (!overRod) haptics?.ratchet(false);
         }
       }
+      if (overRod) {
+        if (overdriveTimer === null) {
+          onOverdriveTick?.(power);
+          overdriveTimer = setInterval(() => {
+            if (!state.pulling || state.pullPx <= state.rodMaxPx) {
+              stopOverdriveSound();
+              return;
+            }
+            onOverdriveTick?.(state.power);
+          }, 135);
+        }
+      } else {
+        stopOverdriveSound();
+      }
       haptics?.updateOverdrive(overRod, power);
 
       updateKnobVisual();
@@ -150,6 +174,7 @@ export function createLaunchControl({
 
   function setFrozenPower(power01) {
     clearTimeout(releaseTimer);
+    stopOverdriveSound();
     knob.classList.remove('releasing');
     if (power01 === null || power01 === undefined) {
       frozenLocked = false;

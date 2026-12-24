@@ -655,7 +655,7 @@ export function createBoardPainter(canvas, board) {
     // Dynamic upward launch power column: starts at current plunger/ball base, capped below top-right ☰ menu (FB-025)
     if (plunger?.pulling && plunger.power > 0) {
       const baseBottomY = Math.min(546, 503 + svgDrop);
-      const minTopY = 128;
+      const minTopY = 98;
       const maxBarH = Math.max(80, baseBottomY - minTopY);
       const barH = (plunger.power / 100) * maxBarH;
       const topY = baseBottomY - barH;

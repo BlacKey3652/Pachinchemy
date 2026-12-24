@@ -134,6 +134,7 @@ const painter = createBoardPainter(boardCanvas, board);
 const hud = createHudController({
   run,
   onInspectStage: (s) => overlays.openStageInspect(s),
+  onMapStep: () => synth.mapTick(),
   getPhoneDims,
   getStageSnapshot: () => stage?.state ?? null
 });
@@ -297,6 +298,7 @@ const launchControl = createLaunchControl({
     if (hud.isMapOpen()) hud.setMapOpen(false);
   },
   onRatchetTick: (pct) => synth.tick(pct),
+  onOverdriveTick: (pct) => synth.plungerOverdriveTick(pct),
   onFire: (power) => {
     if (!stage) return;
     // Save deterministic P1 start snapshot before entering launch (FB-015)
@@ -320,6 +322,7 @@ const dock = createDockController({
   },
   isDrawerOpen: () => drawerOpen,
   setDrawerOpen: (open) => setDrawerOpen(open),
+  onDrawerCreak: (p, dir) => synth.drawerCreak(p, dir),
   onDragPauseChange: (paused) => {
     pausedByDrawer = paused;
     boardDimMask?.classList.toggle('show', (paused && run.macroMode === 'play') || resumeFrozen);
@@ -378,7 +381,7 @@ function handleVisualEvent(ev) {
       });
       break;
     case 'goldScored':
-      synth.goldDrop();
+      // Replaced by two-step ascending coin chime inside slotScore for gold balls
       break;
     case 'stoneProduced':
       showToast(`賢者原石 +${ev.count}`);
@@ -466,7 +469,11 @@ function handleVisualEvent(ev) {
           combo: ev.combo
         });
       }
-      synth.slotScore(ev.score, ev.combo, ev.highFever);
+      if (ev.ballKind === 'gold' && !ev.isNullAlchemy) {
+        synth.goldScore(ev.combo);
+      } else {
+        synth.slotScore(ev.score, ev.combo, ev.highFever);
+      }
       break;
     }
     case 'phaseChange':

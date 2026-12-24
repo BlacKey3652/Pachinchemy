@@ -9,6 +9,8 @@ export function createSynth() {
   let muted = false;
   let lastPinAt = 0;
   let lastBallAt = 0;
+  let lastMapTickAt = 0;
+  let lastCreakAt = 0;
 
   function ensureContext() {
     if (muted) return null;
@@ -159,17 +161,57 @@ export function createSynth() {
       noiseBurst({ duration: 0.15, gain: 0.1, cutoff: 2600 });
     },
     furnaceEnter(isGold = false, chain = 0) {
-      // Prominent mid-band suction whoosh + resonant furnace body + shimmering alchemy bell triad (FB-026)
+      // Deep low-frequency suction inspired by early version + soft rising fifth confirmation
       const step = isGold ? Math.min(6, Math.max(0, chain - 1)) : 0;
-      const mult = Math.pow(1.055, step);
-      bandpassNoise({ startFreq: 1900, endFreq: 320, duration: 0.16, gain: 0.22, q: 2.8 });
-      tone({ type: 'triangle', freq: 420 * mult, endFreq: 180 * mult, duration: 0.15, gain: 0.16, attack: 0.002 });
-      tone({ type: 'triangle', freq: 784 * mult, endFreq: 784 * mult, duration: 0.18, gain: 0.17, delay: 0.012, attack: 0.002 });
-      tone({ type: 'sine', freq: 1175 * mult, endFreq: 1175 * mult, duration: 0.2, gain: 0.14, delay: 0.036, attack: 0.002 });
-      tone({ type: 'sine', freq: 1568 * mult, endFreq: 1568 * mult, duration: 0.24, gain: 0.1, delay: 0.06, attack: 0.002 });
+      const mult = Math.pow(1.05, step);
+      tone({ type: 'sine', freq: 195 * mult, endFreq: 78 * mult, duration: 0.19, gain: 0.22, attack: 0.004 });
+      tone({ type: 'triangle', freq: 260 * mult, endFreq: 118 * mult, duration: 0.17, gain: 0.15, attack: 0.004 });
+      bandpassNoise({ startFreq: 780, endFreq: 200, duration: 0.15, gain: 0.11, q: 1.8 });
+      tone({ type: 'sine', freq: 340 * mult, endFreq: 510 * mult, duration: 0.14, gain: 0.08, delay: 0.025, attack: 0.004 });
+    },
+    goldScore(combo = 1) {
+      // Two-step ascending coin chime replacing slotScore + goldDrop when a gold ball pockets
+      const step = Math.min(10, Math.max(0, combo - 1));
+      const base = 600 * Math.pow(1.06, step);
+      tone({ type: 'triangle', freq: base, endFreq: base * 1.03, duration: 0.075, gain: 0.095, attack: 0.002 });
+      tone({ type: 'triangle', freq: base * 1.26, endFreq: base * 1.28, duration: 0.11, gain: 0.105, delay: 0.055, attack: 0.002 });
+      tone({ type: 'sine', freq: base * 2.52, duration: 0.075, gain: 0.045, delay: 0.055, attack: 0.002 });
     },
     goldDrop() {
       tone({ type: 'sine', freq: 980, endFreq: 1340, duration: 0.085, gain: 0.055, delay: 0.022 });
+    },
+    mapTick() {
+      const now = performance.now();
+      if (now - lastMapTickAt < 35) return;
+      lastMapTickAt = now;
+      bandpassNoise({ startFreq: 1650, endFreq: 950, duration: 0.022, gain: 0.055, q: 3.5 });
+      tone({ type: 'triangle', freq: 620, endFreq: 420, duration: 0.02, gain: 0.04, attack: 0.001 });
+    },
+    cardSwipe() {
+      bandpassNoise({ startFreq: 920, endFreq: 1850, duration: 0.068, gain: 0.062, q: 2.2 });
+      tone({ type: 'triangle', freq: 380, endFreq: 520, duration: 0.045, gain: 0.036, attack: 0.002 });
+    },
+    cardOpen() {
+      bandpassNoise({ startFreq: 680, endFreq: 1600, duration: 0.075, gain: 0.058, q: 1.8 });
+      tone({ type: 'triangle', freq: 310, endFreq: 520, duration: 0.085, gain: 0.06, attack: 0.004 });
+      tone({ type: 'sine', freq: 620, endFreq: 830, duration: 0.09, gain: 0.045, delay: 0.025 });
+    },
+    cardClose() {
+      bandpassNoise({ startFreq: 1400, endFreq: 540, duration: 0.065, gain: 0.05, q: 1.8 });
+      tone({ type: 'triangle', freq: 460, endFreq: 250, duration: 0.075, gain: 0.05, attack: 0.003 });
+    },
+    drawerCreak(progress = 0.5, dir = 1) {
+      const now = performance.now();
+      if (now - lastCreakAt < 75) return;
+      lastCreakAt = now;
+      const p = Math.max(0, Math.min(1, progress));
+      const base = dir >= 0 ? 155 + p * 65 : 220 - p * 65;
+      bandpassNoise({ startFreq: base * 2.4, endFreq: base * 1.9, duration: 0.055, gain: 0.048, q: 4.5 });
+      tone({ type: 'sawtooth', freq: base, endFreq: base * (dir >= 0 ? 1.12 : 0.88), duration: 0.052, gain: 0.026, attack: 0.004 });
+    },
+    plungerOverdriveTick(power = 50) {
+      const freq = 310;
+      tone({ type: 'square', freq, endFreq: freq * 0.88, duration: 0.026, gain: 0.048 + Math.min(0.02, (power - 35) * 0.0003), attack: 0.001 });
     },
     elementLit(element) {
       if (element === 'fire') {

@@ -55,6 +55,7 @@
     import { createRun } from '../src/run/run.js';
     import { SVG_COIN, SVG_SAGE_GEM, SVG_REWIND_GEAR, SVG_TARGET, SVG_BLOOD_DROP } from '../src/ui/icons.js';
     import { createEffects } from '../src/render/effects.js';
+    import { createSynth } from '../src/audio/synth.js';
 
     const results = [];
     const resultsEl = document.getElementById('results');
@@ -522,6 +523,24 @@
       assert(seenTypes.has('ballSpawn'), '應收到 ballSpawn 視覺事件');
       assert(elementPinSeen, '應收到帶 element 與 pinX/pinY 的元素釘 pinHit');
       return `events=[${Array.from(seenTypes).join(',')}], furnaceEntry=OK, elementPinHit=OK`;
+    });
+
+    // Test 15 (v0.1.3 polish): New audio methods, inward vortex suction beams, shrunk element pin burst radius
+    test('v0.1.3 追加打磨：新增音效介面、漩渦光束吸入與縮小 1/3 元素釘放射半徑', () => {
+      const synth = createSynth();
+      for (const name of ['furnaceEnter', 'goldScore', 'mapTick', 'cardSwipe', 'cardOpen', 'cardClose', 'drawerCreak', 'plungerOverdriveTick']) {
+        assert(typeof synth[name] === 'function', `synth 缺少方法 ${name}`);
+      }
+      const fx = createEffects();
+      fx.addFurnaceRipple(184, 375, '#ffbe5c', { entryX: 184, entryY: 350 });
+      assert(fx.getLastSuctionBeamCount() === 7, `預期 7 條漩渦光束，實得 ${fx.getLastSuctionBeamCount()}`);
+      fx.addElementPinBurst(124, 115, 'water', 3);
+      const maxR = fx.getLastPinBurstMaxR();
+      assert(maxR > 0 && maxR <= 23.1, `Lv3 元素釘受擊半徑應縮小 1/3（<=23），實得 ${maxR.toFixed(1)}`);
+      fx.update(0.5);
+      const c = fx.getActiveEffectCounts();
+      assert(c.suctions === 0 && c.pinBursts === 0, `特效結束後應自動清除: ${JSON.stringify(c)}`);
+      return `synthMethods=8/8, vortexBeams=7, lv3PinMaxR=${maxR.toFixed(1)}px, fxCleared=OK`;
     });
 
     // Render report

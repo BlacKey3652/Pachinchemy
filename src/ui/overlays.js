@@ -108,7 +108,7 @@ export function createOverlays({
     if (!isCarousel) {
       inspectTrack.style.transform = `translate3d(${dragPx.toFixed(1)}px, 0, 0)`;
     } else {
-      inspectTrack.style.transform = `translate3d(calc(9% - ${cIndex * 82}% + ${dragPx.toFixed(1)}px), 0, 0)`;
+      inspectTrack.style.transform = `translate3d(calc(5% - ${cIndex * 90}% + ${dragPx.toFixed(1)}px), 0, 0)`;
     }
     inspectTrack.querySelectorAll('.inspect-slide').forEach((el, idx) => {
       el.classList.toggle('is-active', idx === cIndex);
@@ -116,9 +116,11 @@ export function createOverlays({
   }
 
   function closeInspect() {
+    const wasOpen = inspectBackdrop.classList.contains('show');
     inspectBackdrop.classList.remove('show');
     cDragActive = false;
     cMoved = false;
+    if (wasOpen) synth?.cardClose?.();
   }
 
   function bindCarouselGestures() {
@@ -166,10 +168,12 @@ export function createOverlays({
       const vel = cVelX;
       cDragActive = false;
       if (wasMoved && cSlides.length > 1) {
+        const prevIdx = cIndex;
         const vpW = inspectViewport.clientWidth || 380;
         const threshold = vpW * 0.2;
         if ((dx < -threshold || vel < -0.35) && cIndex < cSlides.length - 1) cIndex += 1;
         else if ((dx > threshold || vel > 0.35) && cIndex > 0) cIndex -= 1;
+        if (cIndex !== prevIdx) synth?.cardSwipe?.();
       }
       cDragDx = 0;
       applyCarouselTransform(0, false);
@@ -188,6 +192,7 @@ export function createOverlays({
         const idx = Number(slideEl.dataset.idx);
         if (idx !== cIndex && idx >= 0 && idx < cSlides.length) {
           cIndex = idx;
+          synth?.cardSwipe?.();
           applyCarouselTransform(0, false);
           return;
         }
@@ -229,6 +234,7 @@ export function createOverlays({
 
   function openInspectCarousel(slides, initialIndex = 0) {
     if (!slides || !slides.length || !inspectTrack) return;
+    const wasClosed = !inspectBackdrop.classList.contains('show');
     cSlides = slides;
     cIndex = Math.max(0, Math.min(slides.length - 1, initialIndex | 0));
     const isCarousel = slides.length > 1;
@@ -237,6 +243,7 @@ export function createOverlays({
     inspectTrack.innerHTML = slides.map((s, i) => renderSlideHtml(s, i, isCarousel)).join('');
     applyCarouselTransform(0, false);
     inspectBackdrop.classList.add('show');
+    if (wasClosed) synth?.cardOpen?.();
   }
 
   function openInfoInspect(card) {
@@ -244,11 +251,12 @@ export function createOverlays({
   }
 
   function openStageInspect(stageDef) {
+    if (!stageDef || stageDef.type === 'small') return;
     const isHazard = stageDef.type === 'mid' || stageDef.type === 'boss';
-    const kindLbl = stageDef.type === 'boss' ? 'Boss 干擾' : stageDef.type === 'mid' ? '中關干擾' : '一般小關';
+    const kindLbl = stageDef.type === 'boss' ? 'Boss 干擾' : '中關干擾';
     openInspectCarousel([{
       badge: `${stageDef.code}・${kindLbl}`,
-      title: stageDef.modifier?.name || (stageDef.type === 'boss' ? stageDef.bossName : `${stageDef.code} 一般關`),
+      title: stageDef.modifier?.name || (stageDef.type === 'boss' ? stageDef.bossName : `${stageDef.code} 中關`),
       sub: stageDef.type === 'boss'
         ? `Boss 血量 ${stageDef.target.toLocaleString()}`
         : `目標 ${stageDef.target.toLocaleString()}`,

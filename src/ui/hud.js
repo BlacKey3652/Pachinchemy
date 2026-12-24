@@ -7,6 +7,7 @@ import { SVG_TARGET, SVG_BLOOD_DROP, SVG_CROSSHAIR_HOME, SVG_BACK_ARROW } from '
 export function createHudController({
   run,
   onInspectStage,
+  onMapStep,
   getPhoneDims,
   getStageSnapshot
 }) {
@@ -25,6 +26,7 @@ export function createHudController({
 
   let hudMapOpen = false;
   let mapFocus = 0;
+  let lastNotch = -1;
   let arcNodeEls = [];
   let holdTimer = null;
   let holdTriggered = false;
@@ -51,7 +53,7 @@ export function createHudController({
         const showMap = run.macroMode === 'buy' || hudMapOpen;
         const currIdx = run.currentStageIndex;
         const canInspect = (!showMap && i === currIdx) || (showMap && Math.round(mapFocus) === i);
-        if (!canInspect) return;
+        if (!canInspect || s.type === 'small') return;
         holdTimer = setTimeout(() => {
           if (arcDraggingMoved) return;
           holdTriggered = true;
@@ -72,14 +74,19 @@ export function createHudController({
         const showMap = run.macroMode === 'buy' || hudMapOpen;
         if (!showMap) {
           mapFocus = run.currentStageIndex;
+          lastNotch = Math.round(mapFocus);
           hudMapOpen = true;
           update();
           return;
         }
         if (Math.round(mapFocus) !== i) {
           mapFocus = i;
+          if (lastNotch !== i) {
+            lastNotch = i;
+            onMapStep?.();
+          }
           layoutArcMap(true);
-        } else {
+        } else if (s.type !== 'small') {
           onInspectStage(run.stages[i]);
         }
       });
@@ -256,12 +263,20 @@ export function createHudController({
 
   function setMapOpen(open) {
     hudMapOpen = Boolean(open);
-    if (hudMapOpen) mapFocus = run.currentStageIndex;
+    if (hudMapOpen) {
+      mapFocus = run.currentStageIndex;
+      lastNotch = Math.round(mapFocus);
+    }
     update();
   }
 
   function centerOnCurrentStage() {
-    mapFocus = run.currentStageIndex;
+    const target = run.currentStageIndex;
+    if (lastNotch !== target) {
+      lastNotch = target;
+      onMapStep?.();
+    }
+    mapFocus = target;
     layoutArcMap(true);
   }
 
@@ -321,6 +336,11 @@ export function createHudController({
     if (raw < 0) mapFocus = raw * 0.3;
     else if (raw > maxI) mapFocus = maxI + (raw - maxI) * 0.3;
     else mapFocus = raw - 0.19 * Math.sin(2 * Math.PI * raw);
+    const notch = Math.max(0, Math.min(maxI, Math.round(mapFocus)));
+    if (notch !== lastNotch) {
+      lastNotch = notch;
+      onMapStep?.();
+    }
     layoutArcMap(false);
   });
 
@@ -344,7 +364,12 @@ export function createHudController({
     if (now - wheelLock < 120) return;
     wheelLock = now;
     const dir = (e.deltaY || e.deltaX) > 0 ? 1 : -1;
-    mapFocus = Math.max(0, Math.min(run.stages.length - 1, Math.round(mapFocus) + dir));
+    const next = Math.max(0, Math.min(run.stages.length - 1, Math.round(mapFocus) + dir));
+    if (next !== lastNotch) {
+      lastNotch = next;
+      onMapStep?.();
+    }
+    mapFocus = next;
     layoutArcMap(true);
   }, { passive: false });
 

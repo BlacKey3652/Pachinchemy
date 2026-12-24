@@ -31,6 +31,13 @@
 - **地圖切換尾關底圖過渡**：圓弧地圖滑到 `5-3` 置中時平滑浮現低透明度 Boss 橫幅（`opacity: 0.45`）與暗紅底框，與 `5-2` 及 Boss 戰況／P3 狂熱三種狀態順暢過渡。
 - **回歸測試擴充**：`tests/sim.test.html` 新增 Test 14（端到端 `emitVisual` 事件名稱完整性驗證），共 14 項測試。
 
+### 波次 3 追加打磨（v0.1.3 追加，`FB-029`）
+- **發射 `100%` 能量條上限上移**：`board-painter.js` 將 `minTopY` 由 `128` 調整為 **`98`**（仍避開右上 `☰` 選單）。
+- **進熔爐漩渦光束與元素釘縮小 1/3**：`effects.js` 移除同心收縮環，改繪 7 條向內螺旋的雙層漩渦光束（外層光暈＋細白光絲）與緊湊核心閃光；`addElementPinBurst()` 受擊半徑縮小 1/3。
+- **音效群組擴充與微調**：`synth.js` 重塑低頻吸入感 `furnaceEnter`，新增 `goldScore(combo)`（金彈入袋兩段升階音取代原本 `slotScore`＋`goldDrop`）、`mapTick()`（地圖滑動顆粒感）、`cardSwipe()`（橫列滑卡）、`cardOpen()`／`cardClose()`（全版卡開關）、`drawerCreak()`（抽屜拖曳咯吱聲）、`plungerOverdriveTick()`（拉桿超載固定頻率回饋）。
+- **全版說明卡長寬統一與小關停用**：所有單卡／輪播卡統一寬度 `width: 92%; max-width: 354px;` 與高度 `height: min(68vh, 520px); max-height: 84%;`（輪播改 `flex: 0 0 90%` 微露邊）；`hud.js` 與 `overlays.js` 全面停用一般小關（`type === 'small'`）全版說明卡。
+- **回歸測試擴充**：`tests/sim.test.html` 新增 Test 15（新增音效介面、漩渦光束數與縮小 1/3 元素釘半徑驗證），共 15 項測試。
+
 ---
 
 ## [v0.1.2] — 2026-12-24
