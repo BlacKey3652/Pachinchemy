@@ -324,7 +324,7 @@ export function createDockController({
       const travel = getTravelPx();
       const rawP = startP - dy / travel;
       curP = rawP < 0 ? rawP * 0.16 : rawP > 1 ? 1 + (rawP - 1) * 0.16 : rawP;
-      if (Math.abs(curP - lastCreakP) >= 0.055) {
+      if (Math.abs(curP - lastCreakP) >= 0.045) {
         onDrawerCreak?.(Math.max(0, Math.min(1, curP)), curP >= lastCreakP ? 1 : -1);
         lastCreakP = curP;
       }

@@ -419,7 +419,7 @@ function handleVisualEvent(ev) {
         subtitle: '底部化合槽槽分 ×2',
         theme: 'high_fever',
         tier: 'major',
-        durationMs: 1200
+        durationMs: 2400
       });
       break;
     case 'burstHit':
@@ -719,14 +719,14 @@ function buildFeedBallSlides() {
   const req = econ?.goldPerRedStone ?? TUNING.GOLD_PER_RED_STONE;
   const cap = econ?.stageRedStoneCap ?? TUNING.STAGE_RED_STONE_CAP;
   const cur = econ?.stageRedStone ?? TUNING.STAGE_RED_STONE_BASE;
-  const capText = cap === null ? '無上限' : `${cur} / ${cap}`;
+  const capText = cap === null ? '無上限' : `${cur}/${cap}`;
   const baseCore = stage?.params.base.core ?? TUNING.BASE_SCORES.core;
 
   return [
     {
       badge: '[投料彈]',
       title: '基礎投料彈',
-      sub: `基礎分 ${baseLead} ｜ 本關投料彈 ${totalLeads} 顆`,
+      sub: `基礎分 ${baseLead}|本關投料彈 ${totalLeads} 顆`,
       desc: 'Phase 1 投料階段由右側發射道連發的基礎彈種，預設為「鉛彈」。\n裝備投料彈替換卡後會依最右側生效卡片改變性質與專屬圖示；基礎分不因單球臨時倍率而變動。',
       artHtml: `<span class="inspect-orb orb-lead"></span>`,
       theme: 'ball'
@@ -734,7 +734,7 @@ function buildFeedBallSlides() {
     {
       badge: '[投料彈]',
       title: '金彈',
-      sub: `基礎分 ${baseLead * 2} ｜ 本關已產出 ${spawned} 顆`,
+      sub: `基礎分 ${baseLead * 2}|本關已產出 ${spawned} 顆`,
       desc: '由基礎投料彈或金彈進入轉化熔爐後從頂部吐出。\n基礎分動態鎖定為「基礎投料彈 × 2」。落入底部化合槽時會計分並收集為 +1 金幣（貨幣），累積達標可凝結賢者原石。',
       artHtml: `<span class="inspect-orb orb-gold"></span>`,
       theme: 'ball'
@@ -742,7 +742,7 @@ function buildFeedBallSlides() {
     {
       badge: '[投料彈]',
       title: '賢者原石',
-      sub: `基礎分 ${baseStone} ｜ 需求 ${req} 金彈 ｜ 容量 ${capText}`,
+      sub: `基礎分 ${baseStone}|需求 ${req} 金彈|容量 ${capText}`,
       desc: '投料階段金彈落入底部化合槽累積達標即可凝結產出賢者原石（每關保底 1 顆）。\nPhase 2 催化階段釋放時：進入熔爐即消耗並開啟鍊成狂熱；落入底部化合槽計分者提煉轉化為 +1 賢者之石（貨幣）。',
       artHtml: `<span class="inspect-orb orb-stone"></span>`,
       theme: 'ball'
@@ -1183,6 +1183,12 @@ function frame(ts) {
     });
     requestAnimationFrame(frame);
     return;
+  }
+
+  const bannerActive = run.macroMode === 'play' && !pausedByDrawer && !resumeFrozen && !overlays.isMenuOpen();
+  const bannerMult = (fast3x && !nudgeEnabled) ? 3 : 1;
+  if (bannerActive) {
+    overlays.updateBanners(rawDt, bannerMult);
   }
 
   const isRunning = run.macroMode === 'play' && !pausedByDrawer && !pausedByCutIn && !resumeFrozen && !overlays.isMenuOpen();

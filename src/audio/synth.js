@@ -170,12 +170,12 @@ export function createSynth() {
       tone({ type: 'sine', freq: 340 * mult, endFreq: 510 * mult, duration: 0.14, gain: 0.08, delay: 0.025, attack: 0.004 });
     },
     goldScore(combo = 1) {
-      // Two-step ascending coin chime replacing slotScore + goldDrop when a gold ball pockets
+      // Bright higher-pitched two-step ascending coin chime (B5 -> E6 + shimmer overtone)
       const step = Math.min(10, Math.max(0, combo - 1));
-      const base = 600 * Math.pow(1.06, step);
-      tone({ type: 'triangle', freq: base, endFreq: base * 1.03, duration: 0.075, gain: 0.095, attack: 0.002 });
-      tone({ type: 'triangle', freq: base * 1.26, endFreq: base * 1.28, duration: 0.11, gain: 0.105, delay: 0.055, attack: 0.002 });
-      tone({ type: 'sine', freq: base * 2.52, duration: 0.075, gain: 0.045, delay: 0.055, attack: 0.002 });
+      const base = 987.77 * Math.pow(1.055, step);
+      tone({ type: 'triangle', freq: base, endFreq: base * 1.02, duration: 0.068, gain: 0.095, attack: 0.002 });
+      tone({ type: 'triangle', freq: base * 1.3348, endFreq: base * 1.345, duration: 0.105, gain: 0.105, delay: 0.048, attack: 0.002 });
+      tone({ type: 'sine', freq: base * 2.6696, duration: 0.072, gain: 0.048, delay: 0.048, attack: 0.002 });
     },
     goldDrop() {
       tone({ type: 'sine', freq: 980, endFreq: 1340, duration: 0.085, gain: 0.055, delay: 0.022 });
@@ -201,13 +201,19 @@ export function createSynth() {
       tone({ type: 'triangle', freq: 460, endFreq: 250, duration: 0.075, gain: 0.05, attack: 0.003 });
     },
     drawerCreak(progress = 0.5, dir = 1) {
+      // Brass rail slide friction + fine mechanical ratchet click
       const now = performance.now();
-      if (now - lastCreakAt < 75) return;
+      if (now - lastCreakAt < 52) return;
       lastCreakAt = now;
       const p = Math.max(0, Math.min(1, progress));
-      const base = dir >= 0 ? 155 + p * 65 : 220 - p * 65;
-      bandpassNoise({ startFreq: base * 2.4, endFreq: base * 1.9, duration: 0.055, gain: 0.048, q: 4.5 });
-      tone({ type: 'sawtooth', freq: base, endFreq: base * (dir >= 0 ? 1.12 : 0.88), duration: 0.052, gain: 0.026, attack: 0.004 });
+      // Layer 1: metallic brass rail friction
+      const railFreq = (dir >= 0 ? 1150 : 1550) + p * 380;
+      bandpassNoise({ startFreq: railFreq, endFreq: railFreq * (dir >= 0 ? 1.14 : 0.88), duration: 0.062, gain: 0.042, q: 5.5 });
+      bandpassNoise({ startFreq: 520 + p * 140, endFreq: 460 + p * 120, duration: 0.055, gain: 0.032, q: 3.2 });
+      // Layer 2: crisp micro-ratchet tooth tick
+      const clickFreq = (dir >= 0 ? 1480 : 1260) + p * 260;
+      tone({ type: 'triangle', freq: clickFreq, endFreq: clickFreq * 0.62, duration: 0.016, gain: 0.038, attack: 0.001 });
+      tone({ type: 'sine', freq: 2600 + p * 300, endFreq: 1900, duration: 0.012, gain: 0.018, attack: 0.001 });
     },
     plungerOverdriveTick(power = 50) {
       const freq = 310;

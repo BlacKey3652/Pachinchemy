@@ -38,6 +38,12 @@
 - **全版說明卡長寬統一與小關停用**：所有單卡／輪播卡統一寬度 `width: 92%; max-width: 354px;` 與高度 `height: min(68vh, 520px); max-height: 84%;`（輪播改 `flex: 0 0 90%` 微露邊）；`hud.js` 與 `overlays.js` 全面停用一般小關（`type === 'small'`）全版說明卡。
 - **回歸測試擴充**：`tests/sim.test.html` 新增 Test 15（新增音效介面、漩渦光束數與縮小 1/3 元素釘半徑驗證），共 15 項測試。
 
+### 波次 3 追加細調（v0.1.3 追加，`FB-030`）
+- **大動態／小橫幅同步 `3×` 加速與大動態 `2×` 時長**：`overlays.js` 改用幀驅動 `updateBanners(dtSec, speedMult)` 並透過 Web Animations `playbackRate` 即時同步動畫速率；大動態預設拉長為 **`2100ms`**（高級狂熱 **`2400ms`**），並優化 `@keyframes majorScrim` / `majorCutIn` 進退場曲線讓停留感更扎實；兩層級皆會隨按住檯面 `3×` 加速。
+- **所有全版卡片尺寸／位置零誤差統一與輪播露邊修正**：移除 `.inspect-backdrop` 的水平 `padding` 裁切並對 `.inspect-viewport` 啟用 `container-type: size`，單卡與輪播卡共用完全相同的幾何規則（`width: min(84.5cqw, 340px); height: min(68cqh, 540px); max-height: 84cqh`），輪播 `flex: 0 0 85.5cqw`（偏移 `7.25cqw`）確保左右鄰卡穩定露邊。
+- **`賢者原石` 副標分隔緊湊化**：`.inspect-sub` 改為緊湊單行樣式並以 `<span class="sub-sep">|</span>`（左右 `5px`）取代寬全形 ` ｜ `。
+- **音效微調**：`goldScore()` 基頻由 `600Hz` 上調至 **`987.77Hz`**（B5→E6）；`drawerCreak()` 重構為**黃銅滑軌高 Q 摩擦＋微細棘輪齒聲**（移除低沉鋸齒波，拖曳觸發間距調整為 `0.045`）。
+
 ---
 
 ## [v0.1.2] — 2026-12-24

@@ -34,18 +34,25 @@ export function createOverlays({
   const rewindOverlay = document.getElementById('rewindOverlay');
   const rewindTextEl = document.getElementById('rewindText');
 
-  // Two-tier queued cut-in banner system:
-  // - tier: 'major' -> dramatic cut-in with scrim; briefly pauses background simulation
-  // - tier: 'small' -> compact non-blocking ribbon; does NOT pause simulation
+  // Three-tier presentation system (major / small banners queued & frame-driven for 3x speedup)
   const bannerQueue = [];
   let bannerPlaying = false;
-  let bannerTimer = null;
+  let bannerActiveWrap = null;
+  let bannerRemainingMs = 0;
+  let bannerSpeedMult = 1;
+
+  function syncBannerRate(mult) {
+    if (!bannerActiveWrap) return;
+    bannerActiveWrap.getAnimations?.().forEach((a) => { a.playbackRate = mult; });
+    const inner = bannerActiveWrap.querySelector('.stage-banner');
+    inner?.getAnimations?.().forEach((a) => { a.playbackRate = mult; });
+  }
 
   function clearBanners() {
-    clearTimeout(bannerTimer);
-    bannerTimer = null;
     bannerQueue.length = 0;
     bannerPlaying = false;
+    bannerActiveWrap = null;
+    bannerRemainingMs = 0;
     if (stageBannerLayer) stageBannerLayer.innerHTML = '';
     onCutInPauseChange?.(false);
   }
@@ -56,7 +63,7 @@ export function createOverlays({
     const item = bannerQueue.shift();
     const tier = item.tier === 'major' ? 'major' : 'small';
     const isMajor = tier === 'major';
-    const ms = item.durationMs ?? (isMajor ? 1050 : 1200);
+    const ms = item.durationMs ?? (isMajor ? 2100 : 1200);
 
     onCutInPauseChange?.(isMajor);
 
@@ -70,18 +77,28 @@ export function createOverlays({
     `;
     stageBannerLayer.innerHTML = '';
     stageBannerLayer.appendChild(wrap);
+    bannerActiveWrap = wrap;
+    bannerRemainingMs = ms;
+    syncBannerRate(bannerSpeedMult);
+  }
 
-    clearTimeout(bannerTimer);
-    bannerTimer = setTimeout(() => {
-      bannerTimer = null;
-      if (stageBannerLayer.contains(wrap)) wrap.remove();
+  function updateBanners(dtSec, speedMult = 1) {
+    bannerSpeedMult = speedMult;
+    if (!bannerPlaying || !bannerActiveWrap) return;
+    syncBannerRate(speedMult);
+    bannerRemainingMs -= dtSec * 1000 * speedMult;
+    if (bannerRemainingMs <= 0) {
+      const finished = bannerActiveWrap;
+      bannerActiveWrap = null;
+      bannerRemainingMs = 0;
+      if (stageBannerLayer && stageBannerLayer.contains(finished)) finished.remove();
       bannerPlaying = false;
       if (bannerQueue.length > 0) {
         playNextBanner();
       } else {
         onCutInPauseChange?.(false);
       }
-    }, ms);
+    }
   }
 
   function enqueueBanner({ title, subtitle = '', theme = 'default', tier = 'small', durationMs }) {
@@ -108,7 +125,7 @@ export function createOverlays({
     if (!isCarousel) {
       inspectTrack.style.transform = `translate3d(${dragPx.toFixed(1)}px, 0, 0)`;
     } else {
-      inspectTrack.style.transform = `translate3d(calc(5% - ${cIndex * 90}% + ${dragPx.toFixed(1)}px), 0, 0)`;
+      inspectTrack.style.transform = `translate3d(calc(7.25cqw - ${cIndex * 85.5}cqw + ${dragPx.toFixed(1)}px), 0, 0)`;
     }
     inspectTrack.querySelectorAll('.inspect-slide').forEach((el, idx) => {
       el.classList.toggle('is-active', idx === cIndex);
@@ -218,13 +235,16 @@ export function createOverlays({
       ? s.bodyHtml
       : `<div class="inspect-desc">${s.desc || ''}</div>`;
     const hint = showSwipeHint ? '左右滑動切換同組・點擊關閉' : '點擊任意處關閉';
+    const subHtml = s.sub
+      ? String(s.sub).replace(/\s*[｜|]\s*/g, '<span class="sub-sep">|</span>')
+      : '';
     return `
       <div class="inspect-slide" data-idx="${idx}">
         <div class="inspect-card type-${theme}${s.hideArt ? ' no-art' : ''}">
           <span class="inspect-badge">${s.badge || ''}</span>
           ${artBlock}
           <div class="inspect-title">${s.title || ''}</div>
-          ${s.sub ? `<div class="inspect-sub">${s.sub}</div>` : ''}
+          ${subHtml ? `<div class="inspect-sub">${subHtml}</div>` : ''}
           ${bodyBlock}
           <div class="inspect-hint">${hint}</div>
         </div>
@@ -572,6 +592,7 @@ export function createOverlays({
     showSettlement,
     showRunSummary,
     enqueueBanner,
+    updateBanners,
     clearBanners,
     playRewindAnim,
     openMenu,

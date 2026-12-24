@@ -1892,15 +1892,15 @@ html.is-standalone {
 
 @keyframes majorScrim {
   0% { opacity: 0; }
-  16% { opacity: 1; }
-  80% { opacity: 1; }
+  9% { opacity: 1; }
+  86% { opacity: 1; }
   100% { opacity: 0; }
 }
 @keyframes majorCutIn {
   0% { opacity: 0; transform: scaleY(0.25) scaleX(1.06); }
-  15% { opacity: 1; transform: scaleY(1.04) scaleX(1); }
-  22% { opacity: 1; transform: scaleY(1) scaleX(1); }
-  80% { opacity: 1; transform: scaleY(1) scaleX(1); }
+  8% { opacity: 1; transform: scaleY(1.04) scaleX(1); }
+  12% { opacity: 1; transform: scaleY(1) scaleX(1); }
+  86% { opacity: 1; transform: scaleY(1) scaleX(1); }
   100% { opacity: 0; transform: scaleY(0.8) translateY(-10px); }
 }
 @keyframes smallBannerIn {
@@ -1928,7 +1928,7 @@ html.is-standalone {
   transition: opacity 0.24s ease, visibility 0.24s ease;
 }
 /* Long-press inspect card always sits ABOVE settlement modals, cut-ins, and toasts */
-.inspect-backdrop { z-index: 95; }
+.inspect-backdrop { z-index: 95; padding: 0; }
 .inspect-backdrop.show,
 .modal-backdrop.show {
   opacity: 1;
@@ -1951,6 +1951,7 @@ html.is-standalone {
   display: flex;
   align-items: center;
   touch-action: pan-y;
+  container-type: size;
 }
 .inspect-track {
   display: flex;
@@ -1961,16 +1962,17 @@ html.is-standalone {
 }
 .inspect-track.is-dragging { transition: none !important; }
 .inspect-slide {
-  flex: 0 0 100%;
+  flex: 0 0 100cqw;
+  height: 100cqh;
   display: flex;
   align-items: center;
   justify-content: center;
   transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.26s ease;
 }
 .inspect-backdrop.is-carousel .inspect-slide {
-  flex: 0 0 90%;
-  opacity: 0.36;
-  transform: scale(0.92);
+  flex: 0 0 85.5cqw;
+  opacity: 0.48;
+  transform: scale(0.94);
   cursor: pointer;
 }
 .inspect-backdrop.is-carousel .inspect-slide.is-active {
@@ -1979,10 +1981,9 @@ html.is-standalone {
   cursor: default;
 }
 .inspect-card {
-  width: 92%;
-  max-width: 354px;
-  height: min(68vh, 520px);
-  max-height: 84%;
+  width: min(84.5cqw, 340px);
+  height: min(68cqh, 540px);
+  max-height: 84cqh;
   background: linear-gradient(180deg, #2f261e 0%, #17130f 100%);
   border: 2.5px solid var(--brass);
   border-radius: 22px;
@@ -1993,10 +1994,6 @@ html.is-standalone {
   justify-content: space-between;
   gap: 10px;
   box-shadow: 0 24px 64px rgba(0, 0, 0, 0.9), inset 0 0 36px rgba(212, 164, 84, 0.16);
-}
-.inspect-backdrop.is-carousel .inspect-card {
-  width: 95%;
-  max-width: 354px;
 }
 .inspect-card.no-art {
   justify-content: flex-start;
@@ -2107,13 +2104,24 @@ html.is-standalone {
 }
 .inspect-title { font-size: 24px; font-weight: 900; color: #fff5e0; text-align: center; }
 .inspect-sub {
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 800;
   color: var(--gold);
   background: rgba(245, 200, 76, 0.14);
   border: 1px solid rgba(245, 200, 76, 0.38);
   border-radius: 8px;
-  padding: 4px 14px;
+  padding: 4px 10px;
+  max-width: 100%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+}
+.inspect-sub .sub-sep {
+  display: inline-block;
+  margin: 0 5px;
+  opacity: 0.45;
+  font-weight: 500;
 }
 .inspect-desc {
   font-size: 14.5px;
