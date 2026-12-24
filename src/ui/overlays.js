@@ -20,12 +20,8 @@ export function createOverlays({
   debugActions
 }) {
   const inspectBackdrop = document.getElementById('inspectBackdrop');
-  const inspectCard = document.getElementById('inspectCard');
-  const inspectBadge = document.getElementById('inspectBadge');
-  const inspectArt = document.getElementById('inspectArt');
-  const inspectTitle = document.getElementById('inspectTitle');
-  const inspectSub = document.getElementById('inspectSub');
-  const inspectDesc = document.getElementById('inspectDesc');
+  const inspectViewport = document.getElementById('inspectViewport');
+  const inspectTrack = document.getElementById('inspectTrack');
 
   const settleModal = document.getElementById('settleModal');
   const settleCard = document.getElementById('settleCard');
@@ -93,7 +89,115 @@ export function createOverlays({
     playNextBanner();
   }
 
-  inspectBackdrop.addEventListener('click', () => inspectBackdrop.classList.remove('show'));
+  // Peek-edge non-looping horizontal swipe carousel state
+  let cSlides = [];
+  let cIndex = 0;
+  let cDragActive = false;
+  let cStartX = 0;
+  let cDragDx = 0;
+  let cMoved = false;
+  let cStartT = 0;
+  let cLastX = 0;
+  let cLastT = 0;
+  let cVelX = 0;
+
+  function applyCarouselTransform(dragPx = 0, dragging = false) {
+    if (!inspectTrack) return;
+    const isCarousel = cSlides.length > 1;
+    inspectTrack.classList.toggle('is-dragging', dragging);
+    if (!isCarousel) {
+      inspectTrack.style.transform = `translate3d(${dragPx.toFixed(1)}px, 0, 0)`;
+    } else {
+      inspectTrack.style.transform = `translate3d(calc(9% - ${cIndex * 82}% + ${dragPx.toFixed(1)}px), 0, 0)`;
+    }
+    inspectTrack.querySelectorAll('.inspect-slide').forEach((el, idx) => {
+      el.classList.toggle('is-active', idx === cIndex);
+    });
+  }
+
+  function closeInspect() {
+    inspectBackdrop.classList.remove('show');
+    cDragActive = false;
+    cMoved = false;
+  }
+
+  function bindCarouselGestures() {
+    if (!inspectViewport || !inspectTrack) return;
+
+    inspectViewport.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0 && e.pointerType === 'mouse') return;
+      cDragActive = true;
+      cMoved = false;
+      cStartX = cLastX = e.clientX;
+      cStartT = cLastT = performance.now();
+      cDragDx = 0;
+      cVelX = 0;
+    });
+
+    window.addEventListener('pointermove', (e) => {
+      if (!cDragActive) return;
+      if (e.pointerType === 'mouse' && (e.buttons & 1) === 0) {
+        finishCarouselDrag(e);
+        return;
+      }
+      const dx = e.clientX - cStartX;
+      if (Math.abs(dx) > 6) cMoved = true;
+      if (!cMoved || cSlides.length <= 1) return;
+
+      const now = performance.now();
+      const dt = Math.max(1, now - cLastT);
+      cVelX = (e.clientX - cLastX) / dt;
+      cLastX = e.clientX;
+      cLastT = now;
+
+      // Rubber-band damping past first or last slide (non-looping)
+      let visualDx = dx;
+      if ((cIndex === 0 && dx > 0) || (cIndex === cSlides.length - 1 && dx < 0)) {
+        visualDx = dx * 0.22;
+      }
+      cDragDx = visualDx;
+      applyCarouselTransform(visualDx, true);
+    });
+
+    const finishCarouselDrag = () => {
+      if (!cDragActive) return;
+      const wasMoved = cMoved;
+      const dx = cDragDx;
+      const vel = cVelX;
+      cDragActive = false;
+      if (wasMoved && cSlides.length > 1) {
+        const vpW = inspectViewport.clientWidth || 380;
+        const threshold = vpW * 0.2;
+        if ((dx < -threshold || vel < -0.35) && cIndex < cSlides.length - 1) cIndex += 1;
+        else if ((dx > threshold || vel > 0.35) && cIndex > 0) cIndex -= 1;
+      }
+      cDragDx = 0;
+      applyCarouselTransform(0, false);
+    };
+
+    window.addEventListener('pointerup', finishCarouselDrag);
+    window.addEventListener('pointercancel', finishCarouselDrag);
+
+    inspectBackdrop.addEventListener('click', (e) => {
+      if (cMoved) {
+        cMoved = false;
+        return;
+      }
+      const slideEl = e.target.closest('.inspect-slide');
+      if (slideEl && cSlides.length > 1) {
+        const idx = Number(slideEl.dataset.idx);
+        if (idx !== cIndex && idx >= 0 && idx < cSlides.length) {
+          cIndex = idx;
+          applyCarouselTransform(0, false);
+          return;
+        }
+      }
+      closeInspect();
+    });
+  }
+
+  bindCarouselGestures();
+
   menuModal.addEventListener('click', (e) => {
     if (e.target === menuModal) closeMenu();
   });
@@ -102,28 +206,56 @@ export function createOverlays({
     openMenu();
   });
 
-  function openInfoInspect({ badge = '', title = '', sub = '', desc = '', artHtml = '', theme = 'info' }) {
-    inspectCard.className = `inspect-card type-${theme}`;
-    inspectBadge.textContent = badge;
-    inspectArt.innerHTML = artHtml;
-    inspectTitle.textContent = title;
-    inspectSub.textContent = sub;
-    inspectDesc.textContent = desc;
+  function renderSlideHtml(s, idx, showSwipeHint) {
+    const theme = s.theme || 'info';
+    const artBlock = s.hideArt ? '' : `<div class="inspect-art">${s.artHtml ?? ''}</div>`;
+    const bodyBlock = s.bodyHtml
+      ? s.bodyHtml
+      : `<div class="inspect-desc">${s.desc || ''}</div>`;
+    const hint = showSwipeHint ? '左右滑動切換同組・點擊關閉' : '點擊任意處關閉';
+    return `
+      <div class="inspect-slide" data-idx="${idx}">
+        <div class="inspect-card type-${theme}${s.hideArt ? ' no-art' : ''}">
+          <span class="inspect-badge">${s.badge || ''}</span>
+          ${artBlock}
+          <div class="inspect-title">${s.title || ''}</div>
+          ${s.sub ? `<div class="inspect-sub">${s.sub}</div>` : ''}
+          ${bodyBlock}
+          <div class="inspect-hint">${hint}</div>
+        </div>
+      </div>
+    `;
+  }
+
+  function openInspectCarousel(slides, initialIndex = 0) {
+    if (!slides || !slides.length || !inspectTrack) return;
+    cSlides = slides;
+    cIndex = Math.max(0, Math.min(slides.length - 1, initialIndex | 0));
+    const isCarousel = slides.length > 1;
+    inspectBackdrop.classList.toggle('is-carousel', isCarousel);
+    inspectBackdrop.classList.toggle('is-single', !isCarousel);
+    inspectTrack.innerHTML = slides.map((s, i) => renderSlideHtml(s, i, isCarousel)).join('');
+    applyCarouselTransform(0, false);
     inspectBackdrop.classList.add('show');
+  }
+
+  function openInfoInspect(card) {
+    openInspectCarousel([card], 0);
   }
 
   function openStageInspect(stageDef) {
     const isHazard = stageDef.type === 'mid' || stageDef.type === 'boss';
-    inspectCard.className = `inspect-card${isHazard ? ' type-hazard' : ''}`;
     const kindLbl = stageDef.type === 'boss' ? 'Boss 干擾' : stageDef.type === 'mid' ? '中關干擾' : '一般小關';
-    inspectBadge.textContent = `${stageDef.code}・${kindLbl}`;
-    inspectArt.textContent = stageDef.modifier?.icon || (stageDef.type === 'boss' ? '👑' : '⚪');
-    inspectTitle.textContent = stageDef.modifier?.name || (stageDef.type === 'boss' ? stageDef.bossName : `${stageDef.code} 一般關`);
-    inspectSub.innerHTML = stageDef.type === 'boss'
-      ? `${SVG_BLOOD_DROP} Boss 血量 ${stageDef.target.toLocaleString()}`
-      : `${SVG_TARGET} 目標 ${stageDef.target.toLocaleString()}`;
-    inspectDesc.textContent = stageDef.modifier?.desc || '無額外干擾規則，以分數達標為主。';
-    inspectBackdrop.classList.add('show');
+    openInspectCarousel([{
+      badge: `${stageDef.code}・${kindLbl}`,
+      title: stageDef.modifier?.name || (stageDef.type === 'boss' ? stageDef.bossName : `${stageDef.code} 一般關`),
+      sub: stageDef.type === 'boss'
+        ? `Boss 血量 ${stageDef.target.toLocaleString()}`
+        : `目標 ${stageDef.target.toLocaleString()}`,
+      desc: stageDef.modifier?.desc || '無額外干擾規則，以分數達標為主。',
+      artHtml: stageDef.modifier?.icon || (stageDef.type === 'boss' ? '👑' : '⚪'),
+      theme: isHazard ? 'hazard' : 'info'
+    }], 0);
   }
 
   function showSettlement(settlement, isFinalStage) {
@@ -426,6 +558,7 @@ export function createOverlays({
   }
 
   return {
+    openInspectCarousel,
     openInfoInspect,
     openStageInspect,
     showSettlement,

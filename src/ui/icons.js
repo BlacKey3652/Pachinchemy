@@ -49,12 +49,21 @@ export function bindLongPress(el, {
   let triggered = false;
   let swallowClick = false;
 
+  const detachWindow = () => {
+    window.removeEventListener('pointermove', onMove);
+    window.removeEventListener('pointerup', onUp);
+    window.removeEventListener('pointercancel', onUp);
+  };
+
   const cancel = () => {
     if (timer) {
       clearTimeout(timer);
       timer = null;
     }
-    active = false;
+    if (active) {
+      active = false;
+      detachWindow();
+    }
   };
 
   const onDown = (e) => {
@@ -65,10 +74,15 @@ export function bindLongPress(el, {
     triggered = false;
     startX = e.clientX;
     startY = e.clientY;
+    // Listen on window so parent setPointerCapture (e.g. #boardStatusBar / #bottomDock) cannot swallow move/up
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onUp);
     timer = setTimeout(() => {
       timer = null;
       if (!active) return;
       active = false;
+      detachWindow();
       triggered = true;
       swallowClick = true;
       onStartCancel?.();
@@ -101,18 +115,12 @@ export function bindLongPress(el, {
   };
 
   el.addEventListener('pointerdown', onDown);
-  el.addEventListener('pointermove', onMove);
-  el.addEventListener('pointerup', onUp);
-  el.addEventListener('pointercancel', onUp);
   el.addEventListener('pointerleave', onUp);
   el.addEventListener('click', onClick, true);
 
   return () => {
     cancel();
     el.removeEventListener('pointerdown', onDown);
-    el.removeEventListener('pointermove', onMove);
-    el.removeEventListener('pointerup', onUp);
-    el.removeEventListener('pointercancel', onUp);
     el.removeEventListener('pointerleave', onUp);
     el.removeEventListener('click', onClick, true);
   };

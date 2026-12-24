@@ -486,6 +486,44 @@
       return `Wuxing=[${TUNING.WUXING_SLOTS.map((w) => w.icon).join('')}], pressure=6, svgOK=true, fxLifecycle=OK`;
     });
 
+    // Test 14: End-to-end emitVisual integrity (engine payload.type must never clobber visual event type)
+    test('端到端視覺事件名稱完整性（furnaceEnter / pinHit / ballSpawn 不被引擎 type 覆蓋）', () => {
+      const run = createRun({ seed: 2026 });
+      const board = createBoard(CLASSIC_CABINET);
+      const world = new World(board, { seed: 2026 });
+      const hookBus = createHookBus(() => run.equippedCards, () => false);
+      const seenTypes = new Set();
+      let furnaceHasEntry = false;
+      let elementPinSeen = false;
+      const st = createStageController({
+        world,
+        run,
+        stageDef: run.stages[0],
+        hookBus,
+        rng: run.getStageRng(0).fork('rules'),
+        onVisualEvent: (ev) => {
+          seenTypes.add(ev.type);
+          if (ev.type === 'furnaceEnter' && Number.isFinite(ev.entryX) && Number.isFinite(ev.entryY)) {
+            furnaceHasEntry = true;
+          }
+          if (ev.type === 'pinHit' && ev.element && Number.isFinite(ev.pinX) && Number.isFinite(ev.pinY)) {
+            elementPinSeen = true;
+          }
+        }
+      });
+
+      st.startLaunch(0.58);
+      for (let i = 0; i < 60 * 30 && st.state.phase === 'launch'; i++) {
+        st.tick(1 / 60);
+      }
+      assert(!seenTypes.has('hole') && !seenTypes.has('hit') && !seenTypes.has('spawn'), `不應漏出原始引擎 type: [${Array.from(seenTypes).join(',')}]`);
+      assert(seenTypes.has('pinHit'), '應收到 pinHit 視覺事件');
+      assert(seenTypes.has('furnaceEnter') && furnaceHasEntry, '應收到帶 entryX/entryY 的 furnaceEnter 視覺事件');
+      assert(seenTypes.has('ballSpawn'), '應收到 ballSpawn 視覺事件');
+      assert(elementPinSeen, '應收到帶 element 與 pinX/pinY 的元素釘 pinHit');
+      return `events=[${Array.from(seenTypes).join(',')}], furnaceEntry=OK, elementPinHit=OK`;
+    });
+
     // Render report
     let passed = 0;
     for (const r of results) {

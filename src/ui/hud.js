@@ -177,6 +177,7 @@ export function createHudController({
     rightTargetVal.classList.toggle('show-boss-rem', isBossCombat && Boolean(snap?.boss));
     rightTargetVal.classList.toggle('is-boss', s.type === 'boss');
     rightTargetVal.classList.toggle('is-preview', showMap && focusedIdx !== currIdx);
+    hud.classList.toggle('map-focus-boss', showMap && s.type === 'boss');
 
     if (run.macroMode === 'buy') {
       if (leftBtn.dataset.mode !== 'buy') {

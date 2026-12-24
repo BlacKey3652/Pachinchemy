@@ -202,7 +202,8 @@ export function createStageController({ world, run, stageDef, hookBus, rng, onVi
 
   function emitVisual(type, payload = {}) {
     if (onVisualEvent && !state.isFastForwarding) {
-      onVisualEvent({ type, ...payload });
+      // Spread payload FIRST so the visual event `type` is never clobbered by engine event `payload.type`
+      onVisualEvent({ ...payload, type });
     }
   }
 

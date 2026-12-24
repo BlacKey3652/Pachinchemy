@@ -225,19 +225,31 @@ export function createBoardPainter(canvas, board) {
   }
 
   function drawElementStrips(c, elementSnap, simTime) {
+    // Equal-length (64px) strips arranged symmetrically above/below each side's bumper pad (left y=288, right y=308)
+    // Fire & Earth swapped -> Left: Earth (top), Water (bottom) | Right: Air (top), Fire (bottom)
     const meta = [
-      { el: 'fire', x: 18, y: 128, h: 112, color: '#ff6a45' },
-      { el: 'water', x: 18, y: 320, h: 108, color: '#52c7f2' },
-      { el: 'air', x: 342, y: 128, h: 112, color: '#82e09b' },
-      { el: 'earth', x: 342, y: 320, h: 108, color: '#dfbd5b' }
+      { el: 'earth', x: 18, y: 191, h: 64, color: '#dfbd5b' },
+      { el: 'water', x: 18, y: 321, h: 64, color: '#52c7f2' },
+      { el: 'air',   x: 342, y: 211, h: 64, color: '#82e09b' },
+      { el: 'fire',  x: 342, y: 341, h: 64, color: '#ff6a45' }
     ];
     for (const s of meta) {
       const info = elementSnap?.brightness?.[s.el] ?? { active: false, brightness: 0, blink: false };
-      let op = info.active ? info.brightness : 0.14;
+      let op = info.active ? info.brightness : 0.16;
       if (info.blink) {
         op *= 0.55 + 0.45 * Math.sin(simTime * 18);
       }
       c.save();
+      // Recessed dark brass frame housing
+      c.fillStyle = '#140f0b';
+      c.strokeStyle = info.active ? s.color : '#69502e';
+      c.lineWidth = 1;
+      c.beginPath();
+      c.roundRect(s.x - 2, s.y - 2, 11, s.h + 4, 5);
+      c.fill();
+      c.stroke();
+
+      // Inner glowing strip
       c.globalAlpha = op;
       c.fillStyle = s.color;
       c.beginPath();
@@ -245,7 +257,13 @@ export function createBoardPainter(canvas, board) {
       c.fill();
       if (info.active) {
         c.shadowColor = s.color;
-        c.shadowBlur = 10;
+        c.shadowBlur = 11;
+        c.fill();
+        c.shadowBlur = 0;
+        c.globalAlpha = op * 0.65;
+        c.fillStyle = '#fff9ec';
+        c.beginPath();
+        c.roundRect(s.x + 2, s.y + 4, 2, s.h - 8, 1);
         c.fill();
       }
       c.restore();
