@@ -1,6 +1,6 @@
-# Pachinchemy — 核心規則與系統架構規格書 (v14)
+# Pachinchemy — 核心規則與系統架構規格書 (v15)
 
-> **文件定位**：本規格書專注定義核心遊戲機制、經濟流程、物理接口、計分公式、干擾／機台／壓力規則與互動優先序；介面佈局、視覺對齊、動態轉場與互動防呆細節統一維護於 [docs/ui_layout.md](docs/ui_layout.md)，各獨立卡牌與消耗品數值／配方統一以 [data/cards.json](data/cards.json) 為單一資料源。
+> **文件定位**：本規格書專注定義核心遊戲機制、經濟流程、物理接口、計分公式、干擾／機台／壓力規則與互動優先序；介面佈局、空間比例與互動防呆細節維護於 [docs/ui_layout.md](docs/ui_layout.md)，動態演出、數值跳乘曲線、粒子特效與音效／震動分級統一維護於 [docs/motion_and_feedback.md](docs/motion_and_feedback.md)，各獨立卡牌與消耗品數值／配方統一以 [data/cards.json](data/cards.json) 為單一資料源。
 
 ---
 
@@ -25,7 +25,7 @@
   - **發射後結果決定性鎖定、中離回歸與搖台預留**：
     - **決定性鎖定原則**：自 `P0 → P1` 放手發射起，關卡後續結果由鎖定之發射起始狀態（含卡槽順序、發射力道、亂數種子，以及尾關 `P2` 額外投入之庫存賢者之石數量）完全決定；**中離再回歸不得刷新結果**。（*開發檢核紅線：後續設計與開發若發現任何可能引入不可控或意外重抽的實作缺口，須即時發現並提出。*）
     - **中離／回歸還原**：物理層獨立預留 **`P1` 開頭鎖定快照**（專供回歸還原與重播發射力度，不與 `逆時發條` 混淆）。回歸時停於 `P1` 開頭凍結態（視覺比照 `P0` 待發射前，但右側實體拉桿已預先拉至先前發射比例位置並鎖定不可拖動，機台區域套用共用變暗遮罩）；點擊畫面任意處（**排除右上 `☰` 選單熱區**，確保回歸後仍可先開啟選單消耗 `逆時發條`）以約 **`~0.4s` 播放拉桿微震釋放動畫＋發射音效**後無縫接回自動連發。
-    - **真實搖台機制（規格預留）**：規劃為未來唯一突破決定性限制、允許手動改變盤面物理結果的特殊例外（如「點擊搖台卡」：移除長按加速功能、設模擬時間冷卻；具體觸覺／視覺／搖台強度回饋與規則細節待後續定案）。
+    - **真實搖台機制（規格預留）**：規劃為未來唯一突破決定性限制、允許手動改變盤面物理結果的特殊例外（如「點擊搖台卡」：移除長按加速功能、設模擬時間冷卻〔原型測試冷卻 `0.32s`〕；採**雙層物理傳遞**：剛體接觸結構提供強主推力，疊加略小且具左右方向性的全局慣性脈衝；具體觸覺／視覺／搖台強度回饋對齊規則詳見 [docs/motion_and_feedback.md](docs/motion_and_feedback.md) 與 `FB-018`）。
 - **四元素指示燈亮度邏輯**：
   - 盤面四元素激活狀態以**非線性分段亮度**呈現（不使用進度條；造型融入盤面場景設計）：
     - `剩餘時間 > Lv.1 秒數`：自 `Lv.1` 基準亮度至 `Lv.3` 秒數上限之間**線性加亮**（`Lv.3` 滿時最亮）。
@@ -388,43 +388,55 @@ $$\text{最終權重} = \text{基礎權重} \times \text{機台出沒倍率} \ti
 
 ## 8. 即時計分、分裂、連擊與底部化合槽系統 (`scoring`, `combo` & `slots`)
 
-### 8.1 彈珠基礎分 (`ball_base`)、狀態倍率與分裂規範
-- **基礎分與狀態倍率分流**：
-  - 基礎分在發射時讀取機台當前基準值，飛行途中可受碰撞或卡牌改寫，於落袋瞬間結算。
-  - **投料彈本體狀態倍率 vs. 金彈基準分**：投料彈自帶之傷害／狀態倍率統一套用於 `ball_temp_mult`，**不影響**機台靜態投料彈（鉛彈）基準分（熔爐吐出之金彈仍依 `lead_ball_base * 2` 計算）。
+### 8.1 彈珠基礎分 (`ball_base`)、先加後乘靜態值、狀態倍率與分裂規範
+- **嚴格先加後乘與靜態／單球分流**：
+  - 機台靜態彈珠基礎分採**嚴格先加後乘**：每種彈珠各自維護初始基值 `init_base(kind)`、永久／局內加值 `ball_add(kind)`（如進熔爐成長卡加值，觸發當下即時更新並跳動底部對應珠格）與彈種靜態倍率 `ball_mult(kind)`（預設 `1.0`，由針對特定彈種提供額外倍率之卡牌疊加）。
+  - 底部第 2 排基礎分儀表條預先顯示「先加後乘」後之靜態值：`shown_ball_base(kind) = (init_base(kind) + ball_add(kind)) * ball_mult(kind)`；**單顆彈珠飛行途中的臨時加分（`ball_flight_add`）與狀態倍率（`ball_temp_mult`）不更動儀表條顯示**。
+  - **單球飛行加分亦採嚴格先加後乘**：彈珠發射時攜帶乘算前之原始累積基值 `ball_base_raw = init_base(kind) + ball_add(kind)`（飛行中撞釘、齒輪或條件卡加分累計至 `ball_flight_add`），於落袋結算時統一先加後乘：`effective_ball = ((ball_base_raw + ball_flight_add) * ball_mult(kind)) * ball_temp_mult`。
+  - **投料彈本體狀態倍率 vs. 金彈基準分**：投料彈自帶之傷害／狀態倍率統一套用於 `ball_temp_mult`，**不影響**機台靜態投料彈（鉛彈）基準分；金彈靜態基準動態鎖定為鉛彈顯示值的 2 倍再套用金彈自身專屬加值與倍率：`shown_gold_base = (shown_lead_base * 2 + ball_add(gold)) * ball_mult(gold)`（**註：`ball_mult(lead)` 透過 `shown_lead_base` 連鎖疊乘至金彈基準分為刻意保留之設計，請勿誤改**；單顆金彈落槽同採嚴格先加後乘：`effective_gold_ball = ((shown_lead_base * 2 + ball_add(gold) + ball_flight_add) * ball_mult(gold)) * ball_temp_mult`）。
 - **球種限定**：Phase 3 場上只存在爐心彈（含終局循環爐心機皆為爐心彈）；特殊機台球種規則後續再規劃。
-- **預設初始基準**：
+- **預設初始基準 (`init_base`)**：
   - `lead_ball`（鉛彈／預設投料彈）：`1`
-  - `gold_ball`（金彈）：動態鎖定為 `lead_ball_base * 2`
+  - `gold_ball`（金彈）：動態鎖定為 `shown_lead_base * 2`（並可獨立套用 `ball_add(gold)` 與 `ball_mult(gold)`）
   - `red_stone`（賢者原石）：`5`
   - `forbidden_stone`（禁忌賢者石）：基礎分存**正數 `5`**（碰撞、齒輪等加分照常以正數累加），於結算最末端乘以獨立正負號欄位 **`score_sign = -1`** 轉為負分／Boss 溢補回血（不使用 `ball_temp_mult` 承載負號；落入底部時觸發扣分／回血並從頂部重生）
   - `core_ball`（爐心彈）：`10`
 - **彈珠分裂通用規範**：
-  - 分裂當下，直接將母球當下已累積之 `ball_base` 除以 `2`（**直接改寫子球 `ball_base`，不走 `ball_temp_mult`**），且質量 `mass` 除以 `2`；分裂後各子球後續的碰撞加分獨立運算。
+  - 分裂當下，直接將母球當下已累積之乘算前基值（`ball_base_raw + ball_flight_add`）除以 `2`（**直接改寫子球基值，不改寫 `ball_mult` 或 `ball_temp_mult`**），且質量 `mass` 除以 `2`；分裂後各子球後續的碰撞加分獨立運算。
   - **計數繼承規則**：子球**完整繼承**母球既有的一般碰撞次數（供碰撞次數加乘類卡牌讀取），但「分裂階層／再次觸發分裂判定」由子球各自獨立計算。
   - **防同幀二次爆裂**：分裂生成瞬間，兩顆子球之間須配置極短的**互碰免疫時間**（如 `0.06s`）與**微幅對稱張角**，避免同幀互撞引發穿透或二次爆裂。
   - **活躍球數達上限處理**：觸發分裂但場上活躍球數已達 `max_active_balls = 60`（見 §3.2）時，**不放棄分裂**；超出上限之子球改**排進頂部佇列稍後依序釋放**。
 
 ### 8.2 倍率參數與動態計算
+- **槽位加值與靜態倍率 (`slot_add` & `slot_mult`)**：每個五行化合槽（大槽 `group = 0..4`）各自維護累計加值 `slot_add[group]`（包含五行藥水 `slot_potion_bonus[group]` 與條件永久加槽值卡牌）與特定槽倍率 `slot_mult[group]`（預設 `1.0`），採**先加後乘**並預先顯示於盤面槽值。
 - **Combo 倍率**：`combo_mult = Math.pow(combo_base, slot_combo - 1)`（預設 `combo_base = 1.1`）。
 - **波次倍率**：`wave_mult = Math.pow(wave_base, wave - 1)`（預設 `wave_base = 1.1`，僅 Phase 3 生效）。
 - **機台倍率 (`machine_mult`)**：預設 `1.0`，支援局內即時動態增減，於每顆彈珠落袋當下讀取最新值參與運算。
+- **條件終端乘區 (`final_card_mult`)**：預設 `1.0`，預留供落槽當下依條件觸發之卡槽煉金卡（非歸屬特定槽／特定珠之獨立結算倍率）於終端乘區疊乘。
 - **高級鍊成狂熱槽分倍率 (`high_fever_slot_mult`)**：未覺醒為 `1.0`，覺醒後為 `2.0`（套用於底部化合槽槽分最後乘區，乘後底部槽分文字呈現金光效果；並同步作用於標記 `scales_with_high_fever: true` 之額外 Bonus；與機率倍率 `high_fever_prob_mult` 獨立分開）。
 - **單球臨時倍率 (`ball_temp_mult`)**：預設 `1.0`，由該顆彈珠本體狀態或飛行中觸發的單體效果決定。
 
-### 8.3 底部有效槽分與單珠即時入袋公式
-- **底部有效槽分 (`effective_slot_value`)**（先加後乘）：
-  - `slot_potion_bonus[group]`：該 1/5 五行化合槽（大槽）累計之五行藥水加值（由左至右 `group 0..4` 依序對應 **土／金／水／木／火化合槽** 與對應藥水，每瓶 `+1`；該大槽分割為兩半槽時左右兩小化合槽皆完整享有此加值，且於該大槽範圍底部呈現強化視覺標記）。
-  - **Phase 1 ＆ Phase 2**：`effective_slot_value = base_slot_value + slot_potion_bonus[group]`
-  - **Phase 3（鍊成狂熱）**：`effective_slot_value = (base_slot_value + slot_potion_bonus[group]) * high_fever_slot_mult`（覺醒時底部槽分文字帶金光呈現）。
-- **獨立正負號欄位 `score_sign` 與最低 `±1` 保底**：
-  - 於 `scoreBall()` 結算最末端新增獨立欄位 **`score_sign`**（一般球種預設 `1`，`forbidden_stone` 固定 **`-1`**），**不使用 `ball_temp_mult`** 承載負號。
-  - 一般正分與 `forbidden_stone` 均先以正數累計並取整保底 `1`，再於最末端乘上 `score_sign`：`score = score_sign * Math.max(1, Math.round(...))`（一般球種最低 `+1` 分；`forbidden_stone` 照常套用 `slot_combo` 與 `slot_potion_bonus`，最低 `-1` 分；尾關 Boss 轉化為傷害或回血時再依 §6.2 對稱公式乘以裝甲倍率 `0.8×`［1 層］或 `0.5×`［2 層］並保底 `±1`）。
+### 8.3 底部有效槽分與單珠即時入袋公式（嚴格先加後乘・三波乘區結構）
+- **區塊 A — 底部有效槽分 (`effective_slot_value`，預先算好並顯示於盤面槽口）**：
+  - `slot_add[group]`：該 1/5 五行化合槽（大槽 `group = 0..4`，土／金／水／木／火）之五行藥水與卡牌永久槽加值（分割為兩半槽時左右兩小化合槽皆完整享有此加值，並於底部第 1 排呈現強化數值）。
+  - `slot_mult[group]`：針對該特定槽提供之額外倍率（預設 `1.0`，預先乘於槽值顯示）。
+  - **Phase 1 ＆ Phase 2**：`effective_slot_value = (base_slot_value + slot_add[group]) * slot_mult[group]`
+  - **Phase 3（鍊成狂熱）**：`effective_slot_value = (base_slot_value + slot_add[group]) * slot_mult[group] * high_fever_slot_mult`（覺醒時底部槽分文字帶金光呈現）。
+  - **Wave 1 槽分乘區值**：`V1 = effective_slot_value * combo_mult * [wave_mult]`（`wave_mult` 僅 Phase 3 生效）。
+- **區塊 B — 有效單球分 (`effective_ball`，嚴格先加後乘）**：
+  - `effective_ball = ((ball_base_raw + ball_flight_add) * ball_mult(kind)) * ball_temp_mult`
+  - **Wave 2 珠分乘區值**：`V2 = V1 * effective_ball`
+- **區塊 C — 終端全局乘區、獨立正負號 `score_sign` 與最低 `±1` 保底**：
+  - `final_mult = machine_mult * final_card_mult`
+  - 於 `scoreBall()` 結算最末端乘以獨立正負號欄位 **`score_sign`**（一般球種預設 `1`，`forbidden_stone` 固定 **`-1`**），**不使用 `ball_temp_mult`** 承載負號。
+  - **統一單珠結算公式**：
+    `score = score_sign * Math.max(1, Math.round(V2 * final_mult))`
+    展開等價於：
+    `score = score_sign * Math.max(1, Math.round(effective_slot_value * combo_mult * [wave_mult] * effective_ball * machine_mult * final_card_mult))`
   - **歸零槽優先例外**：`無效鍊成 (null_alchemy)` 歸零槽判定**優先於保底與裝甲減傷**，強制得 `0` 分（負分與 Boss 溢補回血一併歸零，禁忌石仍從頂部重生，見 §4）。
-- **Phase 1（投料）＆ Phase 2（催化）**：
-  `score = score_sign * Math.max(1, Math.round(ball_base * effective_slot_value * combo_mult * machine_mult * ball_temp_mult))`
-- **Phase 3（鍊成狂熱）**：
-  `score = score_sign * Math.max(1, Math.round(core_ball_base * effective_slot_value * combo_mult * wave_mult * machine_mult * ball_temp_mult))`
+- **區塊 D — Boss 受擊端對稱裝甲減傷**：
+  - 槽口落球演出先完整結算並呈現 `score`；尾關 Boss 關光束命中 Boss 血條瞬間，再依 §6.2 對稱公式乘以裝甲倍率（`0.8×`［1 層］／`0.5×`［2 層］／`1.0×`［破甲］）並保底 `±1`：`boss_delta = Math.sign(score) * Math.max(1, Math.round(Math.abs(score) * armor_mult))`（正值打出對應白條扣血、負值正向溢補回血）。
+  - 大化合槽累計達標 Bonus（§8.6）等獨立額外加分事件採獨立結算浮字，不混入單球三波主公式。
 
 ### 8.4 各槽獨立連擊與斷 Combo (`slot_combo`)
 - 每個獨立化合槽（未分割大槽 1 份，已分割則左右半槽各自獨立；若屬同一**大化合槽**區間則**共用同一份 Combo 計數**）維護 `combo` 與 `timer`（以物理模擬時間 `world.time` 計算）。
@@ -433,9 +445,9 @@ $$\text{最終權重} = \text{基礎權重} \times \text{機台出沒倍率} \ti
 - **Phase 2（催化）**：關閉時間斷 Combo（`timer` 不倒數），允許整個階段內重複累加（例如 Boss 戰一次投入多顆賢者原石）。
 - **Phase 3（鍊成狂熱）**：關閉時間斷 Combo（`timer` 不倒數）；預設每波**不重置**各槽 Combo（預留設定參數 `reset_combo_each_wave = false` 供後續調整或卡牌覆寫）。
 
-### 8.5 計分資訊顯示與落槽跳分回饋（介面細規見 [docs/ui_layout.md](docs/ui_layout.md)）
-- 基礎分儀表條僅反映機台靜態基準（`投料彈分`［預設鉛彈，隨投料彈替換卡切圖示］、`賢者原石分`、`爐心彈分`、`機台倍率`），**單顆彈珠飛行途中的臨時加減分與狀態倍率不更動儀表條**；`machine_mult` 僅於此處顯示，不於頂部 HUD 重複。
-- 彈珠入袋時於槽口上方跳出最終結算浮字，並可附加顯示該槽 Combo 數或以顏色／字級漸層呈現 Combo 強度（Boss 戰中跳分後轉化為向上飛射的傷害攻擊動畫，見 §6.2）。
+### 8.5 計分資訊顯示與落槽跳分回饋（介面細規見 [docs/ui_layout.md](docs/ui_layout.md)，動態與字級細規見 [docs/motion_and_feedback.md](docs/motion_and_feedback.md)）
+- 基礎分儀表條預先顯示各彈種經「先加後乘」後之機台靜態基準（`投料彈分`［預設鉛彈，隨投料彈替換卡切圖示］、`賢者原石分`、`爐心彈分`、`機台倍率`），**單顆彈珠飛行途中的臨時加減分與狀態倍率不更動儀表條**；`machine_mult` 僅於此處顯示，不於頂部 HUD 重複。
+- 彈珠入袋時於槽口上方依**三波乘區（最多跳兩下）**跳出結算浮字並同步觸發底部對應儀表格彈跳（詳細時序、對數字級曲線、延遲白條與 Boss 瞄準白條中點打擊規則見 [docs/motion_and_feedback.md](docs/motion_and_feedback.md) §3～§4）。
 
 ### 8.6 底部五行化合槽（10 半槽模型）、槽分表與大化合槽 (`slots` & `compound_slot`)
 - **統一 5 大槽 × 2 半槽（`0..9`）化合槽模型**：

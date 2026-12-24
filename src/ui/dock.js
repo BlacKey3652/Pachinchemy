@@ -3,6 +3,7 @@
  * + 1:1 finger-tracking vertical cabinet drawer drag with anti-stick guards and auto-pause threshold.
  */
 import { TUNING } from '../rules/tuning.js';
+import { getShownBallBase } from '../rules/scoring.js';
 import { BOARD_VIEW } from '../render/board-painter.js';
 
 export function createDockController({
@@ -31,6 +32,40 @@ export function createDockController({
   const gaugeStone = document.getElementById('gaugeStone');
   const gaugeCore = document.getElementById('gaugeCore');
   const gaugeMult = document.getElementById('gaugeMult');
+  const gaugePillLead = document.getElementById('gaugePillLead');
+  const gaugePillStone = document.getElementById('gaugePillStone');
+  const gaugePillCore = document.getElementById('gaugePillCore');
+  const gaugePillMult = document.getElementById('gaugePillMult');
+
+  const lastPopTs = new Map();
+  function triggerDockPop(el, goldTint = false) {
+    if (!el) return;
+    const now = performance.now();
+    const prev = lastPopTs.get(el) || 0;
+    if (now - prev < 110) return;
+    lastPopTs.set(el, now);
+    el.classList.remove('dock-pop', 'dock-pop-gold');
+    void el.offsetWidth;
+    el.classList.add(goldTint ? 'dock-pop-gold' : 'dock-pop');
+  }
+
+  function pulseWuxing(group) {
+    const el = rowElementsInner.querySelector(`.el-counter[data-g="${group}"]`);
+    triggerDockPop(el, false);
+  }
+
+  function pulseGauge(kind) {
+    if (kind === 'gold') triggerDockPop(gaugePillLead, true);
+    else if (kind === 'lead') triggerDockPop(gaugePillLead, false);
+    else if (kind === 'red_stone' || kind === 'forbidden_stone') triggerDockPop(gaugePillStone, false);
+    else if (kind === 'core') triggerDockPop(gaugePillCore, false);
+    else if (kind === 'mult') triggerDockPop(gaugePillMult, false);
+  }
+
+  function pulseCardSlot(index) {
+    const el = rowCards.children[index];
+    if (el) triggerDockPop(el, false);
+  }
 
   const walletGold = document.getElementById('walletGold');
   const walletStone = document.getElementById('walletStone');
@@ -199,11 +234,14 @@ export function createDockController({
 
     const params = stageState?.params ?? {
       base: TUNING.BASE_SCORES,
+      ballAdd: { lead: 0, gold: 0, red_stone: 0, core: 0, forbidden_stone: 0 },
+      ballMult: { lead: 1, gold: 1, red_stone: 1, core: 1, forbidden_stone: 1 },
       machineMult: TUNING.MACHINE_MULT
     };
-    gaugeLead.textContent = String(params.base.lead);
-    gaugeStone.textContent = String(params.base.red_stone);
-    gaugeCore.textContent = String(params.base.core);
+    const fmtBase = (v) => (Number.isInteger(v) ? String(v) : Number(v.toFixed(1)).toString());
+    gaugeLead.textContent = fmtBase(getShownBallBase('lead', params));
+    gaugeStone.textContent = fmtBase(getShownBallBase('red_stone', params));
+    gaugeCore.textContent = fmtBase(getShownBallBase('core', params));
     gaugeMult.textContent = `×${Number(params.machineMult).toFixed(1)}`;
 
     syncWallet(true);
@@ -344,6 +382,9 @@ export function createDockController({
     update,
     syncWallet,
     resetWalletBaseline,
+    pulseWuxing,
+    pulseGauge,
+    pulseCardSlot,
     alignPocketsAndPlunger,
     measureCardSize,
     syncDrawerPosition,

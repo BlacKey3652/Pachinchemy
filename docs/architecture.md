@@ -1,6 +1,6 @@
-# Pachinchemy 架構設計（v0.2）
+# Pachinchemy 架構設計（v0.3）
 
-依據：[core_rules.md](../core_rules.md)（規格 v14）、[ui_layout.md](ui_layout.md)（介面佈局 v1.3）加上 [reference/](../reference/README.md)（原站「黑洞沼澤 RUSH」的完整原始碼）。
+依據：[core_rules.md](../core_rules.md)（規格 v15）、[ui_layout.md](ui_layout.md)（介面佈局 v1.4）、[motion_and_feedback.md](motion_and_feedback.md)（動態演出與回饋 v1.0）加上 [reference/](../reference/README.md)（原站「黑洞沼澤 RUSH」的完整原始碼）。
 定位：`reference/` 只讀，用來看架構和機制的做法。新專案在 `src/` 重寫。
 
 ---
@@ -42,9 +42,9 @@ Audio / Net    WebAudio、錢包、大廳                    可整個拔掉（�
 
 ```
 Pachinchemy/
-  core_rules.md           規格（v14）
+  core_rules.md           規格（v15）
   data/cards.json         全品類卡牌／消耗品／定價／配方／標籤池單一資料源（Schema v3）
-  docs/                   設計文件（ui_layout.md v1.3、architecture.md v0.2、feedback.md）
+  docs/                   設計文件（ui_layout.md v1.4、motion_and_feedback.md v1.0、architecture.md v0.3、feedback.md）
   reference/              原站，唯讀
   src/
     engine/               純模擬，不碰 DOM
@@ -75,7 +75,7 @@ Pachinchemy/
       hooks.js              18 個事件鉤子匯流排與滾動紀錄
       registry.js           卡牌註冊與卡槽工廠（後續接載 data/cards.json 與效果模組）
     ui/                   DOM
-      hud.js  status-bar.js  dock.js  launch-control.js  shop-view.js  overlays.js  haptics.js
+      hud.js  status-bar.js  dock.js  launch-control.js  shop-view.js  overlays.js  haptics.js  icons.js  number-roller.js
     render/               Canvas 繪製，只讀狀態
       board-painter.js  effects.js
     audio/
@@ -125,7 +125,7 @@ Pachinchemy/
 | `onElementActivate` / `onElementExpire` / `onResonanceTrigger` | `rules/elements` 偵測到元素釘擊中點亮／刷新（含 `isNew`）、計時歸零、四元素同時點亮（含 `furnaceOpen`） |
 | `onFurnaceEnter` | `hole` |
 | `onValveOpen` / `onValvePass` | `valveOpen`（含 `impact`、`impulse`） / `hole` 且 `viaValve = true` |
-| `onBallSplit` | `split`（母球分裂為兩子球，`ball_base/2`、`mass/2`，附極短互碰免疫） |
+| `onBallSplit` | `split`（母球分裂為兩子球，`(ball_base_raw + ball_flight_add)/2`、`mass/2`，附極短互碰免疫） |
 | `onSlotScore` | `score`（對應 10 半槽索引 `0..9` 與所屬大槽） |
 | `onBurstHit` | `score` 落入 `burst_slot`（即時觸發保險絲損耗）；終局機台（`scrap_slot`）改於波次結算且下波可用球數歸 `0` 時觸發 |
 | `onCatalystEnd` | `rules/stage` 於催化階段落定時發出 |
@@ -133,27 +133,40 @@ Pachinchemy/
 | `onBossBreak` | Boss 鎖血解除（Phase 2 破甲歸 `0` 或進入 Phase 3） |
 | `onStageClear` | 本關進入結算並完成判定時發出 |
 
-### 計分管線（對應 core_rules §6.2 & §8，逐顆即時結算）
+### 計分管線（對應 core_rules §6.2 & §8，嚴格先加後乘・逐顆即時結算）
 
-沒有「整關結束才算 Base × Mult」這一步。每顆球落袋（`score` 事件）當下就算一次：
+沒有「整關結束才算 Base × Mult」這一步。每顆球落袋（`score` 事件）當下就算一次，輸出三波拆解供 [motion_and_feedback.md](motion_and_feedback.md) §3 演出：
 
 ```js
-// rules/scoring.js — 純函式
+// rules/scoring.js — 純函式（嚴格先加後乘）
 function scoreBall(ball, slot, ctx) {
-  if (slot.isNullAlchemy) return 0;           // 歸零槽優先於一切保底與裝甲減傷
-  const p = ctx.params;                       // 卡牌可改寫的參數表
-  const combo = Math.pow(p.comboBase, ctx.slotCombo[slot.comboKey] - 1);
-  const slotPotion = ctx.slotPotionBonus[slot.group] || 0;
-  const effSlot = (slot.value + slotPotion) * (ctx.phase === 'fever' ? ctx.highFeverSlotMult : 1);
+  if (slot.isNullAlchemy) return 0; // 歸零槽優先於一切保底與裝甲減傷
+  const p = ctx.params;             // 卡牌可改寫的參數表（含 slotAdd/slotMult/ballAdd/ballMult/machineMult）
+  // 區塊 A（Wave 1）：槽分先加後乘 × combo × wave
+  const slotAdd = (ctx.slotPotionBonus[slot.group] || 0) + (p.slotAdd?.[slot.group] || 0);
+  const slotMult = p.slotMult?.[slot.group] ?? 1.0;
+  const highFever = ctx.phase === 'fever' ? ctx.highFeverSlotMult : 1.0;
+  const effSlot = (slot.value + slotAdd) * slotMult * highFever;
+  const comboMult = Math.pow(p.comboBase, ctx.slotCombo[slot.comboKey] - 1);
+  const waveMult = ctx.phase === 'fever' ? Math.pow(p.waveBase, ctx.wave - 1) : 1.0;
+  const wave1Val = effSlot * comboMult * waveMult;
+
+  // 區塊 B（Wave 2）：單球嚴格先加後乘（靜態加值＋飛行中加分，先加再乘 ballMult 與 ball.tempMult）
+  const ballMult = p.ballMult?.[ball.kind] ?? 1.0;
+  const rawBase = ball.kind === 'core'
+    ? (p.base.core + (p.ballAdd?.core || 0) + (ball.flightAdd || 0))
+    : ((ball.baseRaw ?? ball.base) + (ball.flightAdd || 0));
+  const effBall = (rawBase * ballMult) * (ball.tempMult ?? 1.0);
+  const wave2Val = wave1Val * effBall;
+
+  // 區塊 C（Wave 3）：終端全局乘區 × 獨立 score_sign
+  const finalCardMult = ctx.finalCardMult ?? 1.0;
   const sign = ball.kind === 'forbidden_stone' ? -1 : 1; // 獨立 score_sign，不借用 ball_temp_mult
-  let mag = (ball.kind === 'core' ? p.base.core : ball.base)
-          * effSlot * combo * p.machineMult * ball.tempMult;
-  if (ctx.phase === 'fever')                  // Phase 3 場上只有爐心彈
-    mag *= Math.pow(p.waveBase, ctx.wave - 1);
-  return sign * Math.max(1, Math.round(mag)); // 正分保底 +1、禁忌石保底 -1
+  const mag = wave2Val * p.machineMult * finalCardMult;
+  return sign * Math.max(1, Math.round(mag));            // 正分保底 +1、禁忌石保底 -1
 }
 
-// Boss 裝甲對稱減傷（同樣作用於禁忌賢者石回血；null_alchemy 已先回傳 0）
+// 區塊 D：Boss 裝甲對稱減傷（於光束命中血條時結算；同樣作用於禁忌賢者石回血；null_alchemy 已先回傳 0）
 function mitigateBossDelta(delta, armorMult) {
   if (delta === 0) return 0;
   return Math.sign(delta) * Math.max(1, Math.round(Math.abs(delta) * armorMult));
@@ -161,27 +174,27 @@ function mitigateBossDelta(delta, armorMult) {
 ```
 
 資料位置：
-- `ball.base`：**發射時**從 `params.base[kind]` 複製（`forbidden_stone` 存正數 `5`，碰撞／齒輪加分照常以正數累加），飛行途中可被碰撞或卡牌改寫（`onPinHit` 等鉤子可 `ball.base += …`）。
+- `ball.baseRaw` / `ball.flightAdd`：**發射時**複製乘算前原始基值（`init_base + ball_add`；`forbidden_stone` 存正數 `5`），飛行途中碰撞／齒輪加分累計於 `ball.flightAdd`，落袋時統一與 `ballMult` 執行**嚴格先加後乘**（分裂時直接切半 `baseRaw + flightAdd`）。
+- 底部第 2 排顯示值：`shown_ball_base(k) = (init_base(k) + ball_add(k)) * ball_mult(k)`；金彈動態鎖定為 `(shown_lead_base * 2 + ball_add.gold) * ball_mult.gold`。
 - `score_sign`：獨立正負號欄位（預設 `1`，`forbidden_stone` 固定 `-1`），於結算最末端乘入，**不使用 `ball_temp_mult`** 承載負號。
-- `params.base.gold` 不單獨存，讀取時算 `params.base.lead * 2`（「動態鎖定」）。
-- `params.machineMult`：落袋當下才讀，所以卡牌中途加減立刻生效。
+- `params.machineMult` 與 `finalCardMult`：落袋當下即時讀取，支援局內動態加減與條件卡槽觸發。
 - `ball.tempMult`：只掛在該顆球上，球消失即丟棄。
 - `slotCombo[i] = { combo, timer }`：放在 `rules/combo.js`，每槽一份。
   - Phase 1：用**模擬時間**（`world.time`）判斷逾時 `combo_timeout = 1.0`，不用 `setTimeout`，這樣暫停、快轉、重播都一致。
-  - 進入 Phase 2 時所有槽歸零。
+  - 進入 Phase 2 與進入 Phase 3 時所有槽歸零。
   - Phase 2：不倒數，允許整個階段累加（賢者原石有數量上限，天然限制長度）。
   - Phase 3：不倒數；`reset_combo_each_wave` **預設為 `false`**（每波保留 Combo，為 `true` 時才於 `onWaveStart` 清零）。
 
-`onSlotScore` 事件的 payload 帶完整拆解 `{ ball, slot, combo, comboMult, waveMult, machineMult, tempMult, scoreSign, highFever, score }`，浮字與卡牌都只讀它。
+`onSlotScore` 事件的 payload 帶完整三波拆解 `{ ball, slot, slotAdd, slotMult, effSlot, combo, comboMult, waveMult, wave1Val, effBall, wave2Val, machineMult, finalCardMult, tempMult, scoreSign, highFever, score }`，浮字三波演出與卡牌都只讀它。
 
 ### 決定性鎖定、中離回歸與全階段 Skip 架構
 - **獨立 `P1` 開頭鎖定快照**：`P0 → P1` 放手發射時序列化鎖定起始狀態（卡序、發射力道、亂數種子，以及尾關 `P2` 額外投入之庫存賢者之石數），供中離回歸還原凍結態（拉桿預拉鎖定＋共用機台變暗遮罩＋純圖示 `⏸`）並點擊續播（排除右上 `☰` 熱區），與 `逆時發條`（退回 `P0` 頭新開商店、保留資源與損毀、重置當關分數／Boss 血量與裝甲、推進新種子 `stage-${idx}-retry-${n}` 並重抽封印）嚴格解耦。
 - **全階段 Skip（`P1～P3`）**：滿足本關全部過關條件即可觸發（禁忌賢者石生效時僅限 `P3`）。按下後立即鎖閉底層觸控（`pointer-events: none`），複製一份當下狀態於記憶體中無頭跑完至最終結算（含保險絲損毀註記），背景同步以純球體 `8×`（暫定）模擬動畫播放至結算視窗淡入完成（排除會觸發暫停之演出過場，關閉音效／震動／浮字，並設單幀 `dt`／substeps 上限保護）。
-- **真實搖台預留**：未來唯一允許手動突破決定性限制的特殊例外，規劃於 `engine/world.js` 與 `collide.js` 注入剛體接觸表面速度向量（不破壞未搖台場次之決定性）。
+- **真實搖台預留**：未來唯一允許手動突破決定性限制的特殊例外，於 `engine/world.js` 與 `collide.js` 採雙層物理傳遞（剛體接觸表面強推力＋輕量方向性全局慣性脈衝，不破壞未搖台場次之決定性）。
 
-UI（詳細佈局、比例、轉場與防呆規範見 [ui_layout.md](ui_layout.md) v1.3）：
-- `ui/hud.js`、`ui/status-bar.js`、`ui/dock.js`、`ui/launch-control.js`、`ui/shop-view.js`、`ui/overlays.js`、`ui/haptics.js`：實作頂欄雙態（戰況 ↔ 圓弧地圖）、機台狀態／極細條與下方純圖示提示區（`3x`/`⏸`/`⏭`）、統一懸浮拉桿鈕、底部四排整合區（三貨幣列購買固定／遊戲跟隨）、共用機台變暗遮罩與垂直一體抽屜。只讀 `params` 與狀態快照，不直接改寫規則。
-- `render/effects.js`：負責落槽跳分浮字、Boss 浮字發射 3 級傷害光束動畫與盤面特效。
+UI 與動態回饋（佈局規範見 [ui_layout.md](ui_layout.md) v1.4；動態、字級與音效／震動規範見 [motion_and_feedback.md](motion_and_feedback.md) v1.0）：
+- `ui/hud.js`、`ui/status-bar.js`、`ui/dock.js`、`ui/launch-control.js`、`ui/shop-view.js`、`ui/overlays.js`、`ui/haptics.js`、`ui/icons.js`、`ui/number-roller.js`：實作頂欄雙態（戰況 ↔ 圓弧地圖）、低耗數值滾動與扣血／扣分延遲白條、機台狀態／極細條與下方純圖示提示區（`3x`/`⏸`/`⏭`）、統一懸浮拉桿鈕、底部四排整合區與觸發彈跳、共用機台變暗遮罩與垂直一體抽屜。只讀 `params` 與狀態快照，不直接改寫規則。
+- `render/effects.js`：負責落槽三波乘區跳分浮字（對數字級曲線）、Boss 定格數字發射 3 級弧線光束（瞄準預計白條中點）與盤面特效（漩渦光束吸入、元素釘放射）。
 
 ---
 

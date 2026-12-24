@@ -431,8 +431,9 @@ export function createBoardPainter(canvas, board) {
         const isNull = Boolean(half?.isNullAlchemy);
         const isBurst = Boolean(half?.isBurst && !isNull);
         const baseVal = half?.baseValue ?? [1, 2, 5, 2, 1][g];
-        const bonus = stageState?.slotPotionBonus?.[g] || 0;
-        const dispVal = isNull ? 0 : (baseVal + bonus) * (isHigh ? 2 : 1);
+        const bonus = (stageState?.slotPotionBonus?.[g] || 0) + (stageState?.params?.slotAdd?.[g] || 0);
+        const sMult = stageState?.params?.slotMult?.[g] ?? 1;
+        const dispVal = isNull ? 0 : Math.round((baseVal + bonus) * sMult * (isHigh ? 2 : 1));
 
         c.save();
         if (isBurst) {
@@ -494,8 +495,9 @@ export function createBoardPainter(canvas, board) {
           const isNull = Boolean(half?.isNullAlchemy);
           const isBurst = Boolean(half?.isBurst && !isNull);
           const baseVal = half?.baseValue ?? 1;
-          const bonus = stageState?.slotPotionBonus?.[g] || 0;
-          const dispVal = isNull ? 0 : (baseVal + bonus) * (isHigh ? 2 : 1);
+          const bonus = (stageState?.slotPotionBonus?.[g] || 0) + (stageState?.params?.slotAdd?.[g] || 0);
+          const sMult = stageState?.params?.slotMult?.[g] ?? 1;
+          const dispVal = isNull ? 0 : Math.round((baseVal + bonus) * sMult * (isHigh ? 2 : 1));
 
           c.save();
           if (isBurst) {

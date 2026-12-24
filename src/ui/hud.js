@@ -3,6 +3,7 @@
  * + armored Boss percentage HP bar + long-press modifier inspection.
  */
 import { SVG_TARGET, SVG_BLOOD_DROP, SVG_CROSSHAIR_HOME, SVG_BACK_ARROW } from './icons.js';
+import { createNumberRoller } from './number-roller.js';
 
 export function createHudController({
   run,
@@ -15,6 +16,7 @@ export function createHudController({
   const scoreNowEl = document.getElementById('scoreNow');
   const anteTextEl = document.getElementById('anteText');
   const hpTrackEl = document.getElementById('hpTrack');
+  const hpDrainTrailEl = document.getElementById('hpDrainTrail');
   const hpFillEl = document.getElementById('hpFill');
   const leftBtn = document.getElementById('btnHudLeft');
   const arcStage = document.getElementById('arcStage');
@@ -36,9 +38,69 @@ export function createHudController({
   let arcRawFocus = 0;
   let arcDraggingMoved = false;
 
-  // Visual Boss HP lags slightly behind logical Boss HP until upward energy beams hit.
+  // Visual Boss HP & Normal Score lag cleanly behind logic until cascades/beams land.
   let visualBossHp = null;
   let visualBossMaxHp = null;
+  let projectedBossHp = null;
+  let visualNormalScore = 0;
+
+  // Damage/drain trail state (FB-033)
+  let barPct = 0;
+  let trailPct = 0;
+  let drainDelay = 0;
+  let lastWasBossCombat = false;
+  let lastFocusedTargetIdx = -1;
+
+  // Low-cost generic numeric rollers (FB-032)
+  const scoreRoller = createNumberRoller({
+    initial: 0,
+    duration: 0.26,
+    onRender: (txt) => { scoreNowEl.textContent = txt; }
+  });
+  const targetRoller = createNumberRoller({
+    initial: 120,
+    duration: 0.24,
+    onRender: (txt) => { scoreTargetEl.textContent = txt; }
+  });
+  const bossRemRoller = createNumberRoller({
+    initial: 0,
+    duration: 0.32,
+    onRender: (txt) => { if (bossHpRemEl) bossHpRemEl.textContent = txt; }
+  });
+
+  function applyBarPercent(nextPct, immediateDrop = false) {
+    const clamped = Math.max(0, Math.min(100, Number.isFinite(nextPct) ? nextPct : 0));
+    const isDrop = clamped < barPct - 0.05;
+    if (isDrop && immediateDrop) {
+      trailPct = Math.max(trailPct, barPct);
+      drainDelay = 0.32;
+      hpFillEl.classList.add('no-transition');
+      hpFillEl.style.width = `${clamped.toFixed(2)}%`;
+      void hpFillEl.offsetWidth;
+      hpFillEl.classList.remove('no-transition');
+      if (hpDrainTrailEl) hpDrainTrailEl.style.width = `${trailPct.toFixed(2)}%`;
+    } else {
+      if (clamped >= barPct) {
+        trailPct = clamped;
+        drainDelay = 0;
+        if (hpDrainTrailEl) hpDrainTrailEl.style.width = `${trailPct.toFixed(2)}%`;
+      }
+      hpFillEl.style.width = `${clamped.toFixed(2)}%`;
+    }
+    barPct = clamped;
+  }
+
+  function resetBarImmediate(pct) {
+    const clamped = Math.max(0, Math.min(100, Number.isFinite(pct) ? pct : 0));
+    barPct = clamped;
+    trailPct = clamped;
+    drainDelay = 0;
+    hpFillEl.classList.add('no-transition');
+    hpFillEl.style.width = `${clamped.toFixed(2)}%`;
+    if (hpDrainTrailEl) hpDrainTrailEl.style.width = `${clamped.toFixed(2)}%`;
+    void hpFillEl.offsetWidth;
+    hpFillEl.classList.remove('no-transition');
+  }
 
   function initNodes() {
     arcNodesEl.innerHTML = '';
@@ -175,11 +237,29 @@ export function createHudController({
     if (s.type === 'boss') {
       const maxHp = (isBossCombat && snap?.boss) ? (visualBossMaxHp !== null ? visualBossMaxHp : snap.boss.maxHp) : s.target;
       const rem = (isBossCombat && snap?.boss) ? (visualBossHp !== null ? visualBossHp : snap.boss.hp) : maxHp;
-      if (bossHpRemEl) bossHpRemEl.textContent = Math.max(0, Math.round(rem)).toLocaleString();
-      scoreTargetEl.textContent = maxHp.toLocaleString();
+      if (isBossCombat && snap?.boss) {
+        if (!lastWasBossCombat) {
+          // Switching from Arc Map -> Boss Combat: roll remaining HP upward from ~35% of remaining HP (FB-032)
+          const startFrom = Math.round(Math.max(0, rem) * 0.35);
+          bossRemRoller.setTarget(Math.max(0, Math.round(rem)), { startFrom, duration: 0.34 });
+        } else {
+          bossRemRoller.setTarget(Math.max(0, Math.round(rem)), { duration: 0.24 });
+        }
+      }
+      if (focusedIdx !== lastFocusedTargetIdx) {
+        targetRoller.setTarget(maxHp, { duration: 0.24 });
+      } else {
+        targetRoller.setTarget(maxHp, { duration: 0.18 });
+      }
     } else {
-      scoreTargetEl.textContent = s.target.toLocaleString();
+      if (focusedIdx !== lastFocusedTargetIdx) {
+        targetRoller.setTarget(s.target, { duration: 0.24 });
+      } else {
+        targetRoller.setTarget(s.target, { duration: 0.18 });
+      }
     }
+    lastFocusedTargetIdx = focusedIdx;
+    lastWasBossCombat = isBossCombat && Boolean(snap?.boss);
 
     rightTargetVal.classList.toggle('show-boss-rem', isBossCombat && Boolean(snap?.boss));
     rightTargetVal.classList.toggle('is-boss', s.type === 'boss');
@@ -219,7 +299,15 @@ export function createHudController({
     hud.classList.toggle('boss-fever', bossCombat && isFever);
 
     anteTextEl.textContent = isBoss ? (currStage.bossName || '黃銅鍋爐偶') : currStage.code;
-    scoreNowEl.textContent = (snap?.score ?? 0).toLocaleString();
+    if (!isBoss) {
+      const targetScore = snap?.phase === 'ready' ? (snap?.score ?? 0) : visualNormalScore;
+      if (snap?.phase === 'ready') {
+        visualNormalScore = targetScore;
+        scoreRoller.snap(targetScore);
+      } else {
+        scoreRoller.setTarget(targetScore, { duration: 0.24 });
+      }
+    }
 
     hpTrackEl.classList.toggle('is-boss', isBoss);
     hpTrackEl.classList.toggle('boss-armored', isBoss && armor === 1);
@@ -230,12 +318,12 @@ export function createHudController({
       const rem = visualBossHp !== null ? visualBossHp : snap.boss.hp;
       const maxHp = visualBossMaxHp !== null ? visualBossMaxHp : snap.boss.maxHp;
       const pct = maxHp > 0 ? Math.max(0, Math.min(100, (rem / maxHp) * 100)) : 0;
-      hpFillEl.style.width = `${pct.toFixed(1)}%`;
+      applyBarPercent(pct, false);
     } else {
       const pct = currStage.target > 0
-        ? Math.max(0, Math.min(100, ((snap?.score ?? 0) / currStage.target) * 100))
+        ? Math.max(0, Math.min(100, (visualNormalScore / currStage.target) * 100))
         : 0;
-      hpFillEl.style.width = `${pct.toFixed(1)}%`;
+      applyBarPercent(pct, false);
     }
 
     layoutArcMap(true);
@@ -244,7 +332,59 @@ export function createHudController({
   function syncBossVisualHp(hp, maxHp) {
     visualBossHp = hp;
     visualBossMaxHp = maxHp;
+    projectedBossHp = hp;
+    bossRemRoller.snap(Math.max(0, Math.round(hp)));
+    const pct = maxHp > 0 ? Math.max(0, Math.min(100, (hp / maxHp) * 100)) : 0;
+    resetBarImmediate(pct);
     update();
+  }
+
+  function syncNormalVisualScore(score) {
+    visualNormalScore = Number.isFinite(score) ? score : 0;
+    scoreRoller.snap(visualNormalScore);
+    const currStage = run.getCurrentStage();
+    const pct = currStage.target > 0 ? Math.max(0, Math.min(100, (visualNormalScore / currStage.target) * 100)) : 0;
+    resetBarImmediate(pct);
+    update();
+  }
+
+  function applyVisualScoreDelta(delta) {
+    const snap = getStageSnapshot?.();
+    if (!snap || snap.isBoss) return;
+    const prev = visualNormalScore;
+    visualNormalScore = Math.max(0, prev + delta);
+    // Keep synced with logical score ceiling if positive
+    if (delta > 0 && snap.score >= visualNormalScore) {
+      // allow visual catchup cleanly
+    }
+    scoreRoller.setTarget(visualNormalScore, { duration: 0.24 });
+    const currStage = run.getCurrentStage();
+    const nextPct = currStage.target > 0
+      ? Math.max(0, Math.min(100, (visualNormalScore / currStage.target) * 100))
+      : 0;
+    // Negative delta (forbidden_stone) exposes white drain trail immediately (FB-033)
+    applyBarPercent(nextPct, delta < 0);
+  }
+
+  /**
+   * Reserves the Boss HP slice for an outgoing beam and returns the exact center ratio
+   * of the white drain segment this beam will carve out (FB-033).
+   */
+  function reserveBossBeamTarget(damage) {
+    const snap = getStageSnapshot?.();
+    if (!snap?.boss) return 0.5;
+    const maxHp = visualBossMaxHp !== null ? visualBossMaxHp : snap.boss.maxHp;
+    if (!maxHp || maxHp <= 0) return 0.5;
+    const curVis = visualBossHp !== null ? visualBossHp : snap.boss.maxHp;
+    if (projectedBossHp === null || projectedBossHp > curVis) {
+      projectedBossHp = curVis;
+    }
+    const minHp = snap.boss.hpLocked ? 1 : 0;
+    const beforeHp = projectedBossHp;
+    const afterHp = Math.max(minHp, beforeHp - Math.max(0, damage));
+    projectedBossHp = afterHp;
+    const midHp = (beforeHp + afterHp) * 0.5;
+    return Math.max(0.03, Math.min(0.97, midHp / maxHp));
   }
 
   function applyVisualBossDamage(dmg, tier = 1) {
@@ -252,13 +392,49 @@ export function createHudController({
     if (!snap?.boss) return;
     if (visualBossHp === null) visualBossHp = snap.boss.maxHp;
     visualBossMaxHp = snap.boss.maxHp;
+
+    if (dmg < 0) {
+      // Forbidden stone heal: linear positive increase, no white drain bar
+      visualBossHp = Math.min(snap.boss.maxHp, visualBossHp + Math.abs(dmg));
+      bossRemRoller.setTarget(Math.max(0, Math.round(visualBossHp)), { duration: 0.24 });
+      const pct = visualBossMaxHp > 0 ? Math.max(0, Math.min(100, (visualBossHp / visualBossMaxHp) * 100)) : 0;
+      applyBarPercent(pct, false);
+      update();
+      return;
+    }
+
     const minHp = snap.boss.hpLocked ? 1 : 0;
     visualBossHp = Math.max(minHp, Math.max(snap.boss.hp, visualBossHp - dmg));
+    if (projectedBossHp !== null && projectedBossHp > visualBossHp) {
+      projectedBossHp = visualBossHp;
+    }
+    bossRemRoller.setTarget(Math.max(0, Math.round(visualBossHp)), { duration: 0.24 });
+    const pct = visualBossMaxHp > 0 ? Math.max(0, Math.min(100, (visualBossHp / visualBossMaxHp) * 100)) : 0;
+    applyBarPercent(pct, true);
+
     hud.classList.remove('hit-shake-1', 'hit-shake-2', 'hit-shake-3');
     void hud.offsetWidth;
     const cls = tier >= 3 ? 'hit-shake-3' : tier === 2 ? 'hit-shake-2' : 'hit-shake-1';
     hud.classList.add(cls);
     update();
+  }
+
+  function tick(dtSec, speedMult = 1) {
+    scoreRoller.update(dtSec, speedMult);
+    targetRoller.update(dtSec, 1);
+    bossRemRoller.update(dtSec, speedMult);
+
+    if (trailPct > barPct + 0.05) {
+      if (drainDelay > 0) {
+        drainDelay = Math.max(0, drainDelay - dtSec * speedMult);
+      } else {
+        // Smooth ease-out drain (~0.36s feel)
+        const rate = 1 - Math.exp(-dtSec * speedMult * 8.2);
+        trailPct += (barPct - trailPct) * rate;
+        if (trailPct - barPct < 0.08) trailPct = barPct;
+        if (hpDrainTrailEl) hpDrainTrailEl.style.width = `${trailPct.toFixed(2)}%`;
+      }
+    }
   }
 
   function setMapOpen(open) {
@@ -285,6 +461,13 @@ export function createHudController({
     mapFocus = run.currentStageIndex;
     visualBossHp = null;
     visualBossMaxHp = null;
+    projectedBossHp = null;
+    visualNormalScore = 0;
+    lastWasBossCombat = false;
+    lastFocusedTargetIdx = -1;
+    scoreRoller.snap(0);
+    targetRoller.snap(run.getCurrentStage().target);
+    resetBarImmediate(0);
     update();
   }
 
@@ -386,11 +569,15 @@ export function createHudController({
 
   return {
     update,
+    tick,
     rebuild,
     setMapOpen,
     isMapOpen: () => hudMapOpen,
     centerOnCurrentStage,
     syncBossVisualHp,
+    syncNormalVisualScore,
+    applyVisualScoreDelta,
+    reserveBossBeamTarget,
     applyVisualBossDamage,
     getBossVisualHpRatio,
     layoutArcMap

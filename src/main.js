@@ -144,10 +144,22 @@ const statusBar = createStatusBarController({ getPhoneDims });
 const effects = createEffects({
   onBossBeamHit: (dmg, tier = 1) => {
     hud.applyVisualBossDamage(dmg, tier);
-    synth.bossHit(tier);
-    if (tier >= 3) haptics.heavy();
-    else if (tier === 2) haptics.tap();
-  }
+    if (dmg > 0) {
+      synth.bossHit(tier);
+      if (tier >= 3) haptics.heavy();
+      else if (tier === 2) haptics.tap();
+    }
+  },
+  onScoreSettle: (delta) => {
+    hud.applyVisualScoreDelta(delta);
+  },
+  onDockPop: (ev) => {
+    if (!ev) return;
+    if (ev.type === 'wuxing') dock.pulseWuxing(ev.group);
+    else if (ev.type === 'gauge') dock.pulseGauge(ev.kind);
+    else if (ev.type === 'card') dock.pulseCardSlot(ev.index);
+  },
+  reserveBossBeamTarget: (dmg) => hud.reserveBossBeamTarget(dmg)
 });
 
 const overlays = createOverlays({
@@ -187,6 +199,7 @@ const overlays = createOverlays({
       }
       effects.clear();
       if (stage.state.boss) hud.syncBossVisualHp(stage.state.boss.hp, stage.state.boss.maxHp);
+      else hud.syncNormalVisualScore(stage.state.score);
       syncUI();
     },
     toggleHighFever() {
@@ -238,6 +251,8 @@ const overlays = createOverlays({
       if (stage.state.boss) {
         stage.state.boss.hp = Math.max(stage.state.boss.hpLocked ? 1 : 0, stage.state.boss.hp - n);
         hud.syncBossVisualHp(stage.state.boss.hp, stage.state.boss.maxHp);
+      } else {
+        hud.applyVisualScoreDelta(n);
       }
       syncUI();
     },
@@ -252,6 +267,7 @@ const overlays = createOverlays({
     addWuxingBonus(group, delta) {
       run.slotPotionBonus[group] = (run.slotPotionBonus[group] || 0) + delta;
       syncUI();
+      dock.pulseWuxing(group);
     },
     addBaseScore(kind, delta) {
       run.baseScoreBonus[kind] = (run.baseScoreBonus[kind] || 0) + delta;
@@ -259,6 +275,7 @@ const overlays = createOverlays({
         stage.params.base[kind] = (stage.params.base[kind] || 0) + delta;
       }
       syncUI();
+      dock.pulseGauge(kind);
     },
     addMachineMult(delta) {
       run.machineMultBonus = Number(((run.machineMultBonus || 0) + delta).toFixed(2));
@@ -266,6 +283,7 @@ const overlays = createOverlays({
         stage.params.machineMult = Number((stage.params.machineMult + delta).toFixed(2));
       }
       syncUI();
+      dock.pulseGauge('mult');
     },
     applyModifier(key) {
       clearP1LockSnapshot();
@@ -445,30 +463,12 @@ function handleVisualEvent(ev) {
               : ev.ballKind === 'core'
                 ? '#ff9d5c'
                 : '#f5efe0';
-      const label = ev.isNullAlchemy ? '0' : `+${ev.score}${ev.combo > 1 ? ` (${ev.combo})` : ''}`;
-      if (stage.state.isBoss && ev.damage > 0) {
-        effects.addBossDamageSequence({
-          x: ev.x,
-          y: ev.y,
-          text: label,
-          color,
-          size: ev.score >= 100 ? 18 : 14,
-          combo: ev.combo,
-          damage: ev.damage,
-          bossMaxHp: stage.state.boss?.maxHp || stage.state.target,
-          highFever: ev.highFever,
-          targetHpRatio: hud.getBossVisualHpRatio()
-        });
-      } else {
-        effects.addScorePopup({
-          x: ev.x,
-          y: ev.y,
-          text: label,
-          color,
-          size: ev.score >= 100 ? 18 : 14,
-          combo: ev.combo
-        });
-      }
+      effects.addSlotScoreCascade({
+        ...ev,
+        color,
+        isBoss: stage.state.isBoss,
+        bossMaxHp: stage.state.boss?.maxHp || stage.state.target
+      });
       if (ev.ballKind === 'gold' && !ev.isNullAlchemy) {
         synth.goldScore(ev.combo);
       } else {
@@ -513,6 +513,7 @@ function handleVisualEvent(ev) {
       }
       synth.stageClear();
       if (stage.state.boss) hud.syncBossVisualHp(stage.state.boss.hp, stage.state.boss.maxHp);
+      else hud.syncNormalVisualScore(stage.state.score);
       syncUI();
       overlays.showSettlement(ev, run.currentStageIndex === 14);
       break;
@@ -550,6 +551,8 @@ function buildStageInstance() {
   });
   if (stage.state.boss) {
     hud.syncBossVisualHp(stage.state.boss.hp, stage.state.boss.maxHp);
+  } else {
+    hud.syncNormalVisualScore(0);
   }
 }
 
@@ -1192,13 +1195,14 @@ function frame(ts) {
   }
 
   const isRunning = run.macroMode === 'play' && !pausedByDrawer && !pausedByCutIn && !resumeFrozen && !overlays.isMenuOpen();
+  const simMult = (fast3x && !nudgeEnabled) ? 3 : 1;
   if (isRunning && stage && stage.state.phase !== 'ready' && stage.state.phase !== 'settle') {
-    const mult = (fast3x && !nudgeEnabled) ? 3 : 1;
-    for (let i = 0; i < mult; i++) {
+    for (let i = 0; i < simMult; i++) {
       stage.tick(rawDt);
     }
-    effects.update(rawDt * mult);
+    effects.update(rawDt * simMult);
     hud.update();
+    hud.tick(rawDt, simMult);
     statusBar.update({
       stageState: stage.state,
       drawerOpen,
@@ -1209,6 +1213,7 @@ function frame(ts) {
     dock.syncWallet(true);
   } else {
     effects.update(rawDt);
+    hud.tick(rawDt, 1);
   }
 
   painter.render({

@@ -1,14 +1,31 @@
 /**
- * Visual effects manager: floating score popups, furnace ripples,
- * burst flash + screen shake, and Boss popup-launched tiered energy beams.
+ * Visual effects manager: 3-wave slot-score cascade popups (log font-size curve),
+ * furnace vortex suction beams, element pin bursts, burst flash + screen shake,
+ * and Boss popup-launched tiered energy beams targeting expected white drain center.
  */
-export function createEffects({ onBossBeamHit = null } = {}) {
+export function computeScoreFontPx(val, wave = 1, stepRatio = 1, isSignFlip = false) {
+  const v = Math.max(1, Math.abs(Number.isFinite(val) ? val : 1));
+  const f = Math.max(0.92, Math.min(1.65, 0.92 + 0.145 * Math.log10(v)));
+  let g = wave >= 3 ? 1.48 : wave === 2 ? 1.22 : 1.0;
+  if (stepRatio < 1 && !isSignFlip) {
+    g = 1.0 * Math.max(0.72, Math.min(1.0, Math.sqrt(Math.max(0.01, stepRatio))));
+  }
+  return Math.max(11, Math.min(34, 13 * f * g));
+}
+
+export function createEffects({
+  onBossBeamHit = null,
+  onScoreSettle = null,
+  onDockPop = null,
+  reserveBossBeamTarget = null
+} = {}) {
   const popups = [];
   const ripples = [];
   const suctions = [];
   const pinBursts = [];
   const beams = [];
   const bossSeqs = [];
+  const cascades = [];
 
   const EL_COLORS = {
     fire: '#ff6a45',
@@ -110,6 +127,161 @@ export function createEffects({ onBossBeamHit = null } = {}) {
     ripples.push({ x, y, r: 12, maxR: 72, color: '#ff4f6a', age: 0, duration: 0.5 });
     triggerShake(0.28, 4.2);
     burstFlash = 0.45;
+  }
+
+  function formatScoreText(val, combo = 1, isNull = false) {
+    if (isNull || val === 0) return '0';
+    const rounded = Math.round(val);
+    const base = rounded < 0 ? `-${Math.abs(rounded)}` : String(rounded);
+    return combo > 1 ? `${base} (${combo})` : base;
+  }
+
+  /**
+   * Unified 3-wave (max 2 jumps) slot score cascade per docs/motion_and_feedback.md §3 & §4.2:
+   * - Removes '+' prefix; keeps '(combo)' for prototype debugging.
+   * - 0 skips jumps & dock pops; x1 unchanged steps are skipped with NO dock flash.
+   * - P1 merges Wave 3 into Wave 2; P2/P3 merges Wave 3 into Wave 2 if machineMult < 1.5 & no extra W3 triggers.
+   * - On settle: normal stage invokes onScoreSettle(score); Boss stage fires 3-tier beam toward expected white bar center.
+   */
+  function addSlotScoreCascade(ev) {
+    const x = ev.x ?? 200;
+    const y = Math.min(500, ev.y ?? 480);
+    const isNull = Boolean(ev.isNullAlchemy || ev.score === 0);
+    const phase = ev.phase || 'launch';
+    const combo = ev.combo || 1;
+    const isBoss = Boolean(ev.isBoss);
+    const baseColor = ev.color || '#f5efe0';
+    const stepDur = phase === 'launch' ? 0.14 : 0.19;
+    const steps = [];
+
+    if (isNull) {
+      steps.push({
+        wave: 1,
+        fromVal: 0,
+        toVal: 0,
+        stepRatio: 1,
+        isSignFlip: false,
+        color: '#8b909e',
+        duration: 0.24,
+        dockPops: []
+      });
+    } else {
+      const v1 = Math.max(1, Math.round(ev.wave1Val ?? Math.abs(ev.score)));
+      const w1Pops = [];
+      if ((ev.slotAdd || 0) >= 1 || Math.abs((ev.slotMult ?? 1) - 1) > 1e-6) {
+        w1Pops.push({ type: 'wuxing', group: ev.group });
+      }
+      steps.push({
+        wave: 1,
+        fromVal: v1,
+        toVal: v1,
+        stepRatio: 1,
+        isSignFlip: false,
+        color: baseColor,
+        duration: stepDur,
+        dockPops: w1Pops
+      });
+
+      const effBall = ev.effectiveBall ?? 1;
+      const mMult = ev.machineMult ?? 1;
+      const fCardMult = ev.finalCardMult ?? 1;
+      const scoreSign = ev.scoreSign ?? 1;
+      const trigSlots = Array.isArray(ev.triggeredCardSlots) ? ev.triggeredCardSlots : [];
+      const hasExtraW3 = Math.abs(fCardMult - 1) > 1e-6 || scoreSign < 0 || trigSlots.length > 0;
+      const mergeW3IntoW2 = (phase === 'launch') || (mMult < 1.5 && !hasExtraW3);
+
+      if (mergeW3IntoW2) {
+        const vFinal = ev.score;
+        const isFlip = scoreSign < 0;
+        if (vFinal !== v1 || isFlip) {
+          const pops = [];
+          if (Math.abs(effBall - 1) > 1e-6) pops.push({ type: 'gauge', kind: ev.ballKind });
+          if (Math.abs(mMult - 1) > 1e-6) pops.push({ type: 'gauge', kind: 'mult' });
+          for (const idx of trigSlots) pops.push({ type: 'card', index: idx });
+          steps.push({
+            wave: 2,
+            fromVal: v1,
+            toVal: vFinal,
+            stepRatio: Math.abs(vFinal) / Math.max(1, Math.abs(v1)),
+            isSignFlip: isFlip,
+            color: isFlip ? '#ff69b4' : baseColor,
+            duration: stepDur,
+            dockPops: pops
+          });
+        }
+      } else {
+        let prev = v1;
+        const v2 = Math.max(1, Math.round(ev.wave2Val ?? v1));
+        if (v2 !== prev) {
+          steps.push({
+            wave: 2,
+            fromVal: prev,
+            toVal: v2,
+            stepRatio: Math.abs(v2) / Math.max(1, Math.abs(prev)),
+            isSignFlip: false,
+            color: baseColor,
+            duration: stepDur,
+            dockPops: [{ type: 'gauge', kind: ev.ballKind }]
+          });
+          prev = v2;
+        }
+        const v3 = ev.score;
+        const isFlip = scoreSign < 0;
+        if (v3 !== prev || isFlip) {
+          const pops = [];
+          if (Math.abs(mMult - 1) > 1e-6) pops.push({ type: 'gauge', kind: 'mult' });
+          for (const idx of trigSlots) pops.push({ type: 'card', index: idx });
+          steps.push({
+            wave: 3,
+            fromVal: prev,
+            toVal: v3,
+            stepRatio: Math.abs(v3) / Math.max(1, Math.abs(prev)),
+            isSignFlip: isFlip,
+            color: isFlip ? '#ff69b4' : (ev.highFever ? '#fff3b8' : '#ffe28a'),
+            duration: stepDur + 0.04,
+            dockPops: pops
+          });
+        }
+      }
+    }
+
+    const damage = ev.damage || 0;
+    const bossMaxHp = ev.bossMaxHp || 0;
+    const ratio = bossMaxHp > 0 ? Math.abs(damage) / bossMaxHp : 0;
+    const tier = ratio >= 0.08 || (ev.highFever && ratio >= 0.03)
+      ? 3
+      : ratio >= 0.02
+        ? 2
+        : 1;
+
+    const item = {
+      phase: 'steps',
+      x,
+      y,
+      launchX: x,
+      launchY: y,
+      steps,
+      stepIdx: 0,
+      stepAge: 0,
+      fadeAge: 0,
+      fadeDuration: 0.34,
+      flyAge: 0,
+      flyDuration: tier === 3 ? 0.40 : tier === 2 ? 0.34 : 0.30,
+      combo,
+      isNull,
+      isBoss,
+      score: ev.score,
+      damage,
+      tier,
+      beamColor: tier === 3 ? '#ff6b4a' : (ev.highFever ? '#ffe582' : '#ffad42'),
+      x1: 200,
+      y1: -12,
+      arcOffset: (Math.random() < 0.5 ? -1 : 1) * (28 + Math.random() * 44)
+    };
+
+    // Fire Step 0 dock pops immediately upon appearing
+    for (const p of steps[0].dockPops) onDockPop?.(p);
+    cascades.push(item);
   }
 
   function addBossDamageSequence({
@@ -224,6 +396,59 @@ export function createEffects({ onBossBeamHit = null } = {}) {
       if (bm.age >= bm.duration) {
         if (onBossBeamHit) onBossBeamHit(bm.damage, bm.tier || 1);
         beams.splice(i, 1);
+      }
+    }
+
+    for (let i = cascades.length - 1; i >= 0; i--) {
+      const cs = cascades[i];
+      if (cs.phase === 'steps') {
+        cs.stepAge += dt;
+        cs.y -= dt * 26;
+        const curStep = cs.steps[cs.stepIdx];
+        if (cs.stepAge >= curStep.duration) {
+          if (cs.stepIdx + 1 < cs.steps.length) {
+            cs.stepIdx += 1;
+            cs.stepAge = 0;
+            for (const p of cs.steps[cs.stepIdx].dockPops) onDockPop?.(p);
+          } else {
+            // All cascade waves settled on final score!
+            if (cs.isBoss && cs.damage > 0) {
+              cs.phase = 'fly';
+              cs.flyAge = 0;
+              cs.launchX = cs.x;
+              cs.launchY = cs.y;
+              const targetRatio = reserveBossBeamTarget ? reserveBossBeamTarget(cs.damage) : 0.5;
+              cs.x1 = 14 + targetRatio * 372;
+              if (cs.tier === 2) {
+                ripples.push({ x: cs.launchX, y: cs.launchY, r: 6, maxR: 34, color: cs.beamColor, age: 0, duration: 0.28 });
+              } else if (cs.tier >= 3) {
+                ripples.push({ x: cs.launchX, y: cs.launchY, r: 8, maxR: 54, color: '#ff5242', age: 0, duration: 0.34 });
+                ripples.push({ x: cs.launchX, y: cs.launchY, r: 5, maxR: 34, color: '#ffe582', age: 0, duration: 0.26 });
+                triggerShake(0.16, 2.6);
+              }
+            } else {
+              if (cs.isBoss && cs.damage < 0) {
+                onBossBeamHit?.(cs.damage, 1);
+              } else if (!cs.isBoss && !cs.isNull) {
+                onScoreSettle?.(cs.score);
+              }
+              cs.phase = 'fade';
+              cs.fadeAge = 0;
+            }
+          }
+        }
+      } else if (cs.phase === 'fade') {
+        cs.fadeAge += dt;
+        cs.y -= dt * 36;
+        if (cs.fadeAge >= cs.fadeDuration) {
+          cascades.splice(i, 1);
+        }
+      } else if (cs.phase === 'fly') {
+        cs.flyAge += dt;
+        if (cs.flyAge >= cs.flyDuration) {
+          onBossBeamHit?.(cs.damage, cs.tier);
+          cascades.splice(i, 1);
+        }
       }
     }
 
@@ -466,6 +691,63 @@ export function createEffects({ onBossBeamHit = null } = {}) {
       }
     }
 
+    for (const cs of cascades) {
+      const step = cs.steps[Math.min(cs.stepIdx, cs.steps.length - 1)];
+      if (cs.phase === 'steps' || cs.phase === 'fade') {
+        const uStep = Math.min(1, cs.stepAge / Math.max(0.01, step.duration));
+        const ease = 1 - Math.pow(1 - uStep, 3);
+        const dispVal = cs.phase === 'fade'
+          ? step.toVal
+          : step.fromVal + (step.toVal - step.fromVal) * ease;
+        const fontPx = computeScoreFontPx(dispVal, step.wave, step.stepRatio, step.isSignFlip);
+        // Snappy pop overshoot on each jump arrival
+        const popScale = cs.phase === 'steps' && uStep < 0.32
+          ? 0.85 + Math.sin((uStep / 0.32) * Math.PI * 0.72) * 0.33
+          : 1.0;
+        const alpha = cs.phase === 'fade' ? Math.max(0, 1 - cs.fadeAge / cs.fadeDuration) : 1;
+        const label = formatScoreText(dispVal, cs.combo, cs.isNull);
+
+        c.save();
+        c.globalAlpha = alpha;
+        c.translate(cs.x, cs.y);
+        c.scale(popScale, popScale);
+        c.font = `900 ${fontPx.toFixed(1)}px "Segoe UI", "Noto Sans TC", sans-serif`;
+        c.textAlign = 'center';
+        c.textBaseline = 'middle';
+        if (step.wave >= 3 || step.isSignFlip) {
+          c.shadowColor = step.isSignFlip ? '#ff4da6' : '#f5c84c';
+          c.shadowBlur = 12;
+        }
+        c.lineWidth = step.wave >= 3 ? 4.0 : 3.4;
+        c.strokeStyle = '#18100a';
+        c.strokeText(label, 0, 0);
+        c.fillStyle = step.color;
+        c.fillText(label, 0, 0);
+        c.restore();
+      } else if (cs.phase === 'fly') {
+        const u = Math.min(1, cs.flyAge / cs.flyDuration);
+        drawBeamBody(c, cs.launchX, cs.launchY, cs.x1, cs.y1, u, cs.beamColor, cs.tier, cs.arcOffset || 0);
+        if (u < 0.35) {
+          const nu = u / 0.35;
+          const fontPx = computeScoreFontPx(step.toVal, step.wave, step.stepRatio, step.isSignFlip);
+          const label = formatScoreText(step.toVal, cs.combo, cs.isNull);
+          c.save();
+          c.globalAlpha = 1 - nu;
+          c.translate(cs.launchX, cs.launchY);
+          c.scale(1 - nu * 0.55, 1 - nu * 0.55);
+          c.font = `900 ${fontPx.toFixed(1)}px "Segoe UI", "Noto Sans TC", sans-serif`;
+          c.textAlign = 'center';
+          c.textBaseline = 'middle';
+          c.lineWidth = 3.2;
+          c.strokeStyle = '#18100a';
+          c.strokeText(label, 0, 0);
+          c.fillStyle = step.color;
+          c.fillText(label, 0, 0);
+          c.restore();
+        }
+      }
+    }
+
     for (const p of popups) {
       const u = p.age / p.duration;
       c.save();
@@ -489,6 +771,7 @@ export function createEffects({ onBossBeamHit = null } = {}) {
     pinBursts.length = 0;
     beams.length = 0;
     bossSeqs.length = 0;
+    cascades.length = 0;
     furnacePulse = 0;
     shakeTime = 0;
     shakeAmp = 0;
@@ -498,6 +781,7 @@ export function createEffects({ onBossBeamHit = null } = {}) {
 
   return {
     addScorePopup,
+    addSlotScoreCascade,
     addFurnaceRipple,
     addElementPinBurst,
     addBurstEffect,

@@ -4,7 +4,7 @@ description: Pachinchemy 演出動態三層級規範（大動態 major / 小橫�
 
 # 演出動態三層級規範（Presentation Tiers）
 
-本專案所有檯面與階段文字／過場演出採**三層級系統**（過場橫幅實作於 `src/ui/overlays.js` `enqueueBanner()`，微型提示實作於 `src/main.js` `showToast()` 與 `src/ui/status-bar.js` `triggerBossExtraFlash()`，規範同步於 `docs/ui_layout.md` §3.5）：
+本專案所有檯面與階段文字／過場演出採**三層級系統**（完整動態演出、落槽三波跳乘、字級曲線與音效／震動規範見唯一資料源 [docs/motion_and_feedback.md](../../docs/motion_and_feedback.md) v1.0；過場橫幅實作於 `src/ui/overlays.js` `enqueueBanner()`，微型提示實作於 `src/main.js` `showToast()` 與 `src/ui/status-bar.js` `triggerBossExtraFlash()`）：
 
 ## 1. 第一層級：大動態（`tier: 'major'`）
 - **行為**：附微暗背板（scrim），播放期間**短暫暫停背景物理模擬**（連動 `pausedByCutIn = true`），採佇列依序播放，結束後自動恢復；預設時長 **`2100ms`**（高級狂熱 **`2400ms`**），並支援**按住檯面 `3×` 加速**（Web Animations `playbackRate` 同步加速）。

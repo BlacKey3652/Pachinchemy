@@ -48,14 +48,15 @@
     import { createHookBus, HOOK_NAMES } from '../src/cards/hooks.js';
     import { TUNING } from '../src/rules/tuning.js';
     import { MID_MODIFIERS, BOSS_HAZARDS } from '../src/rules/modifiers.js';
-    import { scoreBall, applyBossDamage } from '../src/rules/scoring.js';
+    import { scoreBall, applyBossDamage, getShownBallBase } from '../src/rules/scoring.js';
     import { generateStageSlots, rollJackpotValue } from '../src/rules/fever.js';
     import { createStageController } from '../src/rules/stage.js';
     import { evaluateElementInteraction } from '../src/rules/element_interactions.js';
     import { createRun } from '../src/run/run.js';
     import { SVG_COIN, SVG_SAGE_GEM, SVG_REWIND_GEAR, SVG_TARGET, SVG_BLOOD_DROP } from '../src/ui/icons.js';
-    import { createEffects } from '../src/render/effects.js';
+    import { createEffects, computeScoreFontPx } from '../src/render/effects.js';
     import { createSynth } from '../src/audio/synth.js';
+    import { createNumberRoller } from '../src/ui/number-roller.js';
 
     const results = [];
     const resultsEl = document.getElementById('results');
@@ -332,18 +333,19 @@
       return `fScore=${fRes.score}, 2層對稱=(${dmg2.damage}/${heal2.damage}), overflowMax=${heal2.newMaxHp}`;
     });
 
-    // Test 9 (FB-013): True contact-transfer nudge leaves mid-air balls unaffected & enforces sim-time cooldown
-    test('FB-013：真實接觸傳遞搖台（半空不受影響、接觸吃方向力、連拍冷卻）', () => {
+    // Test 9 (FB-034): Dual-layer nudge (light directional global inertia + stronger contact transfer + 0.32s cooldown)
+    test('FB-034：雙層搖台（半空吃方向慣性、接觸結構吃更強主衝量、0.32s 減半冷卻）', () => {
       const board = createBoard(CLASSIC_CABINET);
       const world = new World(board, { seed: 42 });
       const airBall = world.createBall('lead', 180, 120, 0, 0, { phase: 'field' });
       const res1 = world.triggerNudge(0.1); // tap left -> kick right (+dirX)
       assert(res1.triggered && res1.dirX > 0, `左拍應向右推，實得 ${JSON.stringify(res1)}`);
+      assert(world.nudge.cooldown <= 0.33, `冷卻應減半至 ~0.32s，實得 ${world.nudge.cooldown}`);
       const res2 = world.triggerNudge(0.9);
       assert(!res2.triggered && res2.cooldownRemaining > 0, '冷卻期間連拍應被阻擋');
 
       world.stepFixed(4);
-      assert(airBall.vx === 0, `半空中自由落體球水平速度應維持 0，實得 ${airBall.vx}`);
+      assert(airBall.vx > 20, `半空球應吃到輕量方向慣性脈衝 (+vx)，實得 ${airBall.vx}`);
 
       // Contact ball directly touching a regular copper pin
       const w2 = new World(board, { seed: 42 });
@@ -351,8 +353,8 @@
       const contactBall = w2.createBall('lead', pin.x - 1, pin.y - pin.r - board.ballRadius + 0.5, 0, 10, { phase: 'field' });
       w2.triggerNudge(0.1);
       w2.stepFixed(1);
-      assert(Math.abs(contactBall.vx) > 0, `接觸釘子的球應吃到搖台方向速度，實得 vx=${contactBall.vx}`);
-      return `半空vx=${airBall.vx}, 接觸釘子vx=${contactBall.vx.toFixed(2)}, 冷卻阻擋=true`;
+      assert(Math.abs(contactBall.vx) > Math.abs(airBall.vx), `接觸釘子的球應吃到比半空更強之主衝量: contact=${contactBall.vx.toFixed(1)} vs air=${airBall.vx.toFixed(1)}`);
+      return `冷卻=${world.nudge.cooldown}s, 半空vx=${airBall.vx.toFixed(1)}, 接觸釘子vx=${contactBall.vx.toFixed(1)}`;
     });
 
     // Test 10 (FB-007 + FB-014 + FB-015): Full-stage Skip gating, rewind spring progression & snapshot round-trip
@@ -541,6 +543,54 @@
       const c = fx.getActiveEffectCounts();
       assert(c.suctions === 0 && c.pinBursts === 0, `特效結束後應自動清除: ${JSON.stringify(c)}`);
       return `synthMethods=8/8, vortexBeams=7, lv3PinMaxR=${maxR.toFixed(1)}px, fxCleared=OK`;
+    });
+
+    // Test 16 (FB-031/FB-032): Strict additive-before-multiplicative scoring, log font-size curve (<1 shrink), NumberRoller
+    test('FB-031/032：嚴格先加後乘公式（含金彈連鎖倍率）、對數字級曲線（<1 收縮）與 NumberRoller', () => {
+      const params = {
+        base: { ...TUNING.BASE_SCORES },
+        slotAdd: [1, 0, 0, 0, 0],
+        slotMult: [2, 1, 1, 1, 1],
+        ballAdd: { lead: 1, gold: 0, red_stone: 0, core: 0, forbidden_stone: 0 },
+        ballMult: { lead: 2, gold: 1.5, red_stone: 1, core: 1, forbidden_stone: 1 },
+        comboBase: 1.1,
+        waveBase: 1.1,
+        machineMult: 2.0
+      };
+      // shown_lead = (1 + 1) * 2 = 4; shown_gold = (4 * 2 + 0) * 1.5 = 12
+      assert(getShownBallBase('lead', params) === 4, `shownLead 應為 4，實得 ${getShownBallBase('lead', params)}`);
+      assert(getShownBallBase('gold', params) === 12, `shownGold 應為 12（連鎖 lead ballMult），實得 ${getShownBallBase('gold', params)}`);
+
+      // Strict additive-before-multiplicative with mid-flight +1:
+      // effSlot = (5 + 1(potion) + 1(slotAdd)) * 2 = 14
+      // effBall = ((2 + 1(flightAdd)) * 2(ballMult)) * 1 = 6
+      // score = 14 * 6 * 2(machineMult) = 168
+      const res = scoreBall(
+        { kind: 'lead', baseRaw: 2, flightAdd: 1, tempMult: 1 },
+        { baseValue: 5, group: 0, isNullAlchemy: false },
+        { params, phase: 'launch', combo: 1, slotPotionBonus: [1, 0, 0, 0, 0] }
+      );
+      assert(res.wave1Val === 14 && res.effectiveBall === 6 && res.score === 168, `嚴格先加後乘結果異常: ${JSON.stringify(res)}`);
+
+      // Font-size curve: increasing by value & wave, shrinking when stepRatio < 1
+      const s1 = computeScoreFontPx(10, 1, 1);
+      const s2 = computeScoreFontPx(1000, 2, 2);
+      const s3 = computeScoreFontPx(10000, 3, 2);
+      const sShrink = computeScoreFontPx(50, 2, 0.5);
+      const sNormal = computeScoreFontPx(50, 2, 1.5);
+      assert(s1 < s2 && s2 < s3, `字級應隨數值與波次遞增: ${s1.toFixed(1)} < ${s2.toFixed(1)} < ${s3.toFixed(1)}`);
+      assert(sShrink < sNormal && sShrink >= 11, `<1 應收縮且保底 >=11px: shrink=${sShrink.toFixed(1)}, normal=${sNormal.toFixed(1)}`);
+
+      // NumberRoller: skips redundant writes and reaches target cleanly
+      let renders = 0;
+      let lastOut = '';
+      const roller = createNumberRoller({ initial: 0, duration: 0.2, onRender: (txt) => { renders++; lastOut = txt; } });
+      roller.setTarget(100, { startFrom: 35, duration: 0.2 });
+      roller.update(0.1, 1);
+      assert(roller.isActive() && roller.getCurrent() > 35 && roller.getCurrent() < 100, '滾動中應平順插值');
+      roller.update(0.2, 1);
+      assert(!roller.isActive() && lastOut === '100' && renders >= 2, `滾動完成應達 100，實得 ${lastOut}`);
+      return `shownGold=12, strictScore=168, font(${s1.toFixed(1)}→${s3.toFixed(1)}/shrink=${sShrink.toFixed(1)}), roller=100`;
     });
 
     // Render report

@@ -39,17 +39,17 @@ export class World {
       scale: 1.0
     };
 
-    // True contact-transfer cabinet nudge state (mid-air balls are unaffected)
+    // Dual-layer cabinet nudge state (strong rigid-body contact transfer + light directional global inertia)
     this.nudge = {
       active: false,
       time: 0,
-      duration: 0.14,
+      duration: 0.16,
       ampX: 0,
       ampY: 0,
       vx: 0,
       vy: 0,
       lastAt: -999,
-      cooldown: 0.65
+      cooldown: 0.32
     };
 
     this.valves = this.board.valves.map((v) => ({
@@ -144,9 +144,10 @@ export class World {
   }
 
   /**
-   * Triggers a rigid-body contact-transfer cabinet nudge (FB-013).
-   * hitXNorm in [0..1]: tapping left (<0.5) kicks cabinet right (+X), tapping right (>0.5) kicks left (-X).
-   * Mid-air balls are completely unaffected; only balls contacting pins/rails/pads/valves receive impulse.
+   * Triggers a dual-layer cabinet nudge (FB-034):
+   * 1. Reinforced rigid-body contact transfer for balls touching pins/rails/pads/valves.
+   * 2. Light directional global inertia impulse for all active field balls (scaled by 1/sqrt(mass)).
+   * hitXNorm in [0..1]: tapping left (<0.5) kicks right (+X), tapping right (>0.5) kicks left (-X).
    */
   triggerNudge(hitXNorm = 0.5) {
     const n = this.nudge;
@@ -160,18 +161,26 @@ export class World {
 
     n.active = true;
     n.time = 0;
-    n.duration = 0.14;
-    n.ampX = dirX * 165;
-    n.ampY = -125;
+    n.duration = 0.16;
+    n.ampX = dirX * 260;
+    n.ampY = -185;
     n.vx = n.ampX;
     n.vy = n.ampY;
     n.lastAt = this.time;
 
+    // Layer 2: light directional global inertia impulse (stronger horizontal bias from tap side)
+    for (const b of this.balls) {
+      if (b.phase !== 'field') continue;
+      const invSqrtMass = 1 / Math.sqrt(Math.max(0.25, b.mass || 1));
+      b.vx += dirX * 58 * invSqrtMass;
+      b.vy += -22 * invSqrtMass;
+    }
+
     return {
       triggered: true,
       dirX,
-      visualAmpX: dirX * 4.5,
-      visualAmpY: -2.2
+      visualAmpX: dirX * 5.5,
+      visualAmpY: -2.6
     };
   }
 
