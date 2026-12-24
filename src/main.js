@@ -275,7 +275,7 @@ const overlays = createOverlays({
         stage.params.base[kind] = (stage.params.base[kind] || 0) + delta;
       }
       syncUI();
-      dock.pulseGauge(kind);
+      dock.pulseGauge(kind, delta);
     },
     addMachineMult(delta) {
       run.machineMultBonus = Number(((run.machineMultBonus || 0) + delta).toFixed(2));
@@ -283,7 +283,7 @@ const overlays = createOverlays({
         stage.params.machineMult = Number((stage.params.machineMult + delta).toFixed(2));
       }
       syncUI();
-      dock.pulseGauge('mult');
+      dock.pulseGauge('mult', delta);
     },
     applyModifier(key) {
       clearP1LockSnapshot();

@@ -46,7 +46,7 @@
 
 ### 波次 3 追加：三波跳乘、數值滾動、延遲白條與雙層搖台（v0.1.3 追加，`FB-031` ～ `FB-034`）
 - **新增獨立規範書與跨文件對帳**：建立 [docs/motion_and_feedback.md](docs/motion_and_feedback.md)（v1.0）統一收斂三層級演出、三波跳乘曲線、數值滾動、白條與音效／震動分級；同步推進 `core_rules.md`（v15）、`docs/ui_layout.md`（v1.4）、`docs/architecture.md`（v0.3）與 `README.md`。
-- **嚴格先加後乘公式與三波落槽跳乘（`FB-031`）**：`scoring.js`／`stage.js`／`board-painter.js` 支援 `slot_add`/`slot_mult`/`ball_add`/`ball_mult`/`final_card_mult` 與金彈連鎖倍率；`effects.js` 新增對數字級曲線 `computeScoreFontPx()`（含 `<1` 收縮保底 `11px`）與 `addSlotScoreCascade()`（去 `+` 號、最多跳兩下、`P1` 與 `<1.5` 合併、`0` 不跳乘、`×1` 無變化不閃）；`dock.js` 新增統一 `.dock-pop`／`.dock-pop-gold`（金彈亮第 1 格金光）並於永久成長加值當下即時跳動。
+- **嚴格先加後乘公式與三波落槽跳乘（`FB-031`）**：`scoring.js`／`stage.js`／`board-painter.js` 支援 `slot_add`/`slot_mult`/`ball_add`/`ball_mult`/`final_card_mult` 與金彈連鎖倍率；`effects.js` 新增對數字級曲線 `computeScoreFontPx()`（含 `<1` 收縮保底 `11px`）與 `addSlotScoreCascade()`（去 `+` 號、最多跳兩下、`P1` 與 `<1.5` 合併、`0` 不跳乘、`×1` 無變化不閃）；`dock.js` 保留第 1 排五行槽框體彈跳，第 2 排改採 `.gauge-inner` 比照貨幣列僅發亮放大「圖示＋文字」（金彈採金光），有加值時同步浮出合併式 `+N`／`+0.1` 氣泡。
 - **低耗通用數值滾動（`FB-032`）**：新增 `src/ui/number-roller.js`（主 `rAF` 驅動、相同字串跳過 DOM 寫入、吃 `3×` 加速），套用於 `#scoreNow`、`#scoreTarget`（地圖滑動切換）與 Boss 切回戰況 `#bossHpRem`（自 `~35%` 剩餘血量往上跳滾）。
 - **扣血／扣分延遲白條與 Boss 瞄準白條中點（`FB-033`）**：新增 `#hpDrainTrail` 低彩度暖白尾影層與 `hud.reserveBossBeamTarget()`；Boss 光束自定格數字射向預計切出白條區間正中央，命中套用裝甲減傷打出白條後停頓 `0.32s`（連擊合併）再平滑縮短；普通關相容禁忌賢者石扣分白條。
 - **雙層搖台物理強化（`FB-034`）**：`world.js` 冷卻由 `0.65s` 減半至 **`0.32s`**，強化接觸傳遞速度（`ampX=260`/`ampY=-185`）並疊加受 `1/sqrt(mass)` 縮放之方向性全局慣性脈衝。

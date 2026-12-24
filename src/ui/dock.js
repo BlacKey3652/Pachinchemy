@@ -38,33 +38,87 @@ export function createDockController({
   const gaugePillMult = document.getElementById('gaugePillMult');
 
   const lastPopTs = new Map();
-  function triggerDockPop(el, goldTint = false) {
+  const activeGaugeFloats = { lead: null, stone: null, core: null, mult: null };
+
+  function triggerDockPop(el) {
     if (!el) return;
     const now = performance.now();
     const prev = lastPopTs.get(el) || 0;
     if (now - prev < 110) return;
     lastPopTs.set(el, now);
-    el.classList.remove('dock-pop', 'dock-pop-gold');
+    el.classList.remove('dock-pop');
     void el.offsetWidth;
-    el.classList.add(goldTint ? 'dock-pop-gold' : 'dock-pop');
+    el.classList.add('dock-pop');
+  }
+
+  function triggerGaugeFloat(key, pillEl, delta, isMult = false) {
+    if (!pillEl || !delta || delta <= 0) return;
+    const fmt = (v) => (isMult ? `+${Number(v.toFixed(2))}` : `+${Math.round(v)}`);
+    const now = performance.now();
+    const cur = activeGaugeFloats[key];
+    if (cur && cur.parent === pillEl && now - cur.ts < 450 && cur.el.isConnected) {
+      cur.total = Number((cur.total + delta).toFixed(2));
+      cur.ts = now;
+      cur.el.textContent = fmt(cur.total);
+      cur.el.style.animation = 'none';
+      void cur.el.offsetWidth;
+      cur.el.style.animation = '';
+      clearTimeout(cur.timer);
+      cur.timer = setTimeout(() => { cur.el.remove(); activeGaugeFloats[key] = null; }, 740);
+      return;
+    }
+    const fl = document.createElement('span');
+    fl.className = `wallet-delta-float ${key}`;
+    fl.textContent = fmt(delta);
+    pillEl.appendChild(fl);
+    const timer = setTimeout(() => { fl.remove(); if (activeGaugeFloats[key]?.el === fl) activeGaugeFloats[key] = null; }, 740);
+    activeGaugeFloats[key] = { el: fl, parent: pillEl, total: delta, ts: now, timer };
   }
 
   function pulseWuxing(group) {
     const el = rowElementsInner.querySelector(`.el-counter[data-g="${group}"]`);
-    triggerDockPop(el, false);
+    triggerDockPop(el);
   }
 
-  function pulseGauge(kind) {
-    if (kind === 'gold') triggerDockPop(gaugePillLead, true);
-    else if (kind === 'lead') triggerDockPop(gaugePillLead, false);
-    else if (kind === 'red_stone' || kind === 'forbidden_stone') triggerDockPop(gaugePillStone, false);
-    else if (kind === 'core') triggerDockPop(gaugePillCore, false);
-    else if (kind === 'mult') triggerDockPop(gaugePillMult, false);
+  function pulseGauge(kind, delta = 0) {
+    const isGold = kind === 'gold';
+    const isMult = kind === 'mult';
+    const pillEl = (kind === 'lead' || isGold)
+      ? gaugePillLead
+      : (kind === 'red_stone' || kind === 'forbidden_stone')
+        ? gaugePillStone
+        : kind === 'core'
+          ? gaugePillCore
+          : isMult
+            ? gaugePillMult
+            : null;
+    if (!pillEl) return;
+
+    const inner = pillEl.querySelector('.gauge-inner') || pillEl;
+    const now = performance.now();
+    const prev = lastPopTs.get(inner) || 0;
+    if (delta > 0 || now - prev >= 110) {
+      lastPopTs.set(inner, now);
+      inner.classList.remove('wallet-pop', 'gauge-pop-gold');
+      void inner.offsetWidth;
+      inner.classList.add(isGold ? 'gauge-pop-gold' : 'wallet-pop');
+    }
+
+    if (delta > 0) {
+      const floatKey = (kind === 'lead' || isGold)
+        ? 'lead'
+        : (kind === 'red_stone' || kind === 'forbidden_stone')
+          ? 'stone'
+          : kind === 'core'
+            ? 'core'
+            : 'mult';
+      triggerGaugeFloat(floatKey, pillEl, delta, isMult);
+    }
   }
 
   function pulseCardSlot(index) {
     const el = rowCards.children[index];
-    if (el) triggerDockPop(el, false);
+    if (el) triggerDockPop(el);
   }
 
   const walletGold = document.getElementById('walletGold');

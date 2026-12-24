@@ -1600,6 +1600,7 @@ html.is-standalone {
   padding: 0 2px;
 }
 .gauge-pill {
+  position: relative;
   flex: 1;
   height: 100%;
   background: rgba(14, 12, 10, 0.72);
@@ -1608,11 +1609,17 @@ html.is-standalone {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 4px;
   font-size: 12px;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
   color: #f3ece0;
+}
+.gauge-inner {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  transform-origin: center center;
 }
 .gauge-pill.mult {
   background: linear-gradient(180deg, rgba(212, 164, 84, 0.22), rgba(140, 107, 50, 0.12));
@@ -1732,17 +1739,22 @@ html.is-standalone {
   34% { transform: scale(1.16); filter: brightness(1.52); box-shadow: 0 0 12px rgba(255, 240, 195, 0.65); }
   100% { transform: scale(1); filter: brightness(1); box-shadow: none; }
 }
-@keyframes dockPopGoldAnim {
-  0% { transform: scale(1); filter: brightness(1); border-color: #3d3327; }
-  34% { transform: scale(1.18); filter: brightness(1.55); border-color: #ffe27a; box-shadow: 0 0 14px rgba(245, 200, 76, 0.85); color: #fff2b2; }
-  100% { transform: scale(1); filter: brightness(1); border-color: #3d3327; box-shadow: none; }
+@keyframes gaugePopGoldAnim {
+  0% { transform: scale(1); filter: brightness(1); }
+  32% { transform: scale(1.24); filter: brightness(1.55) drop-shadow(0 0 6px rgba(245, 200, 76, 0.9)); color: #ffe891; }
+  100% { transform: scale(1); filter: brightness(1); }
 }
+.gauge-inner.wallet-pop {
+  animation: walletPopAnim 0.34s cubic-bezier(0.22, 1.35, 0.36, 1);
+}
+.gauge-inner.gauge-pop-gold {
+  animation: gaugePopGoldAnim 0.34s cubic-bezier(0.22, 1.35, 0.36, 1);
+}
+.wallet-delta-float.lead { color: #e8eef7; }
+.wallet-delta-float.core { color: #ffad66; }
+.wallet-delta-float.mult { color: #ffe891; }
 .dock-pop {
   animation: dockPopAnim 0.32s cubic-bezier(0.22, 1.35, 0.36, 1);
-  z-index: 3;
-}
-.dock-pop-gold {
-  animation: dockPopGoldAnim 0.34s cubic-bezier(0.22, 1.35, 0.36, 1);
   z-index: 3;
 }
 @keyframes walletDeltaRise {
