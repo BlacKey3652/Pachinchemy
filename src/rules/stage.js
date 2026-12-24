@@ -521,7 +521,11 @@ export function createStageController({ world, run, stageDef, hookBus, rng, onVi
             impulse: ev.impulse,
             isElementActive
           });
-          emitVisual('pinHit', ev);
+          emitVisual('pinHit', {
+            ...ev,
+            pinX: ev.pin?.x ?? ev.x,
+            pinY: ev.pin?.y ?? ev.y
+          });
         } else if (ev.kind === 'pad') {
           emitHook('onPadHit', {
             padId: ev.id,

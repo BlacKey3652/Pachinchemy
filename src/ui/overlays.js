@@ -7,6 +7,7 @@
  */
 import { BOSS_HAZARDS, MID_MODIFIERS } from '../rules/modifiers.js';
 import { HAPTIC_SWITCH_ID } from './haptics.js';
+import { SVG_TARGET, SVG_BLOOD_DROP, SVG_CHECK_OK, SVG_WARN_TRI, SVG_FUSE_FLAME, SVG_TROPHY } from './icons.js';
 
 export function createOverlays({
   run,
@@ -101,6 +102,16 @@ export function createOverlays({
     openMenu();
   });
 
+  function openInfoInspect({ badge = '', title = '', sub = '', desc = '', artHtml = '', theme = 'info' }) {
+    inspectCard.className = `inspect-card type-${theme}`;
+    inspectBadge.textContent = badge;
+    inspectArt.innerHTML = artHtml;
+    inspectTitle.textContent = title;
+    inspectSub.textContent = sub;
+    inspectDesc.textContent = desc;
+    inspectBackdrop.classList.add('show');
+  }
+
   function openStageInspect(stageDef) {
     const isHazard = stageDef.type === 'mid' || stageDef.type === 'boss';
     inspectCard.className = `inspect-card${isHazard ? ' type-hazard' : ''}`;
@@ -108,9 +119,9 @@ export function createOverlays({
     inspectBadge.textContent = `${stageDef.code}・${kindLbl}`;
     inspectArt.textContent = stageDef.modifier?.icon || (stageDef.type === 'boss' ? '👑' : '⚪');
     inspectTitle.textContent = stageDef.modifier?.name || (stageDef.type === 'boss' ? stageDef.bossName : `${stageDef.code} 一般關`);
-    inspectSub.textContent = stageDef.type === 'boss'
-      ? `Boss 血量 ${stageDef.target.toLocaleString()}`
-      : `🎯 目標 ${stageDef.target.toLocaleString()}`;
+    inspectSub.innerHTML = stageDef.type === 'boss'
+      ? `${SVG_BLOOD_DROP} Boss 血量 ${stageDef.target.toLocaleString()}`
+      : `${SVG_TARGET} 目標 ${stageDef.target.toLocaleString()}`;
     inspectDesc.textContent = stageDef.modifier?.desc || '無額外干擾規則，以分數達標為主。';
     inspectBackdrop.classList.add('show');
   }
@@ -118,8 +129,8 @@ export function createOverlays({
   function showSettlement(settlement, isFinalStage) {
     const statusCls = settlement.actualCleared ? 'ok' : 'forced';
     const statusTxt = settlement.actualCleared
-      ? `✅ ${settlement.stageCode} 達標通關！`
-      : `⚠️ ${settlement.stageCode} 未達標（原型強制通關）`;
+      ? `${SVG_CHECK_OK} ${settlement.stageCode} 達標通關！`
+      : `${SVG_WARN_TRI} ${settlement.stageCode} 未達標（原型強制通關）`;
 
     const reasonsHtml = settlement.failReasons.length
       ? `<div class="settle-reasons">${settlement.failReasons.map((r) => `• ${r}`).join('<br/>')}</div>`
@@ -137,12 +148,12 @@ export function createOverlays({
       ${reasonsHtml}
       <div class="settle-grid">
         ${mainMetric}
-        <div class="settle-stat"><span class="lbl">狂熱波次</span><span class="val">${settlement.feverWaves > 0 ? `W${settlement.feverWaves}${settlement.highFever ? '（高級）' : ''}` : '未進入'}${settlement.fuseBurned ? `<span class="settle-fuse-burned">🔥 保險絲已燒毀</span>` : ''}</span></div>
-        <div class="settle-stat"><span class="lbl">拾取金彈 / 過關獎勵</span><span class="val">+${settlement.goldEarned} / +${settlement.clearGold}</span></div>
-        <div class="settle-stat"><span class="lbl">轉化機台外賢者石</span><span class="val">+${settlement.currencyStonesGained}</span></div>
+        <div class="settle-stat"><span class="lbl">狂熱波次</span><span class="val">${settlement.feverWaves > 0 ? `W${settlement.feverWaves}${settlement.highFever ? '（高級）' : ''}` : '未進入'}${settlement.fuseBurned ? `<span class="settle-fuse-burned">${SVG_FUSE_FLAME} 保險絲已燒毀</span>` : ''}</span></div>
+        <div class="settle-stat"><span class="lbl">拾取金幣 / 過關獎勵</span><span class="val">+${settlement.goldEarned} / +${settlement.clearGold}</span></div>
+        <div class="settle-stat"><span class="lbl">轉化賢者之石</span><span class="val">+${settlement.currencyStonesGained}</span></div>
       </div>
       <button class="shop-act-btn primary" id="btnSettleNext" type="button" style="width:100%;">
-        ${isFinalStage ? '🏆 查看整局總結' : '▶ 前往下一關商店'}
+        ${isFinalStage ? `${SVG_TROPHY} 查看整局總結` : '▶ 前往下一關商店'}
       </button>
     `;
 
@@ -165,7 +176,7 @@ export function createOverlays({
 
     summaryCard.innerHTML = `
       <div class="modal-hdr">
-        <div class="modal-title">🏆 15 關整局總結</div>
+        <div class="modal-title">${SVG_TROPHY} 15 關整局總結</div>
       </div>
       <div class="settle-grid">
         <div class="settle-stat"><span class="lbl">總累積得分</span><span class="val">${summary.totalScore.toLocaleString()}</span></div>
@@ -252,22 +263,22 @@ export function createOverlays({
       <div class="dbg-section">
         <div class="dbg-lbl">資源與基礎數值調整</div>
         <div class="dbg-row">
-          <button class="dbg-btn" id="btnAddGold" type="button">金彈 +20</button>
-          <button class="dbg-btn" id="btnAddStageStone" type="button">機台內石 +1</button>
-          <button class="dbg-btn" id="btnAddCurrStone" type="button">機台外石 +2</button>
+          <button class="dbg-btn" id="btnAddGold" type="button">金幣 +20</button>
+          <button class="dbg-btn" id="btnAddStageStone" type="button">賢者原石 +1</button>
+          <button class="dbg-btn" id="btnAddCurrStone" type="button">賢者之石 +2</button>
           <button class="dbg-btn" id="btnAddRewind" type="button">發條 +1</button>
           <button class="dbg-btn" id="btnAddScore" type="button">分數 +500</button>
         </div>
         <div class="dbg-row">
           <button class="dbg-btn" data-wuxing="0" type="button">⛰土+1</button>
-          <button class="dbg-btn" data-wuxing="1" type="button">⚔金+1</button>
+          <button class="dbg-btn" data-wuxing="1" type="button">🔩金+1</button>
           <button class="dbg-btn" data-wuxing="2" type="button">💧水+1</button>
-          <button class="dbg-btn" data-wuxing="3" type="button">🌿木+1</button>
+          <button class="dbg-btn" data-wuxing="3" type="button">🍃木+1</button>
           <button class="dbg-btn" data-wuxing="4" type="button">🔥火+1</button>
         </div>
         <div class="dbg-row">
-          <button class="dbg-btn" data-base="lead" type="button">鉛彈分+1</button>
-          <button class="dbg-btn" data-base="red_stone" type="button">賢者石分+1</button>
+          <button class="dbg-btn" data-base="lead" type="button">投料彈分+1</button>
+          <button class="dbg-btn" data-base="red_stone" type="button">賢者原石分+1</button>
           <button class="dbg-btn" data-base="core" type="button">爐心彈分+1</button>
           <button class="dbg-btn" id="btnAddMult" type="button">機台倍率+0.1</button>
         </div>
@@ -415,6 +426,7 @@ export function createOverlays({
   }
 
   return {
+    openInfoInspect,
     openStageInspect,
     showSettlement,
     showRunSummary,

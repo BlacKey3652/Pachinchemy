@@ -31,7 +31,7 @@ Audio / Net    WebAudio、錢包、大廳                    可整個拔掉（�
 |---|---|---|
 | 網格索引在模組載入時一次建好（`cells`） | 釘子可於商店轉化為元素釘並升級（維持固定半徑與反彈係數，但不同機台佈局或卡牌仍可能動態增減盤面物件） | 盤面變動後呼叫 `board.rebuildIndex()`，或只重建受影響的格子 |
 | 全域單例 `const board`、`rails` | 每個機台塗裝（`cabinet_type`）要不同佈局 | `createBoard(config)` 回傳實例，`World` 持有 |
-| 球只分普通、金（`isBonus`）、紅（`isFinal`） | 要有投料彈（預設鉛彈）、金彈、賢者之石、禁忌賢者石、爐心彈五大類 | `ball.kind` 欄位，各自的行為寫在 `ballKinds`／計分表（`forbidden_stone` 採正數基礎分＋獨立 `score_sign = -1`） |
+| 球只分普通、金（`isBonus`）、紅（`isFinal`） | 要有投料彈（預設鉛彈）、金彈、賢者原石、禁忌賢者石、爐心彈五大類 | `ball.kind` 欄位，各自的行為寫在 `ballKinds`／計分表（`forbidden_stone` 採正數基礎分＋獨立 `score_sign = -1`） |
 | 捕捉半徑用 `portalScale` 的固定幾個值；進洞永遠有效 | 元素共鳴要連續縮放；熔爐要能關閉（標準機台 Phase 3） | `world.furnace.scale` 與 `world.furnace.isOpen` 隨時可改；`isOpen=false` 時 `furnaceEntry` 直接回傳 null，球當一般物體處理 |
 | 規則和演出混在 `arcade.js` 一個 600KB 檔案 | 難以維護 | 分成 ES module，見下 |
 | 結果由伺服器種子決定 | 新遊戲是離線肉鴿，且須防止中離重刷結果 | 保留決定性種子，並建立**發射後結果鎖定原則**（`P0→P1` 放手即寫入獨立 `P1` 開頭鎖定快照供中離回歸重播，與 `逆時發條` 分離；未來僅「真實搖台」預留為手動例外；開發若發現任何不可控或意外重抽缺口須即時提出） |
@@ -58,7 +58,7 @@ Pachinchemy/
     rules/                遊戲規則，不碰 DOM
       stage.js              單關狀態機：ready(P0) → launch(P1) → catalyst(P2) → fever(P3) → settle（含全階段無頭 Skip）
       fever.js              fever_ruleset：standard、furnace_pool
-      economy.js            金彈、機台內外賢者之石（stage_red_stone / red_stone_currency）、逆時發條（rewind_spring）、刷新花費 cost(n)
+      economy.js            金幣（gold）、賢者原石／賢者之石（stage_red_stone / red_stone_currency）、逆時發條（rewind_spring）、刷新花費 cost(n)
       modifiers.js          中關干擾（原型實裝 8/9，暫略 forbidden_sage）與 Boss 干擾（7/7）
       scoring.js            scoreBall() 逐顆即時計分（含 score_sign）與 applyBossDamage() 對稱裝甲減傷（§6.2、§8）
       combo.js              各槽 combo 與 timer（§8.4）
@@ -169,13 +169,13 @@ function mitigateBossDelta(delta, armorMult) {
 - `slotCombo[i] = { combo, timer }`：放在 `rules/combo.js`，每槽一份。
   - Phase 1：用**模擬時間**（`world.time`）判斷逾時 `combo_timeout = 1.0`，不用 `setTimeout`，這樣暫停、快轉、重播都一致。
   - 進入 Phase 2 時所有槽歸零。
-  - Phase 2：不倒數，允許整個階段累加（賢者之石有數量上限，天然限制長度）。
+  - Phase 2：不倒數，允許整個階段累加（賢者原石有數量上限，天然限制長度）。
   - Phase 3：不倒數；`reset_combo_each_wave` **預設為 `false`**（每波保留 Combo，為 `true` 時才於 `onWaveStart` 清零）。
 
 `onSlotScore` 事件的 payload 帶完整拆解 `{ ball, slot, combo, comboMult, waveMult, machineMult, tempMult, scoreSign, highFever, score }`，浮字與卡牌都只讀它。
 
 ### 決定性鎖定、中離回歸與全階段 Skip 架構
-- **獨立 `P1` 開頭鎖定快照**：`P0 → P1` 放手發射時序列化鎖定起始狀態（卡序、發射力道、亂數種子，以及尾關 `P2` 額外投入之機台外賢者石數），供中離回歸還原凍結態（拉桿預拉鎖定＋共用機台變暗遮罩＋純圖示 `⏸`）並點擊續播（排除右上 `☰` 熱區），與 `逆時發條`（退回 `P0` 頭新開商店、保留資源與損毀、重置當關分數／Boss 血量與裝甲、推進新種子 `stage-${idx}-retry-${n}` 並重抽封印）嚴格解耦。
+- **獨立 `P1` 開頭鎖定快照**：`P0 → P1` 放手發射時序列化鎖定起始狀態（卡序、發射力道、亂數種子，以及尾關 `P2` 額外投入之庫存賢者之石數），供中離回歸還原凍結態（拉桿預拉鎖定＋共用機台變暗遮罩＋純圖示 `⏸`）並點擊續播（排除右上 `☰` 熱區），與 `逆時發條`（退回 `P0` 頭新開商店、保留資源與損毀、重置當關分數／Boss 血量與裝甲、推進新種子 `stage-${idx}-retry-${n}` 並重抽封印）嚴格解耦。
 - **全階段 Skip（`P1～P3`）**：滿足本關全部過關條件即可觸發（禁忌賢者石生效時僅限 `P3`）。按下後立即鎖閉底層觸控（`pointer-events: none`），複製一份當下狀態於記憶體中無頭跑完至最終結算（含保險絲損毀註記），背景同步以純球體 `8×`（暫定）模擬動畫播放至結算視窗淡入完成（排除會觸發暫停之演出過場，關閉音效／震動／浮字，並設單幀 `dt`／substeps 上限保護）。
 - **真實搖台預留**：未來唯一允許手動突破決定性限制的特殊例外，規劃於 `engine/world.js` 與 `collide.js` 注入剛體接觸表面速度向量（不破壞未搖台場次之決定性）。
 
@@ -189,7 +189,7 @@ UI（詳細佈局、比例、轉場與防呆規範見 [ui_layout.md](ui_layout.m
 
 ```mermaid
 stateDiagram-v2
-    [*] --> shop: 新局開局（金彈 20 + 機台外石 1 + 逆時發條 1）
+    [*] --> shop: 新局開局（金幣 20 + 賢者之石 1 + 逆時發條 1）
     shop --> standby: 按進關進入 P0 待機（觸發 onStageStart 與開關干擾，鎖定商店與背包）
     standby --> launch: 拉桿放手進入 P1 投料（無過場；鎖定發射起始狀態與 P1 快照）
     launch --> catalyst: 投料彈全部落定
@@ -204,7 +204,7 @@ stateDiagram-v2
 
 - `shop`＋`standby` 合稱 **Phase 0（待機）**：商店整備期與按進關後待發射期。
 - `launch` 對應原站的第一關（20 顆鋼珠加大獎洞）。
-- `catalyst` 對應原站的紅珠世界（一次丟入賢者之石，看進洞次數）。
+- `catalyst` 對應原站的紅珠世界（一次丟入賢者原石，看進洞次數）。
 - `fever` 對應原站 RUSH 波次；`fever_ruleset` 是可替換介面：`nextWaveBalls(state)`、`onSlot(state, slot)`、`isOver(state)`。
 
 ---
@@ -234,8 +234,8 @@ reference 的 `MarblePhysics.board` 已經長這樣，只是寫死在模組裡�
 | 階段 | 目標 | 驗收 |
 |---|---|---|
 | M0 | 專案骨架、`engine` 跑得起來、`cabinets/classic` 盤面 | 測試頁：發射 100 顆球，同種子結果相同 |
-| M1 | 單關 `launch → settle`：投料彈（預設鉛彈）、熔爐吐金彈、化合槽計分、賢者之石產出 | 能玩完一關，HUD 顯示目標分數 |
-| M2 | `catalyst + fever(standard)`：賢者之石、爐心彈、爆爐口、高級狂熱機率 | 能打一場狂熱，結果與規格公式一致 |
+| M1 | 單關 `launch → settle`：投料彈（預設鉛彈）、熔爐吐金彈、化合槽計分、賢者原石產出 | 能玩完一關，HUD 顯示目標分數 |
+| M2 | `catalyst + fever(standard)`：賢者原石、爐心彈、爆爐口、高級狂熱機率 | 能打一場狂熱，結果與規格公式一致 |
 | M3 | 卡牌系統：鉤子、計分管線、底部 5 個卡槽、前 5 張卡 | 卡牌效果會在卡槽跳字 |
 | M4 | 元素釘與共鳴、商店零件 | 四元素全亮時熔爐半徑變大 |
 | M5 | run 結構：15 關、中關限制、Boss 干擾、商店刷新花費 | 能從 Ante 1 打到 Ante 5 |

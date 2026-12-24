@@ -1,7 +1,7 @@
 {
   "schemaVersion": 3,
   "meta": {
-    "updatedAt": "2026-12-23",
+    "updatedAt": "2026-12-24",
     "rarityOrder": [
       "N",
       "R",
@@ -232,6 +232,33 @@
   },
   "cards": [
     {
+      "id": "tbd",
+      "name": "金彈",
+      "rarity": "R",
+      "category": "bullet",
+      "tags": [],
+      "alchemyEncouraged": false,
+      "isBullet": true,
+      "isFuse": false,
+      "isScaling": false,
+      "hooks": [
+        "onSlotScore"
+      ],
+      "description": "更換投料彈為金彈",
+      "refineNote": "",
+      "params": {},
+      "cabinetWeights": {
+        "prima_materia": 1,
+        "nigredo": 1,
+        "albedo": 1,
+        "citrinitas": 1,
+        "rubedo": 1,
+        "ouroboros": 1
+      },
+      "status": "draft",
+      "notes": "同熔爐產出的金彈，預期效果是能夠額外增加每關金幣收益"
+    },
+    {
       "id": "red_stone_pocket",
       "name": "紅石口袋",
       "rarity": "N",
@@ -244,7 +271,7 @@
       "hooks": [
         "onStageStart"
       ],
-      "description": "提升機台內賢者之石持有上限 [5 / 10 / 無上限]。",
+      "description": "提升賢者原石持有上限 [5 / 10 / 無上限]。",
       "refineNote": "Lv.1 上限 5 ／ Lv.2 上限 10 ／ Lv.3 無上限",
       "params": {
         "stageStoneCap": [
@@ -316,7 +343,7 @@
       "hooks": [
         "onSlotScore"
       ],
-      "description": "每 10 顆未花費的金彈，為基礎機台 +0.01 的倍率（局內動態計算）。",
+      "description": "每 10 枚未花費的金幣，為基礎機台 +0.01 的倍率（局內動態計算）。",
       "refineNote": "測試強度後再設計升級曲線",
       "params": {
         "goldStep": 10,
@@ -384,7 +411,7 @@
         "onCatalystEnd",
         "onSlotScore"
       ],
-      "description": "裝備生效時，本關投料不產出普通賢者之石（且屏蔽保底與 Boss 額外投入），催化改投入 1 顆禁忌賢者石：落底以負基礎分扣分／幫 Boss 溢補回血並從頂部重生直到進入熔爐。支援複數裝備投入多顆。",
+      "description": "裝備生效時，本關投料不產出賢者原石（且屏蔽保底與 Boss 額外投入賢者之石），催化改投入 1 顆禁忌賢者石：落底以負基礎分扣分／幫 Boss 溢補回血並從頂部重生直到進入熔爐。支援複數裝備投入多顆。",
       "refineNote": "待補充",
       "params": {
         "baseScore": -5
@@ -722,7 +749,7 @@
       "hooks": [
         "onStageStart"
       ],
-      "description": "[10% / 20% / 40%] 機率直接以 3 顆機台內賢者之石開局（會被禁忌賢者石排他規則覆蓋）。",
+      "description": "[10% / 20% / 40%] 機率直接以 3 顆賢者原石開局（會被禁忌賢者石排他規則覆蓋）。",
       "refineNote": "機率 [10% / 20% / 40%]",
       "params": {
         "triggerChance": [

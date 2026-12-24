@@ -1,0 +1,119 @@
+/**
+ * Shared inline SVG icons (cross-platform consistent replacements for system Emojis)
+ * and drag-safe long-press gesture helper for inspection cards (FB-022 / FB-023).
+ */
+
+// Scheme A: 3-currency icon set aligned with silver 8-tooth rewind gear
+export const SVG_COIN = `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M12 2.5a9.5 9.5 0 1 0 0 19 9.5 9.5 0 0 0 0-19zm0 2.6a6.9 6.9 0 1 1 0 13.8 6.9 6.9 0 0 1 0-13.8zm0 2.5L13.4 10.6 16.4 12 13.4 13.4 12 16.4 10.6 13.4 7.6 12 10.6 10.6Z"/></svg>`;
+
+export const SVG_SAGE_GEM = `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M12 1.8 19.6 7.4v9.2L12 22.2 4.4 16.6V7.4L12 1.8zm0 3.2L7.3 8.5v7L12 19l4.7-3.5v-7L12 5zm0 2.4 2.7 4.6L12 16.6 9.3 12 12 7.4z"/></svg>`;
+
+export const SVG_REWIND_GEAR = `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7zm8.9 2.3-1.8-.3a7.2 7.2 0 0 0-.7-1.7l1.1-1.5a.9.9 0 0 0-.1-1.2l-1.4-1.4a.9.9 0 0 0-1.2-.1l-1.5 1.1a7.2 7.2 0 0 0-1.7-.7l-.3-1.8a.9.9 0 0 0-.9-.7h-2a.9.9 0 0 0-.9.7l-.3 1.8a7.2 7.2 0 0 0-1.7.7L6.2 4.6a.9.9 0 0 0-1.2.1L3.6 6.1a.9.9 0 0 0-.1 1.2l1.1 1.5a7.2 7.2 0 0 0-.7 1.7l-1.8.3a.9.9 0 0 0-.7.9v2c0 .4.3.8.7.9l1.8.3c.2.6.4 1.2.7 1.7l-1.1 1.5a.9.9 0 0 0 .1 1.2l1.4 1.4c.3.3.9.4 1.2.1l1.5-1.1c.5.3 1.1.5 1.7.7l.3 1.8c.1.4.5.7.9.7h2c.4 0 .8-.3.9-.7l.3-1.8c.6-.2 1.2-.4 1.7-.7l1.5 1.1c.4.3.9.2 1.2-.1l1.4-1.4c.3-.3.4-.9.1-1.2l-1.1-1.5c.3-.5.5-1.1.7-1.7l1.8-.3c.4-.1.7-.5.7-.9v-2a.9.9 0 0 0-.7-.9z"/></svg>`;
+
+// Top HUD target & Boss HP icons (replacing 🎯 / 🩸)
+export const SVG_TARGET = `<svg class="ui-ico-inline" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5" fill="none" stroke="#ff6b6b" stroke-width="2.2"/><circle cx="12" cy="12" r="4.6" fill="none" stroke="#ffd8d8" stroke-width="1.8"/><circle cx="12" cy="12" r="2.1" fill="#ff5555"/><line x1="12" y1="1.6" x2="12" y2="5.1" stroke="#ffd8d8" stroke-width="1.8" stroke-linecap="round"/><line x1="12" y1="18.9" x2="12" y2="22.4" stroke="#ffd8d8" stroke-width="1.8" stroke-linecap="round"/><line x1="1.6" y1="12" x2="5.1" y2="12" stroke="#ffd8d8" stroke-width="1.8" stroke-linecap="round"/><line x1="18.9" y1="12" x2="22.4" y2="12" stroke="#ffd8d8" stroke-width="1.8" stroke-linecap="round"/></svg>`;
+
+export const SVG_BLOOD_DROP = `<svg class="ui-ico-inline" viewBox="0 0 24 24" aria-hidden="true"><path fill="#ff4757" stroke="#ff9aa6" stroke-width="1.1" d="M12 2.4c3.4 4.8 7 8.4 7 12.6a7 7 0 1 1-14 0c0-4.2 3.6-7.8 7-12.6z"/><path fill="rgba(255,235,238,0.55)" d="M9.6 13.8a3.1 3.1 0 0 0 1.4 3.4c.5.3.1 1.1-.5.9a4 4 0 0 1-2.2-4.2c.1-.7 1.1-.7 1.3-.1z"/></svg>`;
+
+// Top HUD left button icons (replacing ⌖ / ◀)
+export const SVG_CROSSHAIR_HOME = `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="2" fill="currentColor"/><line x1="12" y1="2.5" x2="12" y2="6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><line x1="12" y1="18" x2="12" y2="21.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><line x1="2.5" y1="12" x2="6" y2="12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><line x1="18" y1="12" x2="21.5" y2="12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>`;
+
+export const SVG_BACK_ARROW = `<svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="16,4 6,12 16,20" fill="currentColor"/></svg>`;
+
+// Settlement & run summary status icons (replacing ✅ / ⚠️ / 🔥 / 🏆)
+export const SVG_CHECK_OK = `<svg class="ui-ico-inline" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5" fill="rgba(89,196,122,0.25)" stroke="#68d68a" stroke-width="2"/><path d="M7.6 12.4l3 3 5.8-6.4" fill="none" stroke="#b9f7cb" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+
+export const SVG_WARN_TRI = `<svg class="ui-ico-inline" viewBox="0 0 24 24" aria-hidden="true"><path fill="#f0a850" stroke="#ffd8a0" stroke-width="1" stroke-linejoin="round" d="M12 3.2 21.4 20H2.6L12 3.2z"/><rect x="11" y="9" width="2" height="5.6" rx="1" fill="#2a1708"/><circle cx="12" cy="17.2" r="1.2" fill="#2a1708"/></svg>`;
+
+export const SVG_FUSE_FLAME = `<svg class="ui-ico-inline" viewBox="0 0 24 24" aria-hidden="true"><path fill="#ff7043" d="M12.6 2.4c.5 3.1-1.3 5-2.6 6.7-.9 1.2-1.5 2.3-1.4 3.7a4.6 4.6 0 0 0 9.1-.8c0-2.6-1.5-5.2-3.4-7.1.1 1.6-.4 2.7-1.1 3.3-.2-2-.1-3.9-.6-5.8z"/><path fill="#ffe082" d="M12.1 11.4c-.7 1.3-1.5 2.2-1.5 3.6a2.3 2.3 0 0 0 4.6 0c0-1.4-.9-2.5-1.7-3.4-.3.8-.7 1.1-1.1 1.3 0-.6-.1-1.1-.3-1.5z"/></svg>`;
+
+export const SVG_TROPHY = `<svg class="ui-ico-inline" viewBox="0 0 24 24" aria-hidden="true"><path fill="#f5c84c" stroke="#ffe999" stroke-width="1" stroke-linejoin="round" d="M7 3h10v6a5 5 0 0 1-10 0V3z"/><path fill="none" stroke="#f5c84c" stroke-width="1.8" stroke-linecap="round" d="M7 5H4.2a2.5 2.5 0 0 0 2.6 4.8M17 5h2.8a2.5 2.5 0 0 1-2.6 4.8M12 14v4M8.2 20.5h7.6M9.8 18h4.4"/></svg>`;
+
+/**
+ * Reusable drag-safe long-press binder.
+ * Cancels cleanly on pointer move exceeding moveTolPx, up, leave, or cancel.
+ * Swallows the synthetic click event immediately after a long-press fires.
+ */
+export function bindLongPress(el, {
+  delayMs = 360,
+  moveTolPx = 8,
+  canStart = null,
+  onTrigger = null,
+  onStartCancel = null
+} = {}) {
+  if (!el || !onTrigger) return () => {};
+  let timer = null;
+  let startX = 0;
+  let startY = 0;
+  let active = false;
+  let triggered = false;
+  let swallowClick = false;
+
+  const cancel = () => {
+    if (timer) {
+      clearTimeout(timer);
+      timer = null;
+    }
+    active = false;
+  };
+
+  const onDown = (e) => {
+    if (e.button !== 0 && e.pointerType === 'mouse') return;
+    if (canStart && !canStart(e)) return;
+    cancel();
+    active = true;
+    triggered = false;
+    startX = e.clientX;
+    startY = e.clientY;
+    timer = setTimeout(() => {
+      timer = null;
+      if (!active) return;
+      active = false;
+      triggered = true;
+      swallowClick = true;
+      onStartCancel?.();
+      onTrigger(e);
+      setTimeout(() => { swallowClick = false; }, 450);
+    }, delayMs);
+  };
+
+  const onMove = (e) => {
+    if (!active) return;
+    const dx = e.clientX - startX;
+    const dy = e.clientY - startY;
+    if (dx * dx + dy * dy > moveTolPx * moveTolPx) {
+      cancel();
+    }
+  };
+
+  const onUp = () => {
+    cancel();
+    triggered = false;
+  };
+
+  const onClick = (e) => {
+    if (swallowClick || triggered) {
+      e.preventDefault();
+      e.stopPropagation();
+      swallowClick = false;
+      triggered = false;
+    }
+  };
+
+  el.addEventListener('pointerdown', onDown);
+  el.addEventListener('pointermove', onMove);
+  el.addEventListener('pointerup', onUp);
+  el.addEventListener('pointercancel', onUp);
+  el.addEventListener('pointerleave', onUp);
+  el.addEventListener('click', onClick, true);
+
+  return () => {
+    cancel();
+    el.removeEventListener('pointerdown', onDown);
+    el.removeEventListener('pointermove', onMove);
+    el.removeEventListener('pointerup', onUp);
+    el.removeEventListener('pointercancel', onUp);
+    el.removeEventListener('pointerleave', onUp);
+    el.removeEventListener('click', onClick, true);
+  };
+}

@@ -53,6 +53,8 @@
     import { createStageController } from '../src/rules/stage.js';
     import { evaluateElementInteraction } from '../src/rules/element_interactions.js';
     import { createRun } from '../src/run/run.js';
+    import { SVG_COIN, SVG_SAGE_GEM, SVG_REWIND_GEAR, SVG_TARGET, SVG_BLOOD_DROP } from '../src/ui/icons.js';
+    import { createEffects } from '../src/render/effects.js';
 
     const results = [];
     const resultsEl = document.getElementById('results');
@@ -463,6 +465,25 @@
       assert(st.combo.get('g-1') === 1, 'P3 Wave 1 應累計 combo=1');
       assert(st.params.resetComboEachWave === false, 'P3 波次間預設不應重置 combo');
       return `P2累計=2 -> P3重置=0 -> P3保留設定=true`;
+    });
+
+    // Test 13 (v0.1.3): Wuxing icon updates, pressure tier stack, SVG icon exports, suction & element pin bursts
+    test('v0.1.3：SVG 圖示匯出、五行圖示、壓力階梯與熔爐吸入／元素釘放射特效', () => {
+      assert(TUNING.WUXING_SLOTS[1].icon === '🔩', `金化合槽應為 🔩，實得 ${TUNING.WUXING_SLOTS[1].icon}`);
+      assert(TUNING.WUXING_SLOTS[3].icon === '🍃', `木化合槽應為 🍃，實得 ${TUNING.WUXING_SLOTS[3].icon}`);
+      assert(TUNING.PRESSURE_TIERS.length === 6, `應有 6 層壓力階梯，實得 ${TUNING.PRESSURE_TIERS.length}`);
+      for (const s of [SVG_COIN, SVG_SAGE_GEM, SVG_REWIND_GEAR, SVG_TARGET, SVG_BLOOD_DROP]) {
+        assert(typeof s === 'string' && s.includes('<svg'), '缺少 inline SVG 圖示');
+      }
+      const fx = createEffects();
+      fx.addFurnaceRipple(184, 375, '#ffbe5c', { entryX: 184, entryY: 350 });
+      fx.addElementPinBurst(124, 115, 'fire', 1);
+      const c1 = fx.getActiveEffectCounts();
+      assert(c1.suctions === 1 && c1.pinBursts === 1, `特效計數異常: ${JSON.stringify(c1)}`);
+      fx.update(0.5);
+      const c2 = fx.getActiveEffectCounts();
+      assert(c2.suctions === 0 && c2.pinBursts === 0, `特效結束後應自動清除: ${JSON.stringify(c2)}`);
+      return `Wuxing=[${TUNING.WUXING_SLOTS.map((w) => w.icon).join('')}], pressure=6, svgOK=true, fxLifecycle=OK`;
     });
 
     // Render report

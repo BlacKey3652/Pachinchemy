@@ -159,14 +159,14 @@ export function createSynth() {
       noiseBurst({ duration: 0.15, gain: 0.1, cutoff: 2600 });
     },
     furnaceEnter(isGold = false, chain = 0) {
-      // Mid-band suction whoosh + resonant furnace body + shimmering alchemy bell triad
+      // Prominent mid-band suction whoosh + resonant furnace body + shimmering alchemy bell triad (FB-026)
       const step = isGold ? Math.min(6, Math.max(0, chain - 1)) : 0;
       const mult = Math.pow(1.055, step);
-      bandpassNoise({ startFreq: 1500, endFreq: 360, duration: 0.14, gain: 0.16, q: 2.4 });
-      tone({ type: 'triangle', freq: 310 * mult, endFreq: 195 * mult, duration: 0.13, gain: 0.13, attack: 0.003 });
-      tone({ type: 'triangle', freq: 740 * mult, endFreq: 740 * mult, duration: 0.16, gain: 0.14, delay: 0.015, attack: 0.002 });
-      tone({ type: 'sine', freq: 1110 * mult, endFreq: 1110 * mult, duration: 0.18, gain: 0.11, delay: 0.04, attack: 0.002 });
-      tone({ type: 'sine', freq: 1480 * mult, endFreq: 1480 * mult, duration: 0.22, gain: 0.08, delay: 0.065, attack: 0.002 });
+      bandpassNoise({ startFreq: 1900, endFreq: 320, duration: 0.16, gain: 0.22, q: 2.8 });
+      tone({ type: 'triangle', freq: 420 * mult, endFreq: 180 * mult, duration: 0.15, gain: 0.16, attack: 0.002 });
+      tone({ type: 'triangle', freq: 784 * mult, endFreq: 784 * mult, duration: 0.18, gain: 0.17, delay: 0.012, attack: 0.002 });
+      tone({ type: 'sine', freq: 1175 * mult, endFreq: 1175 * mult, duration: 0.2, gain: 0.14, delay: 0.036, attack: 0.002 });
+      tone({ type: 'sine', freq: 1568 * mult, endFreq: 1568 * mult, duration: 0.24, gain: 0.1, delay: 0.06, attack: 0.002 });
     },
     goldDrop() {
       tone({ type: 'sine', freq: 980, endFreq: 1340, duration: 0.085, gain: 0.055, delay: 0.022 });

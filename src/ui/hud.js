@@ -2,6 +2,8 @@
  * Top HUD controller: Combat <-> Arc Map orb-glide carousel + Boss portrait / P3 full-HUD banner
  * + armored Boss percentage HP bar + long-press modifier inspection.
  */
+import { SVG_TARGET, SVG_BLOOD_DROP, SVG_CROSSHAIR_HOME, SVG_BACK_ARROW } from './icons.js';
+
 export function createHudController({
   run,
   onInspectStage,
@@ -158,7 +160,11 @@ export function createHudController({
     const snap = getStageSnapshot?.();
     const isBossCombat = !showMap && s.type === 'boss';
 
-    targetIcon.textContent = s.type === 'boss' ? '🩸' : '🎯';
+    const nextIconHtml = s.type === 'boss' ? SVG_BLOOD_DROP : SVG_TARGET;
+    if (targetIcon.dataset.kind !== s.type) {
+      targetIcon.dataset.kind = s.type;
+      targetIcon.innerHTML = nextIconHtml;
+    }
     if (s.type === 'boss') {
       const maxHp = (isBossCombat && snap?.boss) ? (visualBossMaxHp !== null ? visualBossMaxHp : snap.boss.maxHp) : s.target;
       const rem = (isBossCombat && snap?.boss) ? (visualBossHp !== null ? visualBossHp : snap.boss.hp) : maxHp;
@@ -173,11 +179,17 @@ export function createHudController({
     rightTargetVal.classList.toggle('is-preview', showMap && focusedIdx !== currIdx);
 
     if (run.macroMode === 'buy') {
-      leftBtn.textContent = '⌖';
+      if (leftBtn.dataset.mode !== 'buy') {
+        leftBtn.dataset.mode = 'buy';
+        leftBtn.innerHTML = SVG_CROSSHAIR_HOME;
+      }
       leftBtn.title = '回到當前關卡置中';
       leftBtn.classList.toggle('at-current', focusedIdx === currIdx);
     } else {
-      leftBtn.textContent = '◀';
+      if (leftBtn.dataset.mode !== 'play') {
+        leftBtn.dataset.mode = 'play';
+        leftBtn.innerHTML = SVG_BACK_ARROW;
+      }
       leftBtn.title = '返回戰況';
       leftBtn.classList.remove('at-current');
     }

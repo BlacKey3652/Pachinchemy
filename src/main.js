@@ -8,8 +8,9 @@ import { createHookBus } from './cards/hooks.js';
 import { createStageController } from './rules/stage.js';
 import { createRun } from './run/run.js';
 import { createSynth } from './audio/synth.js';
-import { createBoardPainter } from './render/board-painter.js';
+import { createBoardPainter, BOARD_VIEW } from './render/board-painter.js';
 import { createEffects } from './render/effects.js';
+import { TUNING } from './rules/tuning.js';
 import { createHudController } from './ui/hud.js';
 import { createStatusBarController } from './ui/status-bar.js';
 import { createDockController } from './ui/dock.js';
@@ -17,6 +18,7 @@ import { createLaunchControl } from './ui/launch-control.js';
 import { createShopView } from './ui/shop-view.js';
 import { createOverlays } from './ui/overlays.js';
 import { createHaptics } from './ui/haptics.js';
+import { SVG_COIN, SVG_SAGE_GEM, SVG_REWIND_GEAR, bindLongPress } from './ui/icons.js';
 
 const phoneScreen = document.getElementById('phoneScreen');
 const phoneShell = document.getElementById('phoneShell');
@@ -343,6 +345,9 @@ function handleVisualEvent(ev) {
       break;
     case 'pinHit':
       synth.pinHit(ev.impact, ev.x);
+      if (ev.element && ev.elementLevel > 0) {
+        effects.addElementPinBurst(ev.pinX ?? ev.x, ev.pinY ?? ev.y, ev.element, ev.elementLevel);
+      }
       break;
     case 'padHit':
       synth.padHit();
@@ -353,7 +358,12 @@ function handleVisualEvent(ev) {
       break;
     case 'furnaceEnter':
       synth.furnaceEnter(ev.kind === 'gold', ev.chain || 0);
-      effects.addFurnaceRipple(world.furnace.x, world.furnace.y);
+      effects.addFurnaceRipple(
+        world.furnace.x,
+        world.furnace.y,
+        ev.kind === 'red_stone' ? '#ff6a82' : '#ffbe5c',
+        { entryX: ev.entryX, entryY: ev.entryY }
+      );
       break;
     case 'elementLit':
       synth.elementLit(ev.element);
@@ -663,13 +673,359 @@ function syncUI() {
   });
 }
 
+// Convert pointer client coords to logical 400x560 board coords matching board-painter.js (xMidYMax)
+function clientToBoardLogical(clientX, clientY) {
+  const rect = boardCanvas.getBoundingClientRect();
+  if (!rect.width || !rect.height) return null;
+  const scale = Math.min(rect.width / BOARD_VIEW.w, rect.height / BOARD_VIEW.h);
+  const ox = (rect.width - BOARD_VIEW.w * scale) / 2 - BOARD_VIEW.x * scale;
+  const oy = rect.height - BOARD_VIEW.h * scale - BOARD_VIEW.y * scale;
+  return {
+    x: (clientX - rect.left - ox) / scale,
+    y: (clientY - rect.top - oy) / scale
+  };
+}
+
+function getModifiedPinAt(lx, ly, maxDist = 18) {
+  let best = null;
+  let bestD2 = maxDist * maxDist;
+  for (const p of board.pins) {
+    if ((!p.element || p.level <= 0) && !p.gear) continue;
+    const dx = lx - p.x;
+    const dy = ly - p.y;
+    const d2 = dx * dx + dy * dy;
+    if (d2 <= bestD2) {
+      bestD2 = d2;
+      best = p;
+    }
+  }
+  return best;
+}
+
+// Unified long-press inspection card builders (FB-023 & FB-024; strictly [投料彈] / [貨幣])
+function showFeedLeadInspect() {
+  const baseLead = stage?.params.base.lead ?? TUNING.BASE_SCORES.lead;
+  const totalLeads = stage?.params.leadBallCount ?? TUNING.LEAD_BALL_COUNT;
+  overlays.openInfoInspect({
+    badge: '[投料彈]',
+    title: '基礎投料彈',
+    sub: `基礎分 ${baseLead} ｜ 本關投料彈 ${totalLeads} 顆`,
+    desc: 'Phase 1 投料階段由右側發射道連發的基礎彈種，預設為「鉛彈」。\n裝備投料彈替換卡後會依最右側生效卡片改變性質與專屬圖示；基礎分不因單球臨時倍率而變動。',
+    artHtml: `<span class="inspect-orb orb-lead"></span>`,
+    theme: 'ball'
+  });
+}
+
+function showGoldBallInspect() {
+  const baseLead = stage?.params.base.lead ?? TUNING.BASE_SCORES.lead;
+  const spawned = stage?.economy.state.furnaceSpawns ?? 0;
+  overlays.openInfoInspect({
+    badge: '[投料彈]',
+    title: '金彈',
+    sub: `基礎分 ${baseLead * 2} ｜ 本關已產出 ${spawned} 顆`,
+    desc: '由基礎投料彈或金彈進入轉化熔爐後從頂部吐出。\n基礎分動態鎖定為「基礎投料彈 × 2」。落入底部化合槽時會計分並收集為 +1 金幣（貨幣），累積達標可凝結賢者原石。',
+    artHtml: `<span class="inspect-orb orb-gold"></span>`,
+    theme: 'ball'
+  });
+}
+
+function showRawStoneInspect() {
+  const baseStone = stage?.params.base.red_stone ?? TUNING.BASE_SCORES.red_stone;
+  const econ = stage?.economy.state;
+  const req = econ?.goldPerRedStone ?? TUNING.GOLD_PER_RED_STONE;
+  const cap = econ?.stageRedStoneCap ?? TUNING.STAGE_RED_STONE_CAP;
+  const cur = econ?.stageRedStone ?? TUNING.STAGE_RED_STONE_BASE;
+  const capText = cap === null ? '無上限' : `${cur} / ${cap}`;
+  overlays.openInfoInspect({
+    badge: '[投料彈]',
+    title: '賢者原石',
+    sub: `基礎分 ${baseStone} ｜ 容量 ${capText}`,
+    desc: `投料階段每有 ${req} 顆金彈落入底部化合槽，凝結產出 1 顆賢者原石（每關保底 1 顆）。\nPhase 2 催化階段釋放時：進入熔爐即消耗並開啟鍊成狂熱；落入底部化合槽計分者提煉轉化為 +1 賢者之石（貨幣）。`,
+    artHtml: `<span class="inspect-orb orb-stone"></span>`,
+    theme: 'ball'
+  });
+}
+
+function showCoreBallInspect() {
+  const baseCore = stage?.params.base.core ?? TUNING.BASE_SCORES.core;
+  overlays.openInfoInspect({
+    badge: '[投料彈]',
+    title: '爐心彈',
+    sub: `基礎分 ${baseCore}`,
+    desc: 'Phase 3 鍊成狂熱專用彈珠，依各波規則從頂部自動釋放。\n落入底部化合槽時乘上波次倍率與（覺醒時）高級狂熱 ×2 槽分，不消耗亦不轉化為賢者之石貨幣。',
+    artHtml: `<span class="inspect-orb orb-core"></span>`,
+    theme: 'ball'
+  });
+}
+
+function showWuxingInspect(g) {
+  const meta = TUNING.WUXING_SLOTS[g] || TUNING.WUXING_SLOTS[0];
+  const bonus = run.slotPotionBonus[g] || 0;
+  overlays.openInfoInspect({
+    badge: '五行化合槽',
+    title: `${meta.name}化合槽`,
+    sub: `強化階段 +${bonus}`,
+    desc: `對應盤面底部由左至右第 ${g + 1} 個五行化合槽。\n使用對應五行藥水可永久提升該大槽槽分加成（分割為半槽時兩側小化合槽皆完整享有此加值）。`,
+    artHtml: `<span>${meta.icon}</span>`,
+    theme: 'info'
+  });
+}
+
+function showCurrencyInspect(kind) {
+  if (kind === 'gold') {
+    overlays.openInfoInspect({
+      badge: '[貨幣]',
+      title: '金幣',
+      sub: `當前持有 ${run.gold}`,
+      desc: '商店主要購物貨幣。\n由盤面金彈落入底部化合槽計分收集與過關基礎獎勵獲得，用於購買單品煉金卡、卡包與改造道具。',
+      artHtml: `<span class="inspect-svg" style="color:#f5c84c;">${SVG_COIN}</span>`,
+      theme: 'currency'
+    });
+  } else if (kind === 'stone') {
+    overlays.openInfoInspect({
+      badge: '[貨幣]',
+      title: '賢者之石',
+      sub: `當前持有 ${run.redStoneCurrency}`,
+      desc: '跨關保留的高階貨幣。\n由催化階段落入底部化合槽的賢者原石提煉轉化而成，用於商店商品刷新、中關／Boss 干擾刷新，以及尾關 Boss 戰自動加碼投入。',
+      artHtml: `<span class="inspect-svg" style="color:#f05a72;">${SVG_SAGE_GEM}</span>`,
+      theme: 'currency'
+    });
+  } else {
+    overlays.openInfoInspect({
+      badge: '[貨幣]',
+      title: '逆時發條',
+      sub: `當前持有 ${run.rewindSpring ?? 0}`,
+      desc: '稀有的關卡重試回溯貨幣。\n可於右上 ☰ 選單主動消耗，或於結算未達標且尚有庫存時自動消耗，退回本關商店整備期（保留已賺資源與損毀，重置分數／Boss 血量與裝甲，推進重試種子並新開商店）。',
+      artHtml: `<span class="inspect-svg" style="color:#cfd8e3;">${SVG_REWIND_GEAR}</span>`,
+      theme: 'currency'
+    });
+  }
+}
+
+function showPhaseBadgeInspect() {
+  const p = stage?.state.phase ?? 'ready';
+  const infoMap = {
+    ready: {
+      title: 'Phase 0・待機階段',
+      desc: '包含進關前商店整備與按下進關後待發射期。\n僅此階段可拖曳調整底部卡槽左右順序；下拉右側拉桿蓄力放手後即鎖定結果並無縫進入投料。'
+    },
+    launch: {
+      title: 'Phase 1・投料階段',
+      desc: '自動連發本關全部投料彈。進熔爐會從頂部吐出 3 顆金彈；金彈落入底部化合槽收集金幣並累積凝結賢者原石。'
+    },
+    catalyst: {
+      title: 'Phase 2・催化階段',
+      desc: '依序釋放賢者原石。進入轉化熔爐者直接消耗並開啟鍊成狂熱（尾關並即時破除 1 層 Boss 裝甲）；落入底部者提煉轉化為賢者之石貨幣。'
+    },
+    fever: {
+      title: `Phase 3・鍊成狂熱 W${stage?.state.wave ?? 1}`,
+      desc: '釋放爐心彈波次制，享有波次倍率且高級狂熱時底部槽分 ×2。踩中爆爐口將觸發爆爐判定。'
+    },
+    settle: {
+      title: '關卡結算',
+      desc: '本關模擬已完成，即將進入下一關商店整備。'
+    }
+  };
+  const info = infoMap[p] || infoMap.ready;
+  overlays.openInfoInspect({
+    badge: '機台階段',
+    title: info.title,
+    sub: stage?.state.highFever && p === 'fever' ? '高級鍊成狂熱覺醒中（槽分 ×2）' : `目前關卡 ${run.getCurrentStage().code}`,
+    desc: info.desc,
+    artHtml: `<span style="font-size:28px;font-weight:900;color:#ffe299;">${p === 'ready' ? 'P0' : p === 'launch' ? 'P1' : p === 'catalyst' ? 'P2' : p === 'fever' ? `W${stage?.state.wave ?? 1}` : '結算'}</span>`,
+    theme: 'info'
+  });
+}
+
+function showPressureInspect() {
+  const tier = run.pressureTier ?? 1;
+  const activeLines = TUNING.PRESSURE_TIERS
+    .filter((t) => t.tier <= tier)
+    .map((t) => `• Tier ${t.tier} ${t.name}：${t.desc}`)
+    .join('\n');
+  overlays.openInfoInspect({
+    badge: '壓力等級',
+    title: `Tier ${tier} — ${(TUNING.PRESSURE_TIERS[tier - 1]?.name) || '常壓'}`,
+    sub: `已疊加 ${tier} 層壓力效果`,
+    desc: activeLines,
+    artHtml: `<span style="font-size:34px;font-weight:900;color:#f5c84c;">T${tier}</span>`,
+    theme: tier >= 4 ? 'hazard' : 'info'
+  });
+}
+
+function showFurnaceInspect() {
+  const f = world.furnace;
+  const statusText = f.isOpen ? '開啟（可吸收）' : '關閉（彈珠滾過）';
+  const multStr = `×${f.scale.toFixed(2)}`;
+  const p = stage?.state.phase ?? 'ready';
+  const phaseDesc = p === 'catalyst'
+    ? '催化階段吸收賢者原石並消耗，首次開啟鍊成狂熱；尾關同時破除 Boss 1 層裝甲。'
+    : p === 'fever'
+      ? '標準機台狂熱期間熔爐關閉，彈珠會直接滾過蓋板。'
+      : '投料階段吸收投料彈或金彈後，自頂部三孔吐出金彈。';
+  overlays.openInfoInspect({
+    badge: '檯面機關',
+    title: '轉化熔爐',
+    sub: `${statusText} ｜ 捕獲倍率 ${multStr}`,
+    desc: `${phaseDesc}\n外圈細線精準對應球心實際進入即會吸收的半徑。`,
+    artHtml: `<span style="font-size:36px;">🔥</span>`,
+    theme: f.isOpen ? 'info' : 'hazard'
+  });
+}
+
+function showElementPinInspect(pin) {
+  const names = { fire: '火元素釘', water: '水元素釘', air: '風元素釘', earth: '土元素釘' };
+  const emojis = { fire: '🔥', water: '💧', air: '💨', earth: '⛰' };
+  const dur = TUNING.ELEMENT_DURATIONS[pin.level] ?? 5.0;
+  const gearNote = pin.gear ? `\n齒輪配件：Lv.${pin.gear.level}（碰撞附帶切線推力）` : '';
+  const title = pin.element ? (names[pin.element] || '元素釘') : '改造釘';
+  const art = pin.element ? (emojis[pin.element] || '✨') : '⚙️';
+  overlays.openInfoInspect({
+    badge: '檯面改造釘',
+    title,
+    sub: `強化等級 Lv.${pin.level || 1}${pin.element ? ` ｜ 激活 ${dur.toFixed(1)}s` : ''}`,
+    desc: `彈珠撞擊時點亮對應元素燈條，四元素同時點亮即觸發「元素共鳴」擴大轉化熔爐捕獲範圍。${gearNote}`,
+    artHtml: `<span>${art}</span>`,
+    theme: 'info'
+  });
+}
+
+function bindInspectionCards() {
+  // Wuxing bottom counters
+  document.querySelectorAll('#rowElementsInner .el-counter[data-g]').forEach((el) => {
+    bindLongPress(el, {
+      onTrigger: () => showWuxingInspect(Number(el.dataset.g)),
+      onStartCancel: () => dock.cancelActiveDrags()
+    });
+  });
+
+  // Base score gauge pills (shared cards where applicable)
+  bindLongPress(document.getElementById('gaugePillLead'), {
+    onTrigger: showFeedLeadInspect,
+    onStartCancel: () => dock.cancelActiveDrags()
+  });
+  bindLongPress(document.getElementById('gaugePillStone'), {
+    onTrigger: showRawStoneInspect,
+    onStartCancel: () => dock.cancelActiveDrags()
+  });
+  bindLongPress(document.getElementById('gaugePillCore'), {
+    onTrigger: showCoreBallInspect,
+    onStartCancel: () => dock.cancelActiveDrags()
+  });
+  bindLongPress(document.getElementById('gaugePillMult'), {
+    onTrigger: () => {
+      const m = stage?.params.machineMult ?? TUNING.MACHINE_MULT;
+      overlays.openInfoInspect({
+        badge: '基礎倍率',
+        title: '機台基礎倍率',
+        sub: `當前倍率 ×${Number(m).toFixed(1)}`,
+        desc: '每顆彈珠落入底部化合槽結算當下即時讀取並乘入分數，受煉金卡效果即時增減。',
+        artHtml: `<span style="font-size:32px;font-weight:900;color:#f5c84c;">×${Number(m).toFixed(1)}</span>`,
+        theme: 'currency'
+      });
+    },
+    onStartCancel: () => dock.cancelActiveDrags()
+  });
+
+  // Three-currency bar (both following play wallet & pinned buy wallet share identical cards)
+  ['walletGoldItem', 'fixedWalletGoldItem'].forEach((id) => {
+    bindLongPress(document.getElementById(id), {
+      onTrigger: () => showCurrencyInspect('gold'),
+      onStartCancel: () => dock.cancelActiveDrags()
+    });
+  });
+  ['walletStoneItem', 'fixedWalletStoneItem'].forEach((id) => {
+    bindLongPress(document.getElementById(id), {
+      onTrigger: () => showCurrencyInspect('stone'),
+      onStartCancel: () => dock.cancelActiveDrags()
+    });
+  });
+  ['walletRewindItem', 'fixedWalletRewindItem'].forEach((id) => {
+    bindLongPress(document.getElementById(id), {
+      onTrigger: () => showCurrencyInspect('rewind'),
+      onStartCancel: () => dock.cancelActiveDrags()
+    });
+  });
+
+  // Status bar items
+  bindLongPress(document.getElementById('bsbPhase'), {
+    onTrigger: showPhaseBadgeInspect,
+    onStartCancel: () => dock.cancelActiveDrags()
+  });
+  ['bsbStonePouch', 'bsbShopStones', 'bsbGoldBar'].forEach((id) => {
+    bindLongPress(document.getElementById(id), {
+      onTrigger: showRawStoneInspect,
+      onStartCancel: () => dock.cancelActiveDrags()
+    });
+  });
+  bindLongPress(document.getElementById('bsbFeverLights'), {
+    onTrigger: showCoreBallInspect,
+    onStartCancel: () => dock.cancelActiveDrags()
+  });
+  bindLongPress(document.getElementById('bsbRight'), {
+    onTrigger: () => {
+      if ((stage?.state.leadsRemaining ?? 1) > 0) showFeedLeadInspect();
+      else showGoldBallInspect();
+    },
+    onStartCancel: () => dock.cancelActiveDrags()
+  });
+
+  // Plunger knob (non-P0 only, longer 680ms hold so normal drawer sliding isn't interrupted)
+  bindLongPress(document.getElementById('plungerKnob'), {
+    delayMs: 680,
+    moveTolPx: 6,
+    canStart: () => {
+      const isP0 = run.macroMode === 'play' && stage?.state.phase === 'ready' && !drawerOpen && !resumeFrozen;
+      return !isP0;
+    },
+    onTrigger: showPressureInspect,
+    onStartCancel: () => dock.cancelActiveDrags()
+  });
+}
+
 // Press-and-hold playfield for 3x speed (disabled automatically while nudge mode is active!)
-// When nudge mode is active, tapping the playfield triggers true contact-transfer cabinet nudge with direction bias.
+// Also hosts FB-024 hit-testing: fixed-radius furnace inspect (ALL phases) & modified pin inspect (preview/P0).
 function bindPlayfieldGestures() {
   let holdTimer = null;
+  let inspectTimer = null;
+  const clearTimers = () => {
+    clearTimeout(holdTimer);
+    clearTimeout(inspectTimer);
+    holdTimer = null;
+    inspectTimer = null;
+  };
   const startHold = (e) => {
     if (e.target.closest('#btnSkip') || e.target.closest('#plungerHitZone')) return;
-    if (run.macroMode !== 'play' || drawerOpen || resumeFrozen || skipSettling) return;
+    if (drawerOpen || resumeFrozen || skipSettling) return;
+    const lp = clientToBoardLogical(e.clientX, e.clientY);
+
+    // 1. Fixed-radius Furnace long-press inspect (ALL phases, takes priority over 3x speed hold)
+    if (lp) {
+      const fdx = lp.x - world.furnace.x;
+      const fdy = lp.y - world.furnace.y;
+      if (fdx * fdx + fdy * fdy <= 32 * 32) {
+        clearTimers();
+        inspectTimer = setTimeout(() => {
+          inspectTimer = null;
+          showFurnaceInspect();
+        }, 360);
+        return;
+      }
+
+      // 2. Modified element/gear pin inspect (preview mode or P0 standby only)
+      const isPreviewOrP0 = (run.macroMode === 'buy' && !drawerOpen) ||
+        (run.macroMode === 'play' && stage?.state.phase === 'ready' && !drawerOpen);
+      if (isPreviewOrP0) {
+        const hitPin = getModifiedPinAt(lp.x, lp.y, 18);
+        if (hitPin) {
+          clearTimers();
+          showElementPinInspect(hitPin);
+          return;
+        }
+      }
+    }
+
+    if (run.macroMode !== 'play') return;
     if (!stage || stage.state.phase === 'ready' || stage.state.phase === 'settle') return;
     synth.unlock();
 
@@ -685,7 +1041,7 @@ function bindPlayfieldGestures() {
       return;
     }
 
-    clearTimeout(holdTimer);
+    clearTimers();
     holdTimer = setTimeout(() => {
       if (nudgeEnabled) return;
       fast3x = true;
@@ -693,7 +1049,7 @@ function bindPlayfieldGestures() {
     }, 160);
   };
   const endHold = () => {
-    clearTimeout(holdTimer);
+    clearTimers();
     fast3x = false;
     icoSpeed3x?.classList.remove('show');
   };
@@ -843,6 +1199,7 @@ void phoneShell;
 // Boot!
 detectStandaloneMode();
 autoScalePhone();
+bindInspectionCards();
 bindPlayfieldGestures();
 if (!tryRestoreP1Lock()) {
   enterBuyPhase();

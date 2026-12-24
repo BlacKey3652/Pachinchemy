@@ -73,10 +73,20 @@ export const TUNING = Object.freeze({
   // Wuxing slot order (left -> right across the 5 bottom main slots)
   WUXING_SLOTS: Object.freeze([
     { group: 0, key: 'earth', name: '土', icon: '⛰' },
-    { group: 1, key: 'metal', name: '金', icon: '⚔' },
+    { group: 1, key: 'metal', name: '金', icon: '🔩' },
     { group: 2, key: 'water', name: '水', icon: '💧' },
-    { group: 3, key: 'wood', name: '木', icon: '🌿' },
+    { group: 3, key: 'wood', name: '木', icon: '🍃' },
     { group: 4, key: 'fire', name: '火', icon: '🔥' }
+  ]),
+
+  // Pressure tiers (Tier 1..6 cumulative stack, displayed on plunger inspection card)
+  PRESSURE_TIERS: Object.freeze([
+    { tier: 1, name: '常壓', desc: '基礎標準難度，無額外懲罰。' },
+    { tier: 2, name: '增壓', desc: '通關固定金幣獎勵減半（無條件捨去）。' },
+    { tier: 3, name: '高溫', desc: '所有關卡目標分數與 Boss HP ×1.2。' },
+    { tier: 4, name: '鍊化', desc: '每關投料彈減少 2 顆。' },
+    { tier: 5, name: '臨界', desc: '卡槽煉金卡有 30% 機率附帶「易碎」邊框（結算 30% 損毀）。' },
+    { tier: 6, name: '超載', desc: '所有關卡目標分數與 Boss HP 再 ×1.5（累計 ×1.8）。' }
   ]),
 
   // Boss armor multipliers (index = remaining armor layers)

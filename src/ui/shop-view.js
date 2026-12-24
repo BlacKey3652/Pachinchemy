@@ -2,6 +2,8 @@
  * Minimal prototype shop view: shows upcoming stage info & random modifier preview,
  * a preview-board button, and the primary "進入下一關" button.
  */
+import { SVG_TARGET, SVG_BLOOD_DROP } from './icons.js';
+
 export function createShopView({ onEnterStage, onPreviewBoard, onInspectStage }) {
   const shopView = document.getElementById('shopView');
   const previewReturnZone = document.getElementById('previewReturnZone');
@@ -44,7 +46,7 @@ export function createShopView({ onEnterStage, onPreviewBoard, onInspectStage })
       <div class="shop-stage-card ${stageDef.type === 'boss' ? 'is-boss' : stageDef.type === 'mid' ? 'is-mid' : ''}">
         <span class="shop-stage-badge">即將進入・${stageDef.code} ${typeLabel}</span>
         <div class="shop-stage-title">${title}</div>
-        <div class="shop-stage-target">🎯 ${targetLabel}</div>
+        <div class="shop-stage-target">${stageDef.type === 'boss' ? SVG_BLOOD_DROP : SVG_TARGET} ${targetLabel}</div>
         ${modHtml}
       </div>
 

@@ -84,7 +84,7 @@
             </div>
 
             <span class="combat-stage-code" id="anteText" title="點擊切換地圖">1-1</span>
-            <button class="hud-left-btn" id="btnHudLeft" type="button" title="返回／回到當前關卡">⌖</button>
+            <button class="hud-left-btn" id="btnHudLeft" type="button" title="返回／回到當前關卡"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="2" fill="currentColor"/><line x1="12" y1="2.5" x2="12" y2="6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><line x1="12" y1="18" x2="12" y2="21.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><line x1="2.5" y1="12" x2="6" y2="12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><line x1="18" y1="12" x2="21.5" y2="12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
 
             <div class="hud-arc-stage" id="arcStage" title="左右滑動瀏覽關卡；長按關卡球查看干擾">
               <div id="arcNodes"></div>
@@ -92,7 +92,7 @@
 
             <div class="hud-right-col" id="hudRightCol">
               <div class="right-target-val" id="rightTargetVal">
-                <span class="target-icon" id="targetIcon">🎯</span>
+                <span class="target-icon" id="targetIcon"><svg class="ui-ico-inline" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5" fill="none" stroke="#ff6b6b" stroke-width="2.2"/><circle cx="12" cy="12" r="4.6" fill="none" stroke="#ffd8d8" stroke-width="1.8"/><circle cx="12" cy="12" r="2.1" fill="#ff5555"/><line x1="12" y1="1.6" x2="12" y2="5.1" stroke="#ffd8d8" stroke-width="1.8" stroke-linecap="round"/><line x1="12" y1="18.9" x2="12" y2="22.4" stroke="#ffd8d8" stroke-width="1.8" stroke-linecap="round"/><line x1="1.6" y1="12" x2="5.1" y2="12" stroke="#ffd8d8" stroke-width="1.8" stroke-linecap="round"/><line x1="18.9" y1="12" x2="22.4" y2="12" stroke="#ffd8d8" stroke-width="1.8" stroke-linecap="round"/></svg></span>
                 <span class="boss-hp-rem-wrap" id="bossHpRemWrap"><span class="boss-hp-rem" id="bossHpRem"></span><span class="boss-hp-slash">/</span></span>
                 <span class="target-main-num" id="scoreTarget">120</span>
               </div>
@@ -188,30 +188,30 @@
               <div class="dock-row-elements" id="rowElements">
                 <div class="dock-row-elements-inner" id="rowElementsInner">
                   <div class="el-counter el-earth" data-g="0"><span>⛰</span><span>+0</span></div>
-                  <div class="el-counter el-metal" data-g="1"><span>⚔</span><span>+0</span></div>
+                  <div class="el-counter el-metal" data-g="1"><span>🔩</span><span>+0</span></div>
                   <div class="el-counter el-water" data-g="2"><span>💧</span><span>+0</span></div>
-                  <div class="el-counter el-wood"  data-g="3"><span>🌿</span><span>+0</span></div>
+                  <div class="el-counter el-wood"  data-g="3"><span>🍃</span><span>+0</span></div>
                   <div class="el-counter el-fire"  data-g="4"><span>🔥</span><span>+0</span></div>
                 </div>
                 <div class="dock-chute-socket" id="chuteSocket"></div>
-                <div class="plunger-knob-btn" id="plungerKnob" title="拉桿：P0 下拉蓄力發射；非 P0 滑動抽屜">T1</div>
+                <div class="plunger-knob-btn" id="plungerKnob" title="拉桿：P0 下拉蓄力發射；非 P0 滑動抽屜（長按看壓力等級）">T1</div>
               </div>
 
               <div class="dock-row-gauge" id="rowGauge">
-                <div class="gauge-pill" title="鉛彈基礎分"><span class="ico-lead"></span><span id="gaugeLead">1</span></div>
-                <div class="gauge-pill" title="賢者之石基礎分"><span class="ico-stone"></span><span id="gaugeStone">5</span></div>
-                <div class="gauge-pill" title="爐心彈基礎分"><span class="ico-core"></span><span id="gaugeCore">10</span></div>
-                <div class="gauge-pill mult" title="機台倍率"><span id="gaugeMult">×1.0</span></div>
+                <div class="gauge-pill" id="gaugePillLead" title="基礎投料彈 [投料彈]"><span class="ico-lead"></span><span id="gaugeLead">1</span></div>
+                <div class="gauge-pill" id="gaugePillStone" title="賢者原石 [投料彈]"><span class="ico-stone"></span><span id="gaugeStone">5</span></div>
+                <div class="gauge-pill" id="gaugePillCore" title="爐心彈 [投料彈]"><span class="ico-core"></span><span id="gaugeCore">10</span></div>
+                <div class="gauge-pill mult" id="gaugePillMult" title="機台基礎倍率"><span id="gaugeMult">×1.0</span></div>
               </div>
 
               <div class="dock-row-cards" id="rowCards"></div>
 
               <div class="dock-row-wallet" id="rowWallet">
-                <div class="wallet-item gold" id="walletGoldItem" title="金彈貨幣"><span class="ico-gold"></span><span id="walletGold">20</span></div>
+                <div class="wallet-item gold" id="walletGoldItem" title="金幣 [貨幣]"><span class="ico-coin" aria-hidden="true"><svg viewBox="0 0 24 24"><path fill="currentColor" fill-rule="evenodd" d="M12 2.5a9.5 9.5 0 1 0 0 19 9.5 9.5 0 0 0 0-19zm0 2.6a6.9 6.9 0 1 1 0 13.8 6.9 6.9 0 0 1 0-13.8zm0 2.5L13.4 10.6 16.4 12 13.4 13.4 12 16.4 10.6 13.4 7.6 12 10.6 10.6Z"/></svg></span><span id="walletGold">20</span></div>
                 <div class="wallet-sep"></div>
-                <div class="wallet-item stone" id="walletStoneItem" title="機台外賢者之石貨幣"><span class="ico-stone"></span><span id="walletStone">1</span></div>
+                <div class="wallet-item stone" id="walletStoneItem" title="賢者之石 [貨幣]"><span class="ico-sage-gem" aria-hidden="true"><svg viewBox="0 0 24 24"><path fill="currentColor" fill-rule="evenodd" d="M12 1.8 19.6 7.4v9.2L12 22.2 4.4 16.6V7.4L12 1.8zm0 3.2L7.3 8.5v7L12 19l4.7-3.5v-7L12 5zm0 2.4 2.7 4.6L12 16.6 9.3 12 12 7.4z"/></svg></span><span id="walletStone">1</span></div>
                 <div class="wallet-sep"></div>
-                <div class="wallet-item rewind" id="walletRewindItem" title="逆時發條（重試回溯貨幣）"><span class="ico-rewind" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7zm8.9 2.3-1.8-.3a7.2 7.2 0 0 0-.7-1.7l1.1-1.5a.9.9 0 0 0-.1-1.2l-1.4-1.4a.9.9 0 0 0-1.2-.1l-1.5 1.1a7.2 7.2 0 0 0-1.7-.7l-.3-1.8a.9.9 0 0 0-.9-.7h-2a.9.9 0 0 0-.9.7l-.3 1.8a7.2 7.2 0 0 0-1.7.7L6.2 4.6a.9.9 0 0 0-1.2.1L3.6 6.1a.9.9 0 0 0-.1 1.2l1.1 1.5a7.2 7.2 0 0 0-.7 1.7l-1.8.3a.9.9 0 0 0-.7.9v2c0 .4.3.8.7.9l1.8.3c.2.6.4 1.2.7 1.7l-1.1 1.5a.9.9 0 0 0 .1 1.2l1.4 1.4c.3.3.9.4 1.2.1l1.5-1.1c.5.3 1.1.5 1.7.7l.3 1.8c.1.4.5.7.9.7h2c.4 0 .8-.3.9-.7l.3-1.8c.6-.2 1.2-.4 1.7-.7l1.5 1.1c.4.3.9.2 1.2-.1l1.4-1.4c.3-.3.4-.9.1-1.2l-1.1-1.5c.3-.5.5-1.1.7-1.7l1.8-.3c.4-.1.7-.5.7-.9v-2a.9.9 0 0 0-.7-.9z" fill="currentColor"/></svg></span><span id="walletRewind">1</span></div>
+                <div class="wallet-item rewind" id="walletRewindItem" title="逆時發條 [貨幣]"><span class="ico-rewind" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7zm8.9 2.3-1.8-.3a7.2 7.2 0 0 0-.7-1.7l1.1-1.5a.9.9 0 0 0-.1-1.2l-1.4-1.4a.9.9 0 0 0-1.2-.1l-1.5 1.1a7.2 7.2 0 0 0-1.7-.7l-.3-1.8a.9.9 0 0 0-.9-.7h-2a.9.9 0 0 0-.9.7l-.3 1.8a7.2 7.2 0 0 0-1.7.7L6.2 4.6a.9.9 0 0 0-1.2.1L3.6 6.1a.9.9 0 0 0-.1 1.2l1.1 1.5a7.2 7.2 0 0 0-.7 1.7l-1.8.3a.9.9 0 0 0-.7.9v2c0 .4.3.8.7.9l1.8.3c.2.6.4 1.2.7 1.7l-1.1 1.5a.9.9 0 0 0 .1 1.2l1.4 1.4c.3.3.9.4 1.2.1l1.5-1.1c.5.3 1.1.5 1.7.7l.3 1.8c.1.4.5.7.9.7h2c.4 0 .8-.3.9-.7l.3-1.8c.6-.2 1.2-.4 1.7-.7l1.5 1.1c.4.3.9.2 1.2-.1l1.4-1.4c.3-.3.4-.9.1-1.2l-1.1-1.5c.3-.5.5-1.1.7-1.7l1.8-.3c.4-.1.7-.5.7-.9v-2a.9.9 0 0 0-.7-.9z" fill="currentColor"/></svg></span><span id="walletRewind">1</span></div>
               </div>
             </div>
 
@@ -220,11 +220,11 @@
           <!-- Fixed Bottom Wallet Bar in Buy Phase -->
           <div class="fixed-buy-wallet" id="fixedBuyWallet">
             <div class="dock-row-wallet">
-              <div class="wallet-item gold" id="fixedWalletGoldItem" title="金彈貨幣"><span class="ico-gold"></span><span id="fixedWalletGold">20</span></div>
+              <div class="wallet-item gold" id="fixedWalletGoldItem" title="金幣 [貨幣]"><span class="ico-coin" aria-hidden="true"><svg viewBox="0 0 24 24"><path fill="currentColor" fill-rule="evenodd" d="M12 2.5a9.5 9.5 0 1 0 0 19 9.5 9.5 0 0 0 0-19zm0 2.6a6.9 6.9 0 1 1 0 13.8 6.9 6.9 0 0 1 0-13.8zm0 2.5L13.4 10.6 16.4 12 13.4 13.4 12 16.4 10.6 13.4 7.6 12 10.6 10.6Z"/></svg></span><span id="fixedWalletGold">20</span></div>
               <div class="wallet-sep"></div>
-              <div class="wallet-item stone" id="fixedWalletStoneItem" title="機台外賢者之石貨幣"><span class="ico-stone"></span><span id="fixedWalletStone">1</span></div>
+              <div class="wallet-item stone" id="fixedWalletStoneItem" title="賢者之石 [貨幣]"><span class="ico-sage-gem" aria-hidden="true"><svg viewBox="0 0 24 24"><path fill="currentColor" fill-rule="evenodd" d="M12 1.8 19.6 7.4v9.2L12 22.2 4.4 16.6V7.4L12 1.8zm0 3.2L7.3 8.5v7L12 19l4.7-3.5v-7L12 5zm0 2.4 2.7 4.6L12 16.6 9.3 12 12 7.4z"/></svg></span><span id="fixedWalletStone">1</span></div>
               <div class="wallet-sep"></div>
-              <div class="wallet-item rewind" id="fixedWalletRewindItem" title="逆時發條（重試回溯貨幣）"><span class="ico-rewind" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7zm8.9 2.3-1.8-.3a7.2 7.2 0 0 0-.7-1.7l1.1-1.5a.9.9 0 0 0-.1-1.2l-1.4-1.4a.9.9 0 0 0-1.2-.1l-1.5 1.1a7.2 7.2 0 0 0-1.7-.7l-.3-1.8a.9.9 0 0 0-.9-.7h-2a.9.9 0 0 0-.9.7l-.3 1.8a7.2 7.2 0 0 0-1.7.7L6.2 4.6a.9.9 0 0 0-1.2.1L3.6 6.1a.9.9 0 0 0-.1 1.2l1.1 1.5a7.2 7.2 0 0 0-.7 1.7l-1.8.3a.9.9 0 0 0-.7.9v2c0 .4.3.8.7.9l1.8.3c.2.6.4 1.2.7 1.7l-1.1 1.5a.9.9 0 0 0 .1 1.2l1.4 1.4c.3.3.9.4 1.2.1l1.5-1.1c.5.3 1.1.5 1.7.7l.3 1.8c.1.4.5.7.9.7h2c.4 0 .8-.3.9-.7l.3-1.8c.6-.2 1.2-.4 1.7-.7l1.5 1.1c.4.3.9.2 1.2-.1l1.4-1.4c.3-.3.4-.9.1-1.2l-1.1-1.5c.3-.5.5-1.1.7-1.7l1.8-.3c.4-.1.7-.5.7-.9v-2a.9.9 0 0 0-.7-.9z" fill="currentColor"/></svg></span><span id="fixedWalletRewind">1</span></div>
+              <div class="wallet-item rewind" id="fixedWalletRewindItem" title="逆時發條 [貨幣]"><span class="ico-rewind" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7zm8.9 2.3-1.8-.3a7.2 7.2 0 0 0-.7-1.7l1.1-1.5a.9.9 0 0 0-.1-1.2l-1.4-1.4a.9.9 0 0 0-1.2-.1l-1.5 1.1a7.2 7.2 0 0 0-1.7-.7l-.3-1.8a.9.9 0 0 0-.9-.7h-2a.9.9 0 0 0-.9.7l-.3 1.8a7.2 7.2 0 0 0-1.7.7L6.2 4.6a.9.9 0 0 0-1.2.1L3.6 6.1a.9.9 0 0 0-.1 1.2l1.1 1.5a7.2 7.2 0 0 0-.7 1.7l-1.8.3a.9.9 0 0 0-.7.9v2c0 .4.3.8.7.9l1.8.3c.2.6.4 1.2.7 1.7l-1.1 1.5a.9.9 0 0 0 .1 1.2l1.4 1.4c.3.3.9.4 1.2.1l1.5-1.1c.5.3 1.1.5 1.7.7l.3 1.8c.1.4.5.7.9.7h2c.4 0 .8-.3.9-.7l.3-1.8c.6-.2 1.2-.4 1.7-.7l1.5 1.1c.4.3.9.2 1.2-.1l1.4-1.4c.3-.3.4-.9.1-1.2l-1.1-1.5c.3-.5.5-1.1.7-1.7l1.8-.3c.4-.1.7-.5.7-.9v-2a.9.9 0 0 0-.7-.9z" fill="currentColor"/></svg></span><span id="fixedWalletRewind">1</span></div>
             </div>
           </div>
 

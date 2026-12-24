@@ -240,6 +240,8 @@ export function createDockController({
     applyProgress(isDrawerOpen() ? 1 : 0, false);
   }
 
+  const cancelDragFns = [];
+
   function bindContinuousDrag(el, { allowTapToggle = true, stopProp = false } = {}) {
     let active = false;
     let startY = 0;
@@ -249,6 +251,14 @@ export function createDockController({
     let lastY = 0;
     let lastT = 0;
     let velY = 0;
+
+    function cancelActiveDrag() {
+      if (!active) return;
+      active = false;
+      moved = false;
+      syncDrawerPosition();
+    }
+    cancelDragFns.push(cancelActiveDrag);
 
     function finish() {
       if (!active) return;
@@ -322,6 +332,7 @@ export function createDockController({
     alignPocketsAndPlunger,
     measureCardSize,
     syncDrawerPosition,
-    applyProgress
+    applyProgress,
+    cancelActiveDrags: () => cancelDragFns.forEach((fn) => fn())
   };
 }

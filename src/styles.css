@@ -359,6 +359,11 @@ html.is-standalone {
   pointer-events: none;
   transition: opacity 0.22s ease, transform 0.24s ease, border-color 0.2s ease, color 0.2s ease;
 }
+.hud-left-btn svg {
+  width: 15px;
+  height: 15px;
+  display: block;
+}
 .top-hud.hud-map-mode .hud-left-btn {
   opacity: 1;
   pointer-events: auto;
@@ -511,10 +516,27 @@ html.is-standalone {
   text-shadow: 0 1px 5px rgba(0, 0, 0, 0.92);
 }
 .target-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 0.96em;
+  height: 0.96em;
   font-size: 0.78em;
   line-height: 1;
   flex-shrink: 0;
-  opacity: 0.92;
+  opacity: 0.95;
+}
+.target-icon svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.ui-ico-inline {
+  width: 1em;
+  height: 1em;
+  display: inline-block;
+  vertical-align: -0.15em;
+  flex-shrink: 0;
 }
 .boss-hp-rem-wrap {
   display: inline-flex;
@@ -1634,10 +1656,30 @@ html.is-standalone {
 .wallet-item.gold { color: var(--gold); }
 .wallet-item.stone { color: #ff7a8f; }
 .wallet-item.rewind { color: #cfd8e3; }
+.ico-coin {
+  display: inline-flex;
+  width: 14px;
+  height: 14px;
+  color: #f5c84c;
+  flex-shrink: 0;
+  filter: drop-shadow(0 0 4px rgba(245, 200, 76, 0.55));
+}
+.ico-coin svg { width: 100%; height: 100%; display: block; }
+
+.ico-sage-gem {
+  display: inline-flex;
+  width: 14px;
+  height: 14px;
+  color: #f05a72;
+  flex-shrink: 0;
+  filter: drop-shadow(0 0 4px rgba(240, 90, 114, 0.65));
+}
+.ico-sage-gem svg { width: 100%; height: 100%; display: block; }
+
 .ico-rewind {
   display: inline-flex;
-  width: 13px;
-  height: 13px;
+  width: 14px;
+  height: 14px;
   color: #cfd8e3;
   flex-shrink: 0;
   filter: drop-shadow(0 0 4px rgba(207, 216, 227, 0.48));
@@ -1901,6 +1943,18 @@ html.is-standalone {
   border-color: #e35a6d;
   background: linear-gradient(180deg, #36191e 0%, #180d0f 100%);
 }
+.inspect-card.type-currency {
+  border-color: #f5c84c;
+  background: linear-gradient(180deg, #302819 0%, #16130e 100%);
+}
+.inspect-card.type-ball {
+  border-color: #7cc4fa;
+  background: linear-gradient(180deg, #1d2630 0%, #11151b 100%);
+}
+.inspect-card.type-info {
+  border-color: var(--brass);
+  background: linear-gradient(180deg, #2b241c 0%, #15120f 100%);
+}
 .inspect-badge {
   font-size: 12px;
   font-weight: 800;
@@ -1922,6 +1976,43 @@ html.is-standalone {
   justify-content: center;
   font-size: 60px;
 }
+.inspect-card.type-currency .inspect-art { border-color: rgba(245, 200, 76, 0.58); }
+.inspect-card.type-ball .inspect-art { border-color: rgba(124, 196, 250, 0.58); }
+.inspect-card.type-info .inspect-art { border-color: rgba(212, 164, 84, 0.58); }
+.inspect-art .inspect-svg {
+  width: 68px;
+  height: 68px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.inspect-art .inspect-svg svg { width: 100%; height: 100%; display: block; }
+.inspect-art .inspect-orb {
+  width: 58px;
+  height: 58px;
+  border-radius: 50%;
+  border-width: 2px;
+}
+.inspect-art .inspect-orb.orb-lead {
+  background: radial-gradient(circle at 32% 28%, #ffffff 0%, #c9d2de 52%, #586170 100%);
+  border: 2px solid #dfe6f0;
+  box-shadow: 0 0 18px rgba(201, 210, 222, 0.45);
+}
+.inspect-art .inspect-orb.orb-gold {
+  background: radial-gradient(circle at 32% 28%, #fff8cf 0%, #f5c84c 52%, #b57a14 100%);
+  border: 2px solid #ffe999;
+  box-shadow: 0 0 20px rgba(245, 200, 76, 0.58);
+}
+.inspect-art .inspect-orb.orb-stone {
+  background: radial-gradient(circle at 35% 28%, #ffb8c6 0%, #e02847 58%, #7a0d22 100%);
+  border: 2px solid #ff9eb0;
+  box-shadow: 0 0 20px rgba(227, 74, 95, 0.65);
+}
+.inspect-art .inspect-orb.orb-core {
+  background: radial-gradient(circle at 38% 34%, #ff8238 0%, #c91c2b 44%, #240709 78%, #0c0405 100%);
+  border: 2px solid #ff6a33;
+  box-shadow: 0 0 22px rgba(255, 86, 40, 0.72);
+}
 .inspect-title { font-size: 24px; font-weight: 900; color: #fff5e0; text-align: center; }
 .inspect-sub {
   font-size: 14px;
@@ -1937,6 +2028,7 @@ html.is-standalone {
   color: #e6dccb;
   line-height: 1.65;
   text-align: center;
+  white-space: pre-line;
   padding: 12px 6px;
   border-top: 1px solid rgba(255, 255, 255, 0.1);
   width: 100%;

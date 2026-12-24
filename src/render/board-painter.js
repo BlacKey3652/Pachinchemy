@@ -362,11 +362,42 @@ export function createBoardPainter(canvas, board) {
     }
   }
 
+  function drawWarningTriangle(c, cx, cy, size) {
+    const h = size * 1.62;
+    const topY = cy - h * 0.56;
+    const botY = cy + h * 0.44;
+    c.save();
+    c.fillStyle = '#ff6b7d';
+    c.strokeStyle = '#ffd1d7';
+    c.lineWidth = 1.1;
+    c.lineJoin = 'round';
+    c.beginPath();
+    c.moveTo(cx, topY);
+    c.lineTo(cx + size, botY);
+    c.lineTo(cx - size, botY);
+    c.closePath();
+    c.fill();
+    c.stroke();
+
+    // Hollowed-out exclamation mark inside triangle
+    c.fillStyle = '#2c0b12';
+    const barW = Math.max(1.8, size * 0.22);
+    const barH = h * 0.34;
+    c.beginPath();
+    c.roundRect(cx - barW / 2, topY + h * 0.34, barW, barH, barW / 2);
+    c.fill();
+    c.beginPath();
+    c.arc(cx, botY - h * 0.16, barW * 0.62, 0, Math.PI * 2);
+    c.fill();
+    c.restore();
+  }
+
   function drawSlotsAndDividers(c, stageState) {
     const slotsDef = board.slots;
     const pTop = slotsDef.pocketVisualTop;
     const pBot = Math.min(slotsDef.pocketVisualBottom, BOARD_VIEW.y + BOARD_VIEW.h - 2);
     const pH = pBot - pTop;
+    const divTop = slotsDef.dividerNormalTop;
     const edges = slotsDef.edges;
     const slotData = stageState?.slots;
     const isHigh = Boolean(stageState?.highFever && stageState?.phase === 'fever');
@@ -386,29 +417,46 @@ export function createBoardPainter(canvas, board) {
         const dispVal = isNull ? 0 : (baseVal + bonus) * (isHigh ? 2 : 1);
 
         c.save();
+        if (isBurst) {
+          // Raised crimson warning lane up to divider height (FB-022)
+          const rg = c.createLinearGradient(0, divTop, 0, pBot);
+          rg.addColorStop(0, 'rgba(227, 74, 95, 0.24)');
+          rg.addColorStop(0.5, 'rgba(227, 74, 95, 0.42)');
+          rg.addColorStop(1, 'rgba(180, 36, 56, 0.56)');
+          c.fillStyle = rg;
+          c.strokeStyle = '#e34a5f';
+          c.lineWidth = 1.5;
+          c.beginPath();
+          c.roundRect(left + 1.5, divTop, w - 3, pBot - divTop, 4);
+          c.fill();
+          c.stroke();
+
+          drawWarningTriangle(c, left + w / 2, (divTop + pTop) * 0.5 + 1, 13.5);
+        }
+
         c.fillStyle = isNull
           ? 'rgba(36, 36, 42, 0.85)'
           : isBurst
-            ? 'rgba(227, 74, 95, 0.36)'
+            ? 'rgba(84, 16, 26, 0.62)'
             : isHigh
               ? 'rgba(245, 200, 76, 0.22)'
               : 'rgba(20, 16, 13, 0.86)';
-        c.strokeStyle = isNull ? '#555866' : isBurst ? '#e34a5f' : isHigh ? '#f5c84c' : '#6c5230';
+        c.strokeStyle = isNull ? '#555866' : isBurst ? '#ff6b7d' : isHigh ? '#f5c84c' : '#6c5230';
         c.lineWidth = 1.6;
         c.beginPath();
         c.roundRect(left + 1.5, pTop, w - 3, pH, 4);
         c.fill();
         c.stroke();
 
-        c.font = `800 ${isBurst ? 20 : 20}px "Segoe UI", "Noto Sans TC", sans-serif`;
+        c.font = `800 20px "Segoe UI", "Noto Sans TC", sans-serif`;
         c.textAlign = 'center';
         c.textBaseline = 'middle';
         if (isNull) {
           c.fillStyle = '#7e8394';
           c.fillText('0', left + w / 2, pTop + pH / 2 + 1);
         } else if (isBurst) {
-          c.fillStyle = '#ff7c8c';
-          c.fillText('💥', left + w / 2, pTop + pH / 2 + 1);
+          c.fillStyle = '#ffd1d7';
+          c.fillText(String(dispVal), left + w / 2, pTop + pH / 2 + 1);
         } else {
           if (isHigh) {
             c.shadowColor = '#f5c84c';
@@ -432,14 +480,30 @@ export function createBoardPainter(canvas, board) {
           const dispVal = isNull ? 0 : (baseVal + bonus) * (isHigh ? 2 : 1);
 
           c.save();
+          if (isBurst) {
+            const rg = c.createLinearGradient(0, divTop, 0, pBot);
+            rg.addColorStop(0, 'rgba(227, 74, 95, 0.24)');
+            rg.addColorStop(0.5, 'rgba(227, 74, 95, 0.42)');
+            rg.addColorStop(1, 'rgba(180, 36, 56, 0.56)');
+            c.fillStyle = rg;
+            c.strokeStyle = '#e34a5f';
+            c.lineWidth = 1.25;
+            c.beginPath();
+            c.roundRect(hx + 1, divTop, hw - 2, pBot - divTop, 3);
+            c.fill();
+            c.stroke();
+
+            drawWarningTriangle(c, hx + hw / 2, (divTop + pTop) * 0.5 + 1, 9.5);
+          }
+
           c.fillStyle = isNull
             ? 'rgba(36, 36, 42, 0.85)'
             : isBurst
-              ? 'rgba(227, 74, 95, 0.36)'
+              ? 'rgba(84, 16, 26, 0.62)'
               : isHigh
                 ? 'rgba(245, 200, 76, 0.22)'
                 : 'rgba(20, 16, 13, 0.86)';
-          c.strokeStyle = isNull ? '#555866' : isBurst ? '#e34a5f' : isHigh ? '#f5c84c' : '#6c5230';
+          c.strokeStyle = isNull ? '#555866' : isBurst ? '#ff6b7d' : isHigh ? '#f5c84c' : '#6c5230';
           c.lineWidth = 1.3;
           c.beginPath();
           c.roundRect(hx + 1, pTop, hw - 2, pH, 3);
@@ -449,12 +513,12 @@ export function createBoardPainter(canvas, board) {
           c.font = `800 13px "Segoe UI", "Noto Sans TC", sans-serif`;
           c.textAlign = 'center';
           c.textBaseline = 'middle';
-          c.fillStyle = isNull ? '#7e8394' : isBurst ? '#ff7c8c' : isHigh ? '#ffe582' : (baseVal >= 15 ? '#f5c84c' : '#e8dec8');
+          c.fillStyle = isNull ? '#7e8394' : isBurst ? '#ffd1d7' : isHigh ? '#ffe582' : (baseVal >= 15 ? '#f5c84c' : '#e8dec8');
           if (isHigh && !isNull && !isBurst) {
             c.shadowColor = '#f5c84c';
             c.shadowBlur = 8;
           }
-          c.fillText(isNull ? '0' : isBurst ? '💥' : String(dispVal), hx + hw / 2, pTop + pH / 2 + 1);
+          c.fillText(isNull ? '0' : String(dispVal), hx + hw / 2, pTop + pH / 2 + 1);
           c.restore();
         }
       }
@@ -570,10 +634,11 @@ export function createBoardPainter(canvas, board) {
     const overRod = Boolean(plunger?.pulling && plunger.pullPx > plunger.rodMaxPx);
     const jitterX = overRod ? (Math.random() - 0.5) * (plunger.power >= 75 ? 2.4 : 1.2) : 0;
 
-    // Extended upward launch power column (stretches past top arch curve up to y = 40)
+    // Dynamic upward launch power column: starts at current plunger/ball base, capped below top-right ☰ menu (FB-025)
     if (plunger?.pulling && plunger.power > 0) {
-      const baseBottomY = 486;
-      const maxBarH = 446;
+      const baseBottomY = Math.min(546, 503 + svgDrop);
+      const minTopY = 128;
+      const maxBarH = Math.max(80, baseBottomY - minTopY);
       const barH = (plunger.power / 100) * maxBarH;
       const topY = baseBottomY - barH;
 
@@ -594,9 +659,9 @@ export function createBoardPainter(canvas, board) {
       c.textBaseline = 'bottom';
       c.lineWidth = 3.2;
       c.strokeStyle = '#1a120a';
-      c.strokeText(`${plunger.power}%`, 370.5, Math.max(24, topY - 4));
+      c.strokeText(`${plunger.power}%`, 370.5, Math.max(minTopY - 4, topY - 4));
       c.fillStyle = plunger.power >= 75 ? '#ffd4db' : '#fff6d6';
-      c.fillText(`${plunger.power}%`, 370.5, Math.max(24, topY - 4));
+      c.fillText(`${plunger.power}%`, 370.5, Math.max(minTopY - 4, topY - 4));
       c.restore();
     }
 
