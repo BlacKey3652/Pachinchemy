@@ -15,7 +15,7 @@
 | 編號 | 類別 | 回饋現象／需求 | 預計修改方向 | 預計影響檔案 | 狀態 |
 | :--- | :--- | :--- | :--- | :--- | :---: |
 | **FB-006** | 物理 / 干擾 | 中關干擾「閥門鏽死 (`rusty_valve`)」生效時，閥門口可能卡球／異常連彈。 | 待確認採用方向：<br>1. 移除碰撞判定但保留視覺（較不符合「阻擋」的直覺）。<br>2. 額外產生阻擋反彈力量／封口斜板滑出保護（待確定）。<br>定案後補上鏽死閥門百球無卡死回歸測試。 | `src/engine/world.js`<br>`src/cabinets/classic.js`<br>`tests/sim.test.html` | `[待確認]` |
-| **FB-008** | 除錯 / 測試 | 新增起始珠子種類測試功能。 | 於 `☰` 除錯選單加入起始球種切換（如鉛彈／金彈／賢者之石／爐心彈與未來替換彈），方便測試各類球體物理、質量與計分管線。 | `src/ui/overlays.js`<br>`src/rules/stage.js`<br>`src/main.js` | `[待確認]` |
+| **FB-008** | 除錯 / 測試 | 新增投料彈／起始球種測試功能。 | 於 `☰` 除錯選單加入投料彈與測試球種切換（如鉛彈／金彈／賢者之石／爐心彈與未來投料彈替換卡），方便測試各類球體物理、質量與計分管線。 | `src/ui/overlays.js`<br>`src/rules/stage.js`<br>`src/main.js` | `[待確認]` |
 | **FB-009** | UI / 檯面美術 | 頂部投放槽視覺修改（目前實際產生金彈位置與上方三孔槽造型不貼合）。 | 重新調整頂部儲槽外觀、位置與實際吐球座標 `reservoir.outlets`，使其與檯面頂拱及出球動畫完全吻合。 | `src/render/board-painter.js`<br>`src/cabinets/classic.js` | `[待確認]` |
 | **FB-012** | 規則 / 物理 / 平衡 | 元素共鳴的熔爐範圍加成（現行 `RESONANCE_FURNACE_SCALE = 1.45`）太大；須防止熔爐放大時穿過周圍既有實牆。 | 待討論調降共鳴放大倍率，並設定熔爐放大總倍率上限（clamp），避免多重放大疊加後穿透弧形導引／承托隔板。 | `src/rules/tuning.js`<br>`src/rules/stage.js`<br>`src/engine/world.js`<br>`core_rules.md` | `[待確認]` |
 | **FB-018** | UI / 手感 / 震動 | **搖台回饋對齊（觸覺／視覺／物理強度）**（由原 `FB-013` 拆出）。 | 待 `FB-013` 搖台物理實裝並實機試玩後，細調對齊手機震動（觸覺）、鏡頭／機台位移幅度（視覺）與剛體傳遞速度（物理強度）三者之回饋曲線與手感一致性。 | `src/render/effects.js`<br>`src/ui/haptics.js`<br>`src/engine/world.js` | `[待確認]` |
@@ -39,6 +39,7 @@
 | **FB-019** | UI / 動畫 | 金彈需求燈條取消兩階段橫移。 | `status-bar.js` 與 `styles.css` 統一商店 `#bsbShopStones`（固定 `62px`）與遊玩紅石袋水平佈局計算，使 `#bsbGoldBar` 在抽屜開合間零水平位移、僅沿垂直中心純上下拉伸。 | `[已實裝 v0.1.2]` |
 | **FB-020** | UI / 演出 | Boss 傷害光束瞄準血量線前沿＋隨機弧度。 | `hud.js` 新增 `getBossVisualHpRatio()`；`effects.js` 將光束終點映射至血條當前前沿座標，並以二次貝茲曲線繪製帶隨機側向偏移之弧線光束。 | `[已實裝 v0.1.2]` |
 | **FB-021** | UI / 回饋 | 底部三貨幣列增加動畫回饋。 | `dock.js` 新增 `syncWallet(animate)` 偵測正向增量，觸發對應項目 `.wallet-pop` 彈跳發光動畫與合併式上浮 `+N` 氣泡提示。 | `[已實裝 v0.1.2]` |
+| **追加排查修正** | 規則 / 決定性 / 音效 | 排查回報：P2→P3 未重置 Combo、Skip 沒跳結算且化合槽分隔消失、中離回歸結果不一致、熔爐吸收與碰撞音效過弱。 | `enterFever()` 補 `combo.resetAll()`；`fastForwardStage()` 結束補派發 `stageSettle` 並修正 `skipBgWorld` 傳 `null` 渲染崩潰與 `cloneForVisualPlayback()` 消耗 RNG 問題；`stage.tick()` 全面改採 `1/240s` 固定步長累加器；重塑 `furnaceEnter`（帶通吸入掃頻＋鐘鳴）並強化 `pinHit`/`ballHit`、修正發射重播與壓縮器搶壓；補 Tests 11–12。 | `[已實裝 v0.1.2]` |
 
 ### 波次 1（含追加調整）：實裝於 [`v0.1.1`](../CHANGELOG.md#v011--2026-12-23)（2026-12-23｜iPhone 17 PWA 滿版、音效震動、HUD 與規則微調）
 

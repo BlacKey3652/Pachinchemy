@@ -300,7 +300,6 @@ const launchControl = createLaunchControl({
     // Save deterministic P1 start snapshot before entering launch (FB-015)
     saveP1LockSnapshot(power);
     if (stage.startLaunch(power)) {
-      synth.launch();
       showToast(`以 ${Math.round(power * 100)}% 力道發射！`);
       syncUI();
     } else {
@@ -767,25 +766,33 @@ function frame(ts) {
 
   // 8x pure-ball visual background playback during Skip transition (clamped dt/substeps)
   if (skipSettling && skipBgWorld) {
+    const worldToRender = skipBgWorld;
     skipElapsed += rawDt;
     const clampedFrame = Math.min(0.033, rawDt);
     const substeps = Math.min(8, Math.max(1, Math.round(8 * (clampedFrame / (1 / 60)))));
     for (let i = 0; i < substeps; i++) {
-      skipBgWorld.update(1 / 60);
+      worldToRender.update(1 / 60);
     }
-    if (!skipModalShown && skipElapsed >= 0.28 && skipSettlementData) {
+    const settleData = skipSettlementData || stage?.state.settlement || null;
+    if (!skipModalShown && skipElapsed >= 0.28 && settleData) {
       skipModalShown = true;
       synth.stageClear();
-      overlays.showSettlement(skipSettlementData, run.currentStageIndex === 14);
+      overlays.showSettlement(settleData, run.currentStageIndex === 14);
     }
     if (skipElapsed >= 0.54) {
+      if (!skipModalShown && settleData) {
+        skipModalShown = true;
+        synth.stageClear();
+        overlays.showSettlement(settleData, run.currentStageIndex === 14);
+      }
       skipSettling = false;
       skipBgWorld = null;
       skipSettlementData = null;
       phoneScreen.classList.remove('is-skipping');
+      syncUI();
     }
     painter.render({
-      world: skipBgWorld,
+      world: worldToRender ?? world,
       stageState: stage ? { ...stage.state, slotPotionBonus: run.slotPotionBonus } : null,
       elementSnap: null,
       plunger: launchControl.state,

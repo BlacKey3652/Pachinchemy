@@ -2178,7 +2178,7 @@
 
           <!-- Row 2: Base Score & Mult Gauge Bar (Unified Visual Icons aligned with Status Bar & Wallet!) -->
           <div class="dock-row-gauge" id="rowGauge">
-            <div class="gauge-pill" title="起始彈基礎分（隨最右側子彈卡切圖示）">
+            <div class="gauge-pill" title="投料彈基礎分（隨最右側投料彈替換卡切圖示）">
               <span id="bulletIcon"><span class="ico-lead"></span></span><span class="gauge-lbl opt-lbl">鉛</span><span>1</span>
             </div>
             <div class="gauge-pill" title="賢者之石基礎分">
@@ -2301,7 +2301,7 @@
       <div class="seg-row">
         <button class="seg-btn" id="btnToggleSplit">5大槽 / 10半槽</button>
         <button class="seg-btn" id="btnToggleCompound">大化合槽 (低隔板)</button>
-        <button class="seg-btn" id="btnCycleBullet">切子彈圖示</button>
+        <button class="seg-btn" id="btnCycleBullet">切投料彈圖示</button>
         <button class="seg-btn" id="btnToggleMap">頂欄切地圖</button>
       </div>
 
@@ -3931,7 +3931,7 @@
   $('btnCycleBullet').onclick = () => {
     state.bulletIdx = (state.bulletIdx + 1) % BULLETS.length;
     syncUI();
-    toast(`切換子彈圖示：${BULLETS[state.bulletIdx].icon} ${BULLETS[state.bulletIdx].name}`);
+    toast(`切換投料彈圖示：${BULLETS[state.bulletIdx].icon} ${BULLETS[state.bulletIdx].name}`);
   };
 
   $('anteText').onclick = (e) => {

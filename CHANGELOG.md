@@ -32,6 +32,16 @@
   - 底部三貨幣列新增 `.wallet-pop` 彈跳發光與合併式上浮 `+N` 氣泡提示。
 - **測試擴充**：`tests/sim.test.html` 新增 Test 8～10（共 10 項回歸測試）。
 
+### 波次 2 排查修正（v0.1.2 追加）
+- **P2 → P3 重置槽位 Combo**：`stage.js` 的 `enterFever()` 開頭補呼叫 `combo.resetAll()`（並維持 `RESET_COMBO_EACH_WAVE = false` 讓狂熱各波之間保留 Combo）；同步補註 `core_rules.md` §8.4。
+- **Skip 結算與畫面崩潰修復**：
+  - `fastForwardStage()` 在解除 `isFastForwarding` 後主動派發 `stageSettle` 事件，修復結算視窗未彈出問題。
+  - `main.js` 結束 Skip 過渡時不再將 `null` 傳入 `painter.render()`（補呼叫 `syncUI()` 與保底顯示結算視窗），`board-painter.js` 補防禦性空值檢查，修復底部化合槽與分隔柱消失問題。
+  - `world.cloneForVisualPlayback()` 改用唯讀 `rng.getState()`，避免複製視覺背景世界時消耗主模擬 RNG。
+- **中離回歸決定性強化**：將 `stage.tick(dt)` 由可變幀間隔改為與物理引擎完全對齊的 `STEP = 1/240s` 單一固定步長累加器（涵蓋連發間隔、熔爐吐球、催化／狂熱落球、Combo 與元素計時），使初次遊玩、中離回歸、可變幀率、3× 加速與 Skip 無頭結算達到完全一致。
+- **音效層次與碰撞回饋重調**：重塑 `furnaceEnter`（新增手機清晰可聞的 `bandpass` 吸入掃頻氣流＋金屬鐘鳴和弦），強化 `pinHit`/`ballHit` 極快起音清脆感並將 `ballHit` 門檻對齊引擎 `85`；移除 `onFire` 多餘 `synth.launch()`；微調動態壓縮器與 `slotScore`/`goldDrop` 比例避免搶壓。
+- **回歸測試擴充**：`tests/sim.test.html` 新增 Test 11（可變幀率／固定步長／Skip 一致性＋RNG 不變＋`stageSettle` 派發）與 Test 12（P2 → P3 Combo 重置），共 12 項測試。
+
 ---
 
 ## [v0.1.1] — 2026-12-23

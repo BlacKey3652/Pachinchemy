@@ -17,14 +17,14 @@ export function createSynth() {
       if (!AC) return null;
       ctx = new AC();
       const comp = ctx.createDynamicsCompressor();
-      comp.threshold.value = -12;
+      comp.threshold.value = -10;
       comp.knee.value = 18;
-      comp.ratio.value = 6;
+      comp.ratio.value = 4.5;
       comp.attack.value = 0.004;
-      comp.release.value = 0.12;
+      comp.release.value = 0.08;
 
       masterGain = ctx.createGain();
-      masterGain.gain.value = 3.5;
+      masterGain.gain.value = 3.0;
       masterGain.connect(comp);
       comp.connect(ctx.destination);
     }
@@ -34,7 +34,7 @@ export function createSynth() {
     return ctx;
   }
 
-  function tone({ type = 'triangle', freq = 440, endFreq = null, duration = 0.08, gain = 0.1, delay = 0 }) {
+  function tone({ type = 'triangle', freq = 440, endFreq = null, duration = 0.08, gain = 0.1, delay = 0, attack = 0.005 }) {
     const c = ensureContext();
     if (!c || !masterGain) return;
     const now = c.currentTime + delay;
@@ -46,12 +46,37 @@ export function createSynth() {
       osc.frequency.exponentialRampToValueAtTime(Math.max(40, endFreq), now + duration);
     }
     g.gain.setValueAtTime(0.0001, now);
-    g.gain.linearRampToValueAtTime(gain, now + 0.006);
+    g.gain.linearRampToValueAtTime(gain, now + Math.min(attack, duration * 0.4));
     g.gain.exponentialRampToValueAtTime(0.0001, now + duration);
     osc.connect(g);
     g.connect(masterGain);
     osc.start(now);
     osc.stop(now + duration + 0.02);
+  }
+
+  function bandpassNoise({ duration = 0.14, gain = 0.14, startFreq = 1500, endFreq = 360, q = 2.4, delay = 0 }) {
+    const c = ensureContext();
+    if (!c || !masterGain) return;
+    const now = c.currentTime + delay;
+    const length = Math.max(1, Math.floor(c.sampleRate * duration));
+    const buf = c.createBuffer(1, length, c.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < length; i++) {
+      data[i] = (Math.random() * 2 - 1) * Math.sin((i / length) * Math.PI);
+    }
+    const src = c.createBufferSource();
+    src.buffer = buf;
+    const filter = c.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.Q.value = q;
+    filter.frequency.setValueAtTime(Math.max(80, startFreq), now);
+    filter.frequency.exponentialRampToValueAtTime(Math.max(80, endFreq), now + duration);
+    const g = c.createGain();
+    g.gain.setValueAtTime(gain, now);
+    src.connect(filter);
+    filter.connect(g);
+    g.connect(masterGain);
+    src.start(now);
   }
 
   function noiseBurst({ duration = 0.12, gain = 0.08, cutoff = 1400, delay = 0 }) {
@@ -108,21 +133,23 @@ export function createSynth() {
     },
     pinHit(impact = 120, x = 200) {
       const now = performance.now();
-      if (now - lastPinAt < 28) return;
+      if (now - lastPinAt < 24) return;
       lastPinAt = now;
       const v = Math.min(1, Math.max(0.18, impact / 380));
       const pos = Math.max(0, Math.min(1, x / 400));
-      const metal = 1180 + pos * 320;
-      const amp = 0.028 + Math.sqrt(v) * 0.05;
-      tone({ type: 'triangle', freq: metal * 1.07, endFreq: metal, duration: 0.048, gain: amp });
-      tone({ type: 'sine', freq: metal * 2.48, endFreq: metal * 2.42, duration: 0.032, gain: amp * 0.45 });
+      const metal = 1420 + pos * 420;
+      const amp = 0.065 + Math.sqrt(v) * 0.085;
+      tone({ type: 'triangle', freq: metal * 1.07, endFreq: metal, duration: 0.058, gain: amp, attack: 0.0015 });
+      tone({ type: 'sine', freq: metal * 2.76, endFreq: metal * 2.68, duration: 0.04, gain: amp * 0.45, attack: 0.0015 });
     },
     ballHit(impact = 140) {
       const now = performance.now();
-      if (now - lastBallAt < 55) return;
+      if (now - lastBallAt < 45) return;
       lastBallAt = now;
-      const v = Math.min(1, Math.max(0.25, impact / 360));
-      tone({ type: 'sine', freq: 1480 + v * 320, endFreq: 980, duration: 0.032, gain: 0.04 + v * 0.04 });
+      const v = Math.min(1, Math.max(0.22, impact / 360));
+      const amp = 0.075 + v * 0.065;
+      tone({ type: 'triangle', freq: 2150 + v * 420, endFreq: 1550, duration: 0.044, gain: amp, attack: 0.0015 });
+      tone({ type: 'sine', freq: 3400, endFreq: 2600, duration: 0.024, gain: amp * 0.4, attack: 0.0015 });
     },
     padHit() {
       tone({ type: 'sine', freq: 280, endFreq: 540, duration: 0.1, gain: 0.14 });
@@ -132,15 +159,17 @@ export function createSynth() {
       noiseBurst({ duration: 0.15, gain: 0.1, cutoff: 2600 });
     },
     furnaceEnter(isGold = false, chain = 0) {
-      // Deep suction bass + bright rising chord; ascends slightly on gold chains
+      // Mid-band suction whoosh + resonant furnace body + shimmering alchemy bell triad
       const step = isGold ? Math.min(6, Math.max(0, chain - 1)) : 0;
       const mult = Math.pow(1.055, step);
-      tone({ type: 'sine', freq: 185 * mult, endFreq: 92 * mult, duration: 0.14, gain: 0.13 });
-      tone({ type: 'sine', freq: 392 * mult, endFreq: 784 * mult, duration: 0.16, gain: 0.12, delay: 0.015 });
-      tone({ type: 'triangle', freq: 587 * mult, endFreq: 1174 * mult, duration: 0.19, gain: 0.085, delay: 0.05 });
+      bandpassNoise({ startFreq: 1500, endFreq: 360, duration: 0.14, gain: 0.16, q: 2.4 });
+      tone({ type: 'triangle', freq: 310 * mult, endFreq: 195 * mult, duration: 0.13, gain: 0.13, attack: 0.003 });
+      tone({ type: 'triangle', freq: 740 * mult, endFreq: 740 * mult, duration: 0.16, gain: 0.14, delay: 0.015, attack: 0.002 });
+      tone({ type: 'sine', freq: 1110 * mult, endFreq: 1110 * mult, duration: 0.18, gain: 0.11, delay: 0.04, attack: 0.002 });
+      tone({ type: 'sine', freq: 1480 * mult, endFreq: 1480 * mult, duration: 0.22, gain: 0.08, delay: 0.065, attack: 0.002 });
     },
     goldDrop() {
-      tone({ type: 'sine', freq: 980, endFreq: 1340, duration: 0.095, gain: 0.085 });
+      tone({ type: 'sine', freq: 980, endFreq: 1340, duration: 0.085, gain: 0.055, delay: 0.022 });
     },
     elementLit(element) {
       if (element === 'fire') {
@@ -173,7 +202,7 @@ export function createSynth() {
         freq: baseFreq * Math.pow(1.06, step),
         endFreq: baseFreq * Math.pow(1.06, step) * 1.15,
         duration: slotVal >= 15 ? 0.17 : 0.1,
-        gain: slotVal >= 15 ? 0.15 : 0.1
+        gain: slotVal >= 15 ? 0.125 : 0.078
       });
     },
     burstHit() {

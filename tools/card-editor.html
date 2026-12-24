@@ -377,7 +377,7 @@
         <select id="fFlag">
           <option value="">全部特性</option>
           <option value="alchemyEncouraged">僅鼓勵鍊成</option>
-          <option value="isBullet">僅彈藥替換</option>
+          <option value="isBullet">僅投料彈替換</option>
           <option value="isFuse">僅保險絲</option>
           <option value="isScaling">僅成長保值</option>
         </select>
@@ -674,7 +674,7 @@
           <span class="badge ${statusCls(c.status)}">${statusLabel(c.status)}</span>
           ${c.rarity === 'LR' ? '<span class="badge lr">嚴苛解鎖</span>' : ''}
           ${c.alchemyEncouraged ? '<span class="badge alc">鼓勵鍊成</span>' : ''}
-          ${c.isBullet ? '<span class="badge flag">子彈</span>' : ''}
+          ${c.isBullet ? '<span class="badge flag">投料彈</span>' : ''}
           ${c.isFuse ? '<span class="badge flag">保險絲</span>' : ''}
           ${c.isScaling ? '<span class="badge flag">成長保值</span>' : ''}
           ${disabledCabs.length ? `<span class="badge" style="color:#ff9c9c">禁:${esc(disabledCabs.join('/'))}</span>` : ''}
@@ -880,7 +880,7 @@
       <div class="section-title">機制旗標</div>
       <div class="check-group">
         <label><input type="checkbox" id="eAlc" ${c.alchemyEncouraged?'checked':''}> 鼓勵鍊成 (未開0.1 / 已開0.5)</label>
-        <label><input type="checkbox" id="eBullet" ${c.isBullet?'checked':''}> 彈藥替換（互斥）</label>
+        <label><input type="checkbox" id="eBullet" ${c.isBullet?'checked':''}> 投料彈替換（互斥）</label>
         <label><input type="checkbox" id="eFuse" ${c.isFuse?'checked':''}> 保險絲（即時防爆）</label>
         <label><input type="checkbox" id="eScaling" ${c.isScaling?'checked':''}> 成長型（卸下保值）</label>
       </div>
@@ -1422,10 +1422,10 @@
       cabinets: {
         note: '六大「大業」機台塗裝：決定盤面配置、狂熱規則模組與商店抽卡 cabinet_weight。',
         items: [
-          { title: '1. 原質（Prima Materia）', sub: '黃銅鍋爐偶｜經典蒸氣龐克', desc: '20 鉛彈、5 卡槽、標準 5 個五行化合槽（大槽）盤面、右側單蒸氣閥門與標準狂熱規則。' },
+          { title: '1. 原質（Prima Materia）', sub: '黃銅鍋爐偶｜經典蒸氣龐克', desc: '20 顆投料彈（預設鉛彈）、5 卡槽、標準 5 個五行化合槽（大槽）盤面、右側單蒸氣閥門與標準狂熱規則。' },
           { title: '2. 黑化（Nigredo）', sub: '黑煙鴉醫（烏鴉）｜焦黑鑄鐵・爐鐵紅橘', desc: '加大轉化熔爐爐心；左右兩側皆設獨立蒸氣閥門；狂熱直接全盤分流為 10 半槽，固定出現 2 個爆爐口（移除《分流鍊成陣》等衝突卡）。' },
           { title: '3. 白化（Albedo）', sub: '瓷偶修女（天鵝）｜優雅流線・亮銀', desc: '卡槽 -1 格（共 4 格）、盤面無蒸氣閥門（移除閥門類卡與《閥門鏽死》）；正面補償特色待補充。' },
-          { title: '4. 黃化（Citrinitas）', sub: '太陽君主（獅子）｜亮鍍金・琥珀黃', desc: '起始鉛彈 -5 顆（15 顆），投料進熔爐吐出金彈 +1（預設吐 4 顆）；商店物價與關卡金彈獎勵皆提高。' },
+          { title: '4. 黃化（Citrinitas）', sub: '太陽君主（獅子）｜亮鍍金・琥珀黃', desc: '投料彈 -5 顆（15 顆），投料進熔爐吐出金彈 +1（預設吐 4 顆）；商店物價與關卡金彈獎勵皆提高。' },
           { title: '5. 紅化（Rubedo）', sub: '赤紅賢者（鳳凰）｜紅銅・暗紅寶石', desc: '取消每關保底 1 顆機台內賢者之石（初始 0/3，仍可累積至 3）；開局不發 1 顆機台外賢者石，改發 1 張《禁忌賢者石》至背包（不強制裝備）。' },
           { title: '6. 終局（Ouroboros）', sub: '銜尾蛇｜原質機械＋以太流光', desc: '循環爐心規則：狂熱維持中央熔爐開啟，風險槽特化為《廢料口 scrap_slot》；進熔爐下波球 +1、落廢料口／歸零槽 -1，歸 0 才觸發爆爐判定；元素共鳴可擴大狂熱期熔爐；移出爆爐口鄰槽幾何卡；關卡目標分數較高。' }
         ]
@@ -1436,7 +1436,7 @@
           { title: 'Tier 1 — 常壓', sub: '基礎標準難度', desc: '無額外懲罰。' },
           { title: 'Tier 2 — 增壓', sub: '經濟緊縮', desc: '通關固定金彈獎勵減半（無條件捨去）。' },
           { title: 'Tier 3 — 高溫', sub: '分數門檻提升', desc: '所有關卡目標分數與 Boss HP ×1.2。' },
-          { title: 'Tier 4 — 鍊化', sub: '投料減量', desc: '每關起始鉛彈減少 2 顆。' },
+          { title: 'Tier 4 — 鍊化', sub: '投料減量', desc: '每關投料彈減少 2 顆。' },
           { title: 'Tier 5 — 臨界', sub: '易碎基因系統', desc: '出現卡牌 30% 機率附帶「易碎」邊框；裝備完成該關結算有 30% 損毀消失；卡牌鍊成／精煉採基因遺傳：無+無 0%／有+無 50%／有+有 100%。' },
           { title: 'Tier 6 — 超載', sub: '分數門檻疊乘', desc: '所有關卡目標分數與 Boss HP 再 ×1.5（與 Tier 3 乘算疊加，累計 ×1.8）。' }
         ]
@@ -1447,7 +1447,7 @@
           { title: '1. 狂熱試煉', sub: 'must_fever', desc: '本關強制需要進入鍊成狂熱才算通關。' },
           { title: '2. 閥門鏽死', sub: 'rusty_valve', desc: '本關蒸氣閥門不會打開（白化移出抽池；優先級低於卡牌永久開啟效果如滿級《閥門工匠》）。' },
           { title: '3. 爐口收縮', sub: 'narrow_furnace', desc: '本關熔爐基礎捕獲半徑 ×0.9。' },
-          { title: '4. 配給縮減', sub: 'reduced_ration', desc: '本關起始鉛彈減少 3 顆。' },
+          { title: '4. 配給縮減', sub: 'reduced_ration', desc: '本關投料彈減少 3 顆。' },
           { title: '5. 降溫運行', sub: 'cool_down', desc: '本關鍊成狂熱波次倍率基數 (wave_base) 降至 1.05。' },
           { title: '6. 煉金耗損', sub: 'alchemy_loss', desc: '本關需每 15 顆金彈落槽才產出 1 顆機台內賢者之石。' },
           { title: '7. 低效配方', sub: 'inefficient_recipe', desc: '本關投料階段進熔爐產出的金彈數量 -1（最低保底 1 顆，不會扣至 0）。' },

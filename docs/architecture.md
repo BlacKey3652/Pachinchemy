@@ -31,7 +31,7 @@ Audio / Net    WebAudio、錢包、大廳                    可整個拔掉（�
 |---|---|---|
 | 網格索引在模組載入時一次建好（`cells`） | 釘子可於商店轉化為元素釘並升級（維持固定半徑與反彈係數，但不同機台佈局或卡牌仍可能動態增減盤面物件） | 盤面變動後呼叫 `board.rebuildIndex()`，或只重建受影響的格子 |
 | 全域單例 `const board`、`rails` | 每個機台塗裝（`cabinet_type`）要不同佈局 | `createBoard(config)` 回傳實例，`World` 持有 |
-| 球只分普通、金（`isBonus`）、紅（`isFinal`） | 要有鉛彈、金彈、賢者之石、禁忌賢者石、爐心彈五種 | `ball.kind` 欄位，各自的行為寫在 `ballKinds`／計分表（`forbidden_stone` 採正數基礎分＋獨立 `score_sign = -1`） |
+| 球只分普通、金（`isBonus`）、紅（`isFinal`） | 要有投料彈（預設鉛彈）、金彈、賢者之石、禁忌賢者石、爐心彈五大類 | `ball.kind` 欄位，各自的行為寫在 `ballKinds`／計分表（`forbidden_stone` 採正數基礎分＋獨立 `score_sign = -1`） |
 | 捕捉半徑用 `portalScale` 的固定幾個值；進洞永遠有效 | 元素共鳴要連續縮放；熔爐要能關閉（標準機台 Phase 3） | `world.furnace.scale` 與 `world.furnace.isOpen` 隨時可改；`isOpen=false` 時 `furnaceEntry` 直接回傳 null，球當一般物體處理 |
 | 規則和演出混在 `arcade.js` 一個 600KB 檔案 | 難以維護 | 分成 ES module，見下 |
 | 結果由伺服器種子決定 | 新遊戲是離線肉鴿，且須防止中離重刷結果 | 保留決定性種子，並建立**發射後結果鎖定原則**（`P0→P1` 放手即寫入獨立 `P1` 開頭鎖定快照供中離回歸重播，與 `逆時發條` 分離；未來僅「真實搖台」預留為手動例外；開發若發現任何不可控或意外重抽缺口須即時提出） |
@@ -192,7 +192,7 @@ stateDiagram-v2
     [*] --> shop: 新局開局（金彈 20 + 機台外石 1 + 逆時發條 1）
     shop --> standby: 按進關進入 P0 待機（觸發 onStageStart 與開關干擾，鎖定商店與背包）
     standby --> launch: 拉桿放手進入 P1 投料（無過場；鎖定發射起始狀態與 P1 快照）
-    launch --> catalyst: 鉛彈全部落定
+    launch --> catalyst: 投料彈全部落定
     launch --> settle: 滿足過關條件且點 ⏭ Skip（非禁忌石）
     catalyst --> settle: catalyst_furnace_hits == 0 或滿足過關條件點 ⏭ Skip（非禁忌石）
     catalyst --> fever: catalyst_furnace_hits >= 1
@@ -234,7 +234,7 @@ reference 的 `MarblePhysics.board` 已經長這樣，只是寫死在模組裡�
 | 階段 | 目標 | 驗收 |
 |---|---|---|
 | M0 | 專案骨架、`engine` 跑得起來、`cabinets/classic` 盤面 | 測試頁：發射 100 顆球，同種子結果相同 |
-| M1 | 單關 `launch → settle`：鉛彈、熔爐吐金彈、化合槽計分、賢者之石產出 | 能玩完一關，HUD 顯示目標分數 |
+| M1 | 單關 `launch → settle`：投料彈（預設鉛彈）、熔爐吐金彈、化合槽計分、賢者之石產出 | 能玩完一關，HUD 顯示目標分數 |
 | M2 | `catalyst + fever(standard)`：賢者之石、爐心彈、爆爐口、高級狂熱機率 | 能打一場狂熱，結果與規格公式一致 |
 | M3 | 卡牌系統：鉤子、計分管線、底部 5 個卡槽、前 5 張卡 | 卡牌效果會在卡槽跳字 |
 | M4 | 元素釘與共鳴、商店零件 | 四元素全亮時熔爐半徑變大 |

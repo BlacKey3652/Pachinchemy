@@ -384,6 +384,87 @@
       return `Skip閘門=PASS, 發條保留gold=${run.gold}, retry=${run.stageRetryCounts[0]}, shopGen=${run.shopGenerationId}`;
     });
 
+    // Test 11: Stage-level determinism across variable dt vs steady 1/60s vs mid-stage fastForwardStage() + RNG integrity
+    test('單關決定性（可變幀率 vs 固定步長 vs Skip 無頭結算一致、視覺副本不動主 RNG、派發 stageSettle）', () => {
+      function runStageWithDt(seed, dtMode) {
+        const run = createRun({ seed });
+        const board = createBoard(CLASSIC_CABINET);
+        const world = new World(board, { seed });
+        const hookBus = createHookBus(() => run.equippedCards, () => false);
+        let settleEvents = 0;
+        const st = createStageController({
+          world,
+          run,
+          stageDef: run.stages[0],
+          hookBus,
+          rng: run.getStageRng(0).fork('rules'),
+          onVisualEvent: (ev) => { if (ev.type === 'stageSettle') settleEvents++; }
+        });
+        st.startLaunch(0.55);
+
+        if (dtMode === 'steady') {
+          let guard = 0;
+          while (st.state.phase !== 'settle' && guard < 60 * 180) {
+            st.tick(1 / 60);
+            guard++;
+          }
+        } else if (dtMode === 'janky') {
+          const pattern = [0.008, 0.017, 0.031, 0.012, 0.025, 0.019, 0.007, 0.044];
+          let idx = 0;
+          let guard = 0;
+          while (st.state.phase !== 'settle' && guard < 20000) {
+            st.tick(pattern[idx % pattern.length]);
+            idx++;
+            guard++;
+          }
+        } else if (dtMode === 'skip') {
+          for (let i = 0; i < 120; i++) st.tick(1 / 60);
+          const beforeState = world.rng.getState();
+          world.cloneForVisualPlayback();
+          assert(world.rng.getState() === beforeState, 'cloneForVisualPlayback 不得消耗主模擬 RNG');
+          st.fastForwardStage();
+        }
+        assert(st.state.phase === 'settle', `模式 ${dtMode} 未進入 settle`);
+        assert(settleEvents === 1, `模式 ${dtMode} 應精準派發 1 次 stageSettle，實得 ${settleEvents}`);
+        return {
+          score: st.state.score,
+          goldEarned: st.economy.state.goldEarned,
+          catalystHits: st.state.catalystFurnaceHits,
+          feverWaves: st.state.wave,
+          stones: st.economy.state.currencyStonesGained
+        };
+      }
+
+      const rSteady = runStageWithDt(314159, 'steady');
+      const rJanky = runStageWithDt(314159, 'janky');
+      const rSkip = runStageWithDt(314159, 'skip');
+      assert(JSON.stringify(rSteady) === JSON.stringify(rJanky), `可變幀率結果不一致: steady=${JSON.stringify(rSteady)} vs janky=${JSON.stringify(rJanky)}`);
+      assert(JSON.stringify(rSteady) === JSON.stringify(rSkip), `Skip 無頭結果不一致: steady=${JSON.stringify(rSteady)} vs skip=${JSON.stringify(rSkip)}`);
+      return `三模式完全一致: score=${rSteady.score}, gold=${rSteady.goldEarned}, hits=${rSteady.catalystHits}, waves=${rSteady.feverWaves}, stones=${rSteady.stones}`;
+    });
+
+    // Test 12: P2 -> P3 combo reset & P3 cross-wave retention
+    test('P2 → P3 進入狂熱時重置各槽 Combo，且狂熱波次間維持保留', () => {
+      const run = createRun({ seed: 808 });
+      const board = createBoard(CLASSIC_CABINET);
+      const world = new World(board, { seed: 808 });
+      const hookBus = createHookBus(() => run.equippedCards, () => false);
+      const st = createStageController({ world, run, stageDef: run.stages[0], hookBus, rng: createRng(808) });
+
+      st.debugJumpPhase('catalyst');
+      st.combo.hit('g-2', 'catalyst');
+      st.combo.hit('g-2', 'catalyst');
+      assert(st.combo.get('g-2') === 2, `P2 應累計 combo=2，實得 ${st.combo.get('g-2')}`);
+
+      st.debugJumpPhase('fever');
+      assert(st.combo.get('g-2') === 0, `進入 P3 狂熱時 combo 應重置為 0，實得 ${st.combo.get('g-2')}`);
+
+      st.combo.hit('g-1', 'fever');
+      assert(st.combo.get('g-1') === 1, 'P3 Wave 1 應累計 combo=1');
+      assert(st.params.resetComboEachWave === false, 'P3 波次間預設不應重置 combo');
+      return `P2累計=2 -> P3重置=0 -> P3保留設定=true`;
+    });
+
     // Render report
     let passed = 0;
     for (const r of results) {

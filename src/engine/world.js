@@ -206,7 +206,7 @@ export class World {
    * for visual-only 8x Skip background playback without affecting main simulation state.
    */
   cloneForVisualPlayback() {
-    const copy = new World(this.board, { seed: (this.rng.nextUint32() ^ 0x5a5a5a5a) >>> 0 });
+    const copy = new World(this.board, { seed: (this.rng.getState() ^ 0x5a5a5a5a) >>> 0 });
     copy.time = this.time;
     copy.furnace = { ...this.furnace };
     copy.valves = this.valves.map((v) => ({

@@ -630,6 +630,7 @@ export function createBoardPainter(canvas, board) {
   }
 
   function render({ world, stageState, elementSnap, plunger, effects, isP0 }) {
+    if (!world) return;
     if (board.pins.length !== cachedPinCount) rebuildStaticLayer();
 
     const cssW = canvas.width / dpr;

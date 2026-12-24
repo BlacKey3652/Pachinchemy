@@ -3,6 +3,7 @@
  * Pure simulation + rules controller: no DOM dependencies.
  */
 import { ENGINE_EVENTS } from '../engine/events.js';
+import { STEP } from '../engine/world.js';
 import { TUNING } from './tuning.js';
 import { createComboTracker } from './combo.js';
 import { createStageEconomy } from './economy.js';
@@ -155,6 +156,8 @@ export function createStageController({ world, run, stageDef, hookBus, rng, onVi
     isFastForwarding: false
   };
 
+  let tickRemainder = 0;
+
   function isSlotSealed(idx) {
     return state.sealedSlotIndex === idx;
   }
@@ -261,6 +264,7 @@ export function createStageController({ world, run, stageDef, hookBus, rng, onVi
     state.phase = 'launch';
     state.launchCooldown = 0;
     state.idleTimer = 0;
+    tickRemainder = 0;
     fireOneLead();
     emitVisual('phaseChange', { phase: 'launch' });
     return true;
@@ -336,6 +340,7 @@ export function createStageController({ world, run, stageDef, hookBus, rng, onVi
   }
 
   function enterFever() {
+    combo.resetAll();
     state.phase = 'fever';
     state.enteredFever = true;
     state.wave = 0;
@@ -526,7 +531,7 @@ export function createStageController({ world, run, stageDef, hookBus, rng, onVi
             impulse: ev.impulse
           });
           emitVisual('padHit', ev);
-        } else if (ev.kind === 'ball' && ev.impact > 110) {
+        } else if (ev.kind === 'ball' && ev.impact > 85) {
           emitVisual('ballHit', ev);
         }
         break;
@@ -670,34 +675,33 @@ export function createStageController({ world, run, stageDef, hookBus, rng, onVi
     }
   }
 
-  function tick(dt) {
+  function stepFixedTick() {
     if (state.phase === 'ready' || state.phase === 'settle') return;
 
-    const clampedDt = Math.min(0.05, Math.max(0, dt));
-    state.simTime += clampedDt;
+    state.simTime += STEP;
 
     if (state.bossAllInFlashTimer > 0) {
-      state.bossAllInFlashTimer = Math.max(0, state.bossAllInFlashTimer - clampedDt);
+      state.bossAllInFlashTimer = Math.max(0, state.bossAllInFlashTimer - STEP);
     }
 
     const hasActive = world.hasActiveBalls();
-    combo.tick(clampedDt, state.phase);
-    elements.tick(clampedDt, hasActive, (h, p) => emitHook(h, p));
+    combo.tick(STEP, state.phase);
+    elements.tick(STEP, hasActive, (h, p) => emitHook(h, p));
     if (state.phase === 'launch' || state.phase === 'catalyst') {
       updateFurnaceForPhase();
     }
 
-    // Phase-specific auto-release queues
+    // Phase-specific auto-release queues (fixed 1/240s stepping for full determinism)
     if (state.phase === 'launch') {
       if (state.leadsRemaining > 0) {
-        state.launchCooldown -= clampedDt;
-        if (state.launchCooldown <= 0 && world.canLaunch()) {
+        state.launchCooldown -= STEP;
+        if (state.launchCooldown <= 1e-9 && world.canLaunch()) {
           fireOneLead();
         }
       }
       if (state.goldQueue > 0 && world.getActiveCount() < TUNING.MAX_ACTIVE_BALLS) {
-        state.goldSpawnCooldown -= clampedDt;
-        if (state.goldSpawnCooldown <= 0) {
+        state.goldSpawnCooldown -= STEP;
+        if (state.goldSpawnCooldown <= 1e-9) {
           const base = getBaseForKind('gold', params);
           world.spawnFromReservoir('gold', state.nextOutlet, { base });
           state.nextOutlet = (state.nextOutlet + 1) % 3;
@@ -707,21 +711,21 @@ export function createStageController({ world, run, stageDef, hookBus, rng, onVi
       }
     } else if (state.phase === 'catalyst') {
       if (state.catalystRemaining > 0) {
-        state.catalystDropCooldown -= clampedDt;
-        if (state.catalystDropCooldown <= 0 && world.getActiveCount() < TUNING.MAX_ACTIVE_BALLS) {
+        state.catalystDropCooldown -= STEP;
+        if (state.catalystDropCooldown <= 1e-9 && world.getActiveCount() < TUNING.MAX_ACTIVE_BALLS) {
           dropOneCatalystStone();
         }
       }
     } else if (state.phase === 'fever') {
       if (state.waveBallsRemaining > 0) {
-        state.waveDropCooldown -= clampedDt;
-        if (state.waveDropCooldown <= 0 && world.getActiveCount() < TUNING.MAX_ACTIVE_BALLS) {
+        state.waveDropCooldown -= STEP;
+        if (state.waveDropCooldown <= 1e-9 && world.getActiveCount() < TUNING.MAX_ACTIVE_BALLS) {
           dropOneCoreBall();
         }
       }
     }
 
-    const events = world.update(clampedDt);
+    const events = world.stepFixed(1);
     for (let i = 0; i < events.length; i++) {
       handleEngineEvent(events[i]);
     }
@@ -730,26 +734,41 @@ export function createStageController({ world, run, stageDef, hookBus, rng, onVi
     if (state.phase === 'launch') {
       const done = state.leadsRemaining === 0 && state.goldQueue === 0 && !world.hasActiveBalls();
       if (done) {
-        state.idleTimer += clampedDt;
-        if (state.idleTimer >= TUNING.SETTLE_GRACE_SECONDS) enterCatalyst();
+        state.idleTimer += STEP;
+        if (state.idleTimer + 1e-9 >= TUNING.SETTLE_GRACE_SECONDS) enterCatalyst();
       } else {
         state.idleTimer = 0;
       }
     } else if (state.phase === 'catalyst') {
       const done = state.catalystRemaining === 0 && !world.hasActiveBalls();
       if (done) {
-        state.idleTimer += clampedDt;
-        if (state.idleTimer >= TUNING.SETTLE_GRACE_SECONDS) finishCatalyst();
+        state.idleTimer += STEP;
+        if (state.idleTimer + 1e-9 >= TUNING.SETTLE_GRACE_SECONDS) finishCatalyst();
       } else {
         state.idleTimer = 0;
       }
     } else if (state.phase === 'fever') {
       const done = state.waveBallsRemaining === 0 && !world.hasActiveBalls();
       if (done) {
-        state.idleTimer += clampedDt;
-        if (state.idleTimer >= TUNING.SETTLE_GRACE_SECONDS) finishWave();
+        state.idleTimer += STEP;
+        if (state.idleTimer + 1e-9 >= TUNING.SETTLE_GRACE_SECONDS) finishWave();
       } else {
         state.idleTimer = 0;
+      }
+    }
+  }
+
+  function tick(dt) {
+    if (state.phase === 'ready' || state.phase === 'settle') return;
+
+    const clampedDt = Math.min(0.05, Math.max(0, dt));
+    tickRemainder += clampedDt;
+    while (tickRemainder + 1e-12 >= STEP) {
+      tickRemainder -= STEP;
+      stepFixedTick();
+      if (state.phase === 'settle' || state.phase === 'ready') {
+        tickRemainder = 0;
+        break;
       }
     }
   }
@@ -767,13 +786,13 @@ export function createStageController({ world, run, stageDef, hookBus, rng, onVi
    * Headless fast-forward simulation from any active stage phase (P1-P3) to final settlement.
    * Preserves 100% of events, hooks, scores, rewards, and fuse burns.
    */
-  function fastForwardStage(maxSteps = 60 * 300) {
+  function fastForwardStage(maxSteps = 240 * 300) {
     if (state.phase === 'ready' || state.phase === 'settle') return false;
     state.isFastForwarding = true;
     try {
       let steps = 0;
       while (state.phase !== 'settle' && steps < maxSteps) {
-        tick(1 / 60);
+        stepFixedTick();
         steps += 1;
       }
       if (state.phase !== 'settle') {
@@ -781,6 +800,9 @@ export function createStageController({ world, run, stageDef, hookBus, rng, onVi
       }
     } finally {
       state.isFastForwarding = false;
+    }
+    if (state.phase === 'settle' && state.settlement) {
+      emitVisual('stageSettle', state.settlement);
     }
     return true;
   }
@@ -790,6 +812,7 @@ export function createStageController({ world, run, stageDef, hookBus, rng, onVi
     world.clearBalls();
     state.goldQueue = 0;
     state.idleTimer = 0;
+    tickRemainder = 0;
     if (targetPhase === 'ready') {
       state.phase = 'ready';
       state.leadsRemaining = params.leadBallCount;
