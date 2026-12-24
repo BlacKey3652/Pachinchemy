@@ -70,22 +70,27 @@ export function createHudController({
 
   function applyBarPercent(nextPct, immediateDrop = false) {
     const clamped = Math.max(0, Math.min(100, Number.isFinite(nextPct) ? nextPct : 0));
-    const isDrop = clamped < barPct - 0.05;
+    const isDrop = clamped < barPct - 1e-4;
+    const isGain = clamped > barPct + 1e-4;
     if (isDrop && immediateDrop) {
       trailPct = Math.max(trailPct, barPct);
-      drainDelay = 0.32;
+      drainDelay = 0.36;
       hpFillEl.classList.add('no-transition');
-      hpFillEl.style.width = `${clamped.toFixed(2)}%`;
+      hpFillEl.style.width = `${clamped.toFixed(3)}%`;
       void hpFillEl.offsetWidth;
       hpFillEl.classList.remove('no-transition');
-      if (hpDrainTrailEl) hpDrainTrailEl.style.width = `${trailPct.toFixed(2)}%`;
-    } else {
-      if (clamped >= barPct) {
+      if (hpDrainTrailEl) hpDrainTrailEl.style.width = `${trailPct.toFixed(3)}%`;
+    } else if (isGain) {
+      // Positive increase (normal score gain or Boss heal): linear growth, trail follows with no white bar
+      trailPct = Math.max(trailPct, clamped);
+      if (trailPct <= clamped + 0.05) {
         trailPct = clamped;
         drainDelay = 0;
-        if (hpDrainTrailEl) hpDrainTrailEl.style.width = `${trailPct.toFixed(2)}%`;
       }
-      hpFillEl.style.width = `${clamped.toFixed(2)}%`;
+      if (hpDrainTrailEl) hpDrainTrailEl.style.width = `${trailPct.toFixed(3)}%`;
+      hpFillEl.style.width = `${clamped.toFixed(3)}%`;
+    } else if (isDrop) {
+      hpFillEl.style.width = `${clamped.toFixed(3)}%`;
     }
     barPct = clamped;
   }

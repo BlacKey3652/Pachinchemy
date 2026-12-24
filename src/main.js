@@ -155,7 +155,7 @@ const effects = createEffects({
   },
   onDockPop: (ev) => {
     if (!ev) return;
-    if (ev.type === 'wuxing') dock.pulseWuxing(ev.group);
+    if (ev.type === 'wuxing') dock.pulseWuxing(ev.group, { boost: Boolean(ev.boost) });
     else if (ev.type === 'gauge') dock.pulseGauge(ev.kind);
     else if (ev.type === 'card') dock.pulseCardSlot(ev.index);
   },
@@ -250,7 +250,7 @@ const overlays = createOverlays({
       stage.state.score += n;
       if (stage.state.boss) {
         stage.state.boss.hp = Math.max(stage.state.boss.hpLocked ? 1 : 0, stage.state.boss.hp - n);
-        hud.syncBossVisualHp(stage.state.boss.hp, stage.state.boss.maxHp);
+        hud.applyVisualBossDamage(n, 2);
       } else {
         hud.applyVisualScoreDelta(n);
       }
@@ -267,7 +267,7 @@ const overlays = createOverlays({
     addWuxingBonus(group, delta) {
       run.slotPotionBonus[group] = (run.slotPotionBonus[group] || 0) + delta;
       syncUI();
-      dock.pulseWuxing(group);
+      dock.pulseWuxing(group, { boost: true, delta });
     },
     addBaseScore(kind, delta) {
       run.baseScoreBonus[kind] = (run.baseScoreBonus[kind] || 0) + delta;
@@ -437,7 +437,7 @@ function handleVisualEvent(ev) {
         subtitle: '底部化合槽槽分 ×2',
         theme: 'high_fever',
         tier: 'major',
-        durationMs: 2400
+        durationMs: 2500
       });
       break;
     case 'burstHit':

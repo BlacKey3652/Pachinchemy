@@ -38,7 +38,10 @@ export function createOverlays({
   const bannerQueue = [];
   let bannerPlaying = false;
   let bannerActiveWrap = null;
+  let bannerTotalMs = 0;
   let bannerRemainingMs = 0;
+  let bannerIsMajor = false;
+  let bannerCutInReleased = false;
   let bannerSpeedMult = 1;
 
   function syncBannerRate(mult) {
@@ -52,7 +55,10 @@ export function createOverlays({
     bannerQueue.length = 0;
     bannerPlaying = false;
     bannerActiveWrap = null;
+    bannerTotalMs = 0;
     bannerRemainingMs = 0;
+    bannerIsMajor = false;
+    bannerCutInReleased = false;
     if (stageBannerLayer) stageBannerLayer.innerHTML = '';
     onCutInPauseChange?.(false);
   }
@@ -63,8 +69,10 @@ export function createOverlays({
     const item = bannerQueue.shift();
     const tier = item.tier === 'major' ? 'major' : 'small';
     const isMajor = tier === 'major';
-    const ms = item.durationMs ?? (isMajor ? 2100 : 1200);
+    const ms = item.durationMs ?? (isMajor ? 2200 : 1200);
 
+    bannerIsMajor = isMajor;
+    bannerCutInReleased = !isMajor;
     onCutInPauseChange?.(isMajor);
 
     const wrap = document.createElement('div');
@@ -78,6 +86,7 @@ export function createOverlays({
     stageBannerLayer.innerHTML = '';
     stageBannerLayer.appendChild(wrap);
     bannerActiveWrap = wrap;
+    bannerTotalMs = ms;
     bannerRemainingMs = ms;
     syncBannerRate(bannerSpeedMult);
   }
@@ -86,16 +95,34 @@ export function createOverlays({
     bannerSpeedMult = speedMult;
     if (!bannerPlaying || !bannerActiveWrap) return;
     syncBannerRate(speedMult);
-    bannerRemainingMs -= dtSec * 1000 * speedMult;
+
+    // Stay tightly locked to the real CSS animation clock so frame hiccups never leave a dead pause gap
+    const inner = bannerActiveWrap.querySelector('.stage-banner');
+    const anim = inner?.getAnimations?.()[0] || bannerActiveWrap.getAnimations?.()[0];
+    if (anim && typeof anim.currentTime === 'number' && Number.isFinite(anim.currentTime)) {
+      bannerRemainingMs = Math.max(0, bannerTotalMs - anim.currentTime);
+    } else {
+      bannerRemainingMs -= dtSec * 1000 * speedMult;
+    }
+
+    // Release cut-in physics pause smoothly right as the exit fade begins (84%) -> zero perceptible stall!
+    if (bannerIsMajor && !bannerCutInReleased && bannerRemainingMs <= bannerTotalMs * 0.16 && bannerQueue.length === 0) {
+      bannerCutInReleased = true;
+      onCutInPauseChange?.(false);
+    }
+
     if (bannerRemainingMs <= 0) {
       const finished = bannerActiveWrap;
       bannerActiveWrap = null;
       bannerRemainingMs = 0;
+      bannerTotalMs = 0;
       if (stageBannerLayer && stageBannerLayer.contains(finished)) finished.remove();
       bannerPlaying = false;
       if (bannerQueue.length > 0) {
         playNextBanner();
       } else {
+        bannerIsMajor = false;
+        bannerCutInReleased = true;
         onCutInPauseChange?.(false);
       }
     }

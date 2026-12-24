@@ -298,7 +298,8 @@ html.is-standalone {
   top: 0;
   bottom: 0;
   width: 0%;
-  background: linear-gradient(90deg, #dad2c4 0%, #f5f1e6 100%);
+  background: linear-gradient(90deg, #e2ddd4 0%, #ffffff 100%);
+  box-shadow: inset -1px 0 4px rgba(255, 255, 255, 0.85);
   border-radius: 999px;
   pointer-events: none;
   z-index: 1;
@@ -1574,16 +1575,26 @@ html.is-standalone {
 .phone-screen.drawer-open .dock-chute-socket { opacity: 0; }
 
 .el-counter {
+  position: relative;
   background: rgba(12, 10, 8, 0.75);
   border: 1px solid #3c3124;
   border-radius: 6px;
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 3px;
   font-size: 11px;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
+}
+.el-inner {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  transform-origin: center center;
+}
+.el-inner.wallet-pop {
+  animation: walletPopAnim 0.34s cubic-bezier(0.22, 1.35, 0.36, 1);
 }
 .el-earth { color: #d8a657; border-bottom: 2px solid #b58034; }
 .el-metal { color: #e8e3d5; border-bottom: 2px solid #b8b3a5; }
@@ -1753,6 +1764,7 @@ html.is-standalone {
 .wallet-delta-float.lead { color: #e8eef7; }
 .wallet-delta-float.core { color: #ffad66; }
 .wallet-delta-float.mult { color: #ffe891; }
+.wallet-delta-float.el { color: #fff0c2; }
 .dock-pop {
   animation: dockPopAnim 0.32s cubic-bezier(0.22, 1.35, 0.36, 1);
   z-index: 3;
@@ -1938,16 +1950,16 @@ html.is-standalone {
 
 @keyframes majorScrim {
   0% { opacity: 0; }
-  9% { opacity: 1; }
-  86% { opacity: 1; }
+  8% { opacity: 1; }
+  84% { opacity: 1; }
   100% { opacity: 0; }
 }
 @keyframes majorCutIn {
   0% { opacity: 0; transform: scaleY(0.25) scaleX(1.06); }
-  8% { opacity: 1; transform: scaleY(1.04) scaleX(1); }
-  12% { opacity: 1; transform: scaleY(1) scaleX(1); }
-  86% { opacity: 1; transform: scaleY(1) scaleX(1); }
-  100% { opacity: 0; transform: scaleY(0.8) translateY(-10px); }
+  7% { opacity: 1; transform: scaleY(1.04) scaleX(1); }
+  11% { opacity: 1; transform: scaleY(1) scaleX(1); }
+  84% { opacity: 1; transform: scaleY(1) scaleX(1); }
+  100% { opacity: 0; transform: scaleY(0.82) translateY(-8px); }
 }
 @keyframes smallBannerIn {
   0% { opacity: 0; transform: translateY(10px) scale(0.94); }

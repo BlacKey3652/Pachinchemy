@@ -39,6 +39,7 @@ export function createDockController({
 
   const lastPopTs = new Map();
   const activeGaugeFloats = { lead: null, stone: null, core: null, mult: null };
+  const activeElFloats = [null, null, null, null, null];
 
   function triggerDockPop(el) {
     if (!el) return;
@@ -49,6 +50,29 @@ export function createDockController({
     el.classList.remove('dock-pop');
     void el.offsetWidth;
     el.classList.add('dock-pop');
+  }
+
+  function triggerElFloat(group, el, delta) {
+    if (!el || !delta || delta <= 0) return;
+    const now = performance.now();
+    const cur = activeElFloats[group];
+    if (cur && cur.parent === el && now - cur.ts < 450 && cur.el.isConnected) {
+      cur.total += delta;
+      cur.ts = now;
+      cur.el.textContent = `+${Math.round(cur.total)}`;
+      cur.el.style.animation = 'none';
+      void cur.el.offsetWidth;
+      cur.el.style.animation = '';
+      clearTimeout(cur.timer);
+      cur.timer = setTimeout(() => { cur.el.remove(); activeElFloats[group] = null; }, 740);
+      return;
+    }
+    const fl = document.createElement('span');
+    fl.className = 'wallet-delta-float el';
+    fl.textContent = `+${Math.round(delta)}`;
+    el.appendChild(fl);
+    const timer = setTimeout(() => { fl.remove(); if (activeElFloats[group]?.el === fl) activeElFloats[group] = null; }, 740);
+    activeElFloats[group] = { el: fl, parent: el, total: delta, ts: now, timer };
   }
 
   function triggerGaugeFloat(key, pillEl, delta, isMult = false) {
@@ -75,9 +99,28 @@ export function createDockController({
     activeGaugeFloats[key] = { el: fl, parent: pillEl, total: delta, ts: now, timer };
   }
 
-  function pulseWuxing(group) {
+  function pulseWuxing(group, { boost = false, delta = 0 } = {}) {
     const el = rowElementsInner.querySelector(`.el-counter[data-g="${group}"]`);
+    if (!el) return;
+    // Outer Wuxing counter always bumps on valid ball drop
     triggerDockPop(el);
+    // Inner icon + bonus text pops only when boosted (+1 or slotMult !== 1) or gaining bonus
+    if (boost || delta > 0) {
+      const inner = el.querySelector('.el-inner');
+      if (inner) {
+        const now = performance.now();
+        const prev = lastPopTs.get(inner) || 0;
+        if (delta > 0 || now - prev >= 110) {
+          lastPopTs.set(inner, now);
+          inner.classList.remove('wallet-pop');
+          void inner.offsetWidth;
+          inner.classList.add('wallet-pop');
+        }
+      }
+    }
+    if (delta > 0) {
+      triggerElFloat(group, el, delta);
+    }
   }
 
   function pulseGauge(kind, delta = 0) {
@@ -278,7 +321,7 @@ export function createDockController({
     items.forEach((node) => {
       const g = Number(node.dataset.g);
       const val = run.slotPotionBonus[g] || 0;
-      const valSpan = node.querySelector('span:last-child');
+      const valSpan = node.querySelector('.el-val') || node.querySelector('.el-inner > span:last-child');
       if (valSpan) valSpan.textContent = `+${val}`;
     });
   }

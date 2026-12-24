@@ -144,8 +144,8 @@ export function createEffects({
    * - On settle: normal stage invokes onScoreSettle(score); Boss stage fires 3-tier beam toward expected white bar center.
    */
   function addSlotScoreCascade(ev) {
-    const x = ev.x ?? 200;
-    const y = Math.min(500, ev.y ?? 480);
+    const startX = Math.max(26, Math.min(344, ev.x ?? 200));
+    const startY = Math.min(498, ev.y ?? 496);
     const isNull = Boolean(ev.isNullAlchemy || ev.score === 0);
     const phase = ev.phase || 'launch';
     const combo = ev.combo || 1;
@@ -154,11 +154,26 @@ export function createEffects({
     const stepDur = phase === 'launch' ? 0.14 : 0.19;
     const steps = [];
 
+    let curX = startX;
+    let curY = startY;
+    function nextHopTarget() {
+      const nx = Math.max(28, Math.min(342, curX + (Math.random() - 0.5) * 14));
+      const ny = Math.max(444, curY - (20 + Math.random() * 7));
+      const res = { fromX: curX, fromY: curY, toX: nx, toY: ny };
+      curX = nx;
+      curY = ny;
+      return res;
+    }
+
     if (isNull) {
       steps.push({
         wave: 1,
         fromVal: 0,
         toVal: 0,
+        fromX: curX,
+        fromY: curY,
+        toX: curX,
+        toY: curY - 4,
         stepRatio: 1,
         isSignFlip: false,
         color: '#8b909e',
@@ -167,20 +182,24 @@ export function createEffects({
       });
     } else {
       const v1 = Math.max(1, Math.round(ev.wave1Val ?? Math.abs(ev.score)));
-      const w1Pops = [];
-      if ((ev.slotAdd || 0) >= 1 || Math.abs((ev.slotMult ?? 1) - 1) > 1e-6) {
-        w1Pops.push({ type: 'wuxing', group: ev.group });
-      }
+      const hasSlotBoost = (ev.slotAdd || 0) >= 1 || Math.abs((ev.slotMult ?? 1) - 1) > 1e-6;
+      const w1Pops = [{ type: 'wuxing', group: ev.group, boost: hasSlotBoost }];
+      const w1ToY = curY - 4;
       steps.push({
         wave: 1,
         fromVal: v1,
         toVal: v1,
+        fromX: curX,
+        fromY: curY,
+        toX: curX,
+        toY: w1ToY,
         stepRatio: 1,
         isSignFlip: false,
         color: baseColor,
         duration: stepDur,
         dockPops: w1Pops
       });
+      curY = w1ToY;
 
       const effBall = ev.effectiveBall ?? 1;
       const mMult = ev.machineMult ?? 1;
@@ -198,10 +217,12 @@ export function createEffects({
           if (Math.abs(effBall - 1) > 1e-6) pops.push({ type: 'gauge', kind: ev.ballKind });
           if (Math.abs(mMult - 1) > 1e-6) pops.push({ type: 'gauge', kind: 'mult' });
           for (const idx of trigSlots) pops.push({ type: 'card', index: idx });
+          const hop = nextHopTarget();
           steps.push({
             wave: 2,
             fromVal: v1,
             toVal: vFinal,
+            ...hop,
             stepRatio: Math.abs(vFinal) / Math.max(1, Math.abs(v1)),
             isSignFlip: isFlip,
             color: isFlip ? '#ff69b4' : baseColor,
@@ -213,10 +234,12 @@ export function createEffects({
         let prev = v1;
         const v2 = Math.max(1, Math.round(ev.wave2Val ?? v1));
         if (v2 !== prev) {
+          const hop = nextHopTarget();
           steps.push({
             wave: 2,
             fromVal: prev,
             toVal: v2,
+            ...hop,
             stepRatio: Math.abs(v2) / Math.max(1, Math.abs(prev)),
             isSignFlip: false,
             color: baseColor,
@@ -231,10 +254,12 @@ export function createEffects({
           const pops = [];
           if (Math.abs(mMult - 1) > 1e-6) pops.push({ type: 'gauge', kind: 'mult' });
           for (const idx of trigSlots) pops.push({ type: 'card', index: idx });
+          const hop = nextHopTarget();
           steps.push({
             wave: 3,
             fromVal: prev,
             toVal: v3,
+            ...hop,
             stepRatio: Math.abs(v3) / Math.max(1, Math.abs(prev)),
             isSignFlip: isFlip,
             color: isFlip ? '#ff69b4' : (ev.highFever ? '#fff3b8' : '#ffe28a'),
@@ -256,10 +281,10 @@ export function createEffects({
 
     const item = {
       phase: 'steps',
-      x,
-      y,
-      launchX: x,
-      launchY: y,
+      x: startX,
+      y: startY,
+      launchX: startX,
+      launchY: startY,
       steps,
       stepIdx: 0,
       stepAge: 0,
@@ -403,9 +428,16 @@ export function createEffects({
       const cs = cascades[i];
       if (cs.phase === 'steps') {
         cs.stepAge += dt;
-        cs.y -= dt * 26;
         const curStep = cs.steps[cs.stepIdx];
+        const moveDur = Math.max(0.01, curStep.duration * 0.65);
+        const uMove = Math.min(1, cs.stepAge / moveDur);
+        const easeMove = 1 - Math.pow(1 - uMove, 3);
+        const hopArc = curStep.wave >= 2 ? -Math.sin(uMove * Math.PI) * 4.5 : 0;
+        cs.x = curStep.fromX + (curStep.toX - curStep.fromX) * easeMove;
+        cs.y = curStep.fromY + (curStep.toY - curStep.fromY) * easeMove + hopArc;
         if (cs.stepAge >= curStep.duration) {
+          cs.x = curStep.toX;
+          cs.y = curStep.toY;
           if (cs.stepIdx + 1 < cs.steps.length) {
             cs.stepIdx += 1;
             cs.stepAge = 0;
