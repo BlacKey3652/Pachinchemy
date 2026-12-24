@@ -50,7 +50,7 @@
 
 | 波次 | 節奏階段 | 涵蓋公式區塊（詳見 `core_rules.md` §8.3） | 連動底部儀表格（單一統一彈跳動態） |
 | :---: | :--- | :--- | :--- |
-| **Wave 1** | **出現**（起手態） | **槽分乘區**：`effective_slot × combo_mult × wave_mult`<br>（`effective_slot = (base_slot + slot_add) × slot_mult × high_fever_slot_mult` 已預先顯示於盤面槽口） | **底部第 1 排對應五行化合槽**：凡有效落珠（非 `0`／`null_alchemy`）**外框必定跳動**；內文圖示＋分數僅於該槽 **`slot_add >= 1`（`+1` 以上）或 `slot_mult !== 1`** 時發亮彈跳（`+0` 且無槽倍率不閃內文）。 |
+| **Wave 1** | **出現**（起手態） | **槽分乘區**：`effective_slot × combo_mult × wave_mult`<br>（`effective_slot = (base_slot + slot_add) × slot_mult × high_fever_slot_mult` 已預先顯示於盤面槽口） | **底部第 1 排對應五行化合槽**：凡有效落珠（非 `0`／`null_alchemy`）**外框必定緊密跳動**（節流 `60ms`、動畫 `0.24s`）；內文圖示＋分數僅於該槽 **`slot_add >= 1`（`+1` 以上）或 `slot_mult !== 1`** 時發亮彈跳（數值加值變動時僅跳內文＋浮出 `+N`，**外框不動**）。 |
 | **Wave 2** | **第 1 跳**（隨機向上微偏躍動） | **珠分乘區**：乘入 `effective_ball`（含機台靜態先加後乘珠值＋單球飛行加值與 `ball_temp_mult`） | **底部第 2 排左 3 格對應珠分格**：鉛彈→第 1 格銀光、金彈→第 1 格**金光**、賢者原石→第 2 格紅光、爐心彈→第 3 格橘紅光（採內文 `.gauge-inner` 彈跳，加值時同步上浮 `+N`）。 |
 | **Wave 3** | **第 2 跳**（兩跳約達隔板頂 `y≈444..454`） | **終端全局乘區與符號反轉**：乘入 `machine_mult × final_card_mult` 並套用 `score_sign`（禁忌賢者石負分反轉強化視覺） | **底部第 2 排最右格 `#gaugePillMult`**（凡實際乘入 `machine_mult !== 1` 即觸發）＋ **底部第 3 排觸發 `final_card_mult` 之卡槽**。 |
 

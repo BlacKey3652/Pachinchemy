@@ -1766,7 +1766,7 @@ html.is-standalone {
 .wallet-delta-float.mult { color: #ffe891; }
 .wallet-delta-float.el { color: #fff0c2; }
 .dock-pop {
-  animation: dockPopAnim 0.32s cubic-bezier(0.22, 1.35, 0.36, 1);
+  animation: dockPopAnim 0.24s cubic-bezier(0.22, 1.35, 0.36, 1);
   z-index: 3;
 }
 @keyframes walletDeltaRise {

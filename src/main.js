@@ -155,7 +155,7 @@ const effects = createEffects({
   },
   onDockPop: (ev) => {
     if (!ev) return;
-    if (ev.type === 'wuxing') dock.pulseWuxing(ev.group, { boost: Boolean(ev.boost) });
+    if (ev.type === 'wuxing') dock.pulseWuxing(ev.group, { box: true, boost: Boolean(ev.boost) });
     else if (ev.type === 'gauge') dock.pulseGauge(ev.kind);
     else if (ev.type === 'card') dock.pulseCardSlot(ev.index);
   },
@@ -267,7 +267,7 @@ const overlays = createOverlays({
     addWuxingBonus(group, delta) {
       run.slotPotionBonus[group] = (run.slotPotionBonus[group] || 0) + delta;
       syncUI();
-      dock.pulseWuxing(group, { boost: true, delta });
+      dock.pulseWuxing(group, { box: false, boost: true, delta });
     },
     addBaseScore(kind, delta) {
       run.baseScoreBonus[kind] = (run.baseScoreBonus[kind] || 0) + delta;

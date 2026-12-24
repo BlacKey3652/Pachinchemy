@@ -41,11 +41,11 @@ export function createDockController({
   const activeGaugeFloats = { lead: null, stone: null, core: null, mult: null };
   const activeElFloats = [null, null, null, null, null];
 
-  function triggerDockPop(el) {
+  function triggerDockPop(el, throttleMs = 110) {
     if (!el) return;
     const now = performance.now();
     const prev = lastPopTs.get(el) || 0;
-    if (now - prev < 110) return;
+    if (now - prev < throttleMs) return;
     lastPopTs.set(el, now);
     el.classList.remove('dock-pop');
     void el.offsetWidth;
@@ -99,11 +99,13 @@ export function createDockController({
     activeGaugeFloats[key] = { el: fl, parent: pillEl, total: delta, ts: now, timer };
   }
 
-  function pulseWuxing(group, { boost = false, delta = 0 } = {}) {
+  function pulseWuxing(group, { box = true, boost = false, delta = 0 } = {}) {
     const el = rowElementsInner.querySelector(`.el-counter[data-g="${group}"]`);
     if (!el) return;
-    // Outer Wuxing counter always bumps on valid ball drop
-    triggerDockPop(el);
+    // Outer Wuxing counter tightly tracks ball drops only (never on stat increments)
+    if (box) {
+      triggerDockPop(el, 60);
+    }
     // Inner icon + bonus text pops only when boosted (+1 or slotMult !== 1) or gaining bonus
     if (boost || delta > 0) {
       const inner = el.querySelector('.el-inner');
