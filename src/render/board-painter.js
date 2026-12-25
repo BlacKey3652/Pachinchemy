@@ -5,10 +5,10 @@
  * to x=[8..390], y=[12..552] so mobile screens (e.g. iPhone 17 PWA) achieve edge-to-edge fit.
  */
 export const BOARD_VIEW = Object.freeze({
-  x: 10,
-  y: 25,
-  w: 378,
-  h: 525
+  x: 0,
+  y: 12,
+  w: 398,
+  h: 538
 });
 
 export function createBoardPainter(canvas, board) {
