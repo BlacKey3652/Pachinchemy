@@ -6,9 +6,9 @@
  */
 export const BOARD_VIEW = Object.freeze({
   x: 10,
-  y: 12,
+  y: 25,
   w: 378,
-  h: 538
+  h: 525
 });
 
 export function createBoardPainter(canvas, board) {
@@ -90,27 +90,6 @@ export function createBoardPainter(canvas, board) {
       c.fillRect(355, 202, 31, 356);
       c.restore();
     }
-
-    // Top reservoir throats (tucked cleanly inside y >= 12.5)
-    const res = board.reservoir;
-    c.save();
-    c.fillStyle = '#241a12';
-    c.strokeStyle = '#9e7535';
-    c.lineWidth = 1.6;
-    c.beginPath();
-    c.roundRect(res.x - res.width / 2, 13, res.width, 15, 5);
-    c.fill();
-    c.stroke();
-    for (const o of res.outlets) {
-      c.beginPath();
-      c.arc(o.x, 22, 4.2, 0, Math.PI * 2);
-      c.fillStyle = '#0f0a07';
-      c.fill();
-      c.strokeStyle = '#735425';
-      c.lineWidth = 1;
-      c.stroke();
-    }
-    c.restore();
 
     // Static rails (arch, walls, inside-shooter, furnace guides & cups)
     for (const rail of board.staticRails) {

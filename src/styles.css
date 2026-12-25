@@ -725,10 +725,10 @@ html.is-standalone {
 
 .playfield-wrap {
   position: absolute;
-  top: var(--board-bar-h);
+  top: 0;
   left: 0;
   right: 0;
-  height: calc(100% - var(--dock-h) - var(--board-bar-h));
+  height: calc(100% - var(--dock-h));
   background: radial-gradient(ellipse at 50% 62%, #2b221a 0%, #16120f 75%, #0f0d0b 100%);
   overflow: hidden;
   display: flex;
