@@ -104,6 +104,19 @@ export function createSynth() {
     src.start(c.currentTime + delay);
   }
 
+  function pocketDropVoice(freq, { duration = 0.11, gain = 0.095, delay = 0, rich = false, scoop = 1.14 } = {}) {
+    tone({ type: 'sine', freq, endFreq: freq * scoop, duration, gain, delay, attack: 0.003 });
+    tone({
+      type: 'triangle',
+      freq: freq * 1.5,
+      endFreq: freq * 1.5 * (1 + (scoop - 1) * 0.7),
+      duration: duration * 0.68,
+      gain: gain * (rich ? 0.36 : 0.24),
+      delay,
+      attack: 0.003
+    });
+  }
+
   return {
     unlock() {
       ensureContext();
@@ -246,13 +259,12 @@ export function createSynth() {
     },
     slotScore(slotVal = 1, combo = 1, isHighFever = false) {
       const step = Math.min(10, Math.max(0, combo - 1));
-      const baseFreq = isHighFever ? 520 : slotVal >= 15 ? 480 : 340;
-      tone({
-        type: isHighFever ? 'triangle' : 'sine',
-        freq: baseFreq * Math.pow(1.06, step),
-        endFreq: baseFreq * Math.pow(1.06, step) * 1.15,
-        duration: slotVal >= 15 ? 0.17 : 0.1,
-        gain: slotVal >= 15 ? 0.125 : 0.078
+      const baseFreq = isHighFever ? 293.66 : slotVal >= 15 ? 255 : 215;
+      const f = baseFreq * Math.pow(1.055, step);
+      pocketDropVoice(f, {
+        duration: slotVal >= 15 ? 0.14 : 0.105,
+        gain: slotVal >= 15 ? 0.115 : 0.092,
+        rich: isHighFever
       });
     },
     cascadeHop(wave = 2, isHighFever = false, isSignFlip = false) {
@@ -276,23 +288,25 @@ export function createSynth() {
       noiseBurst({ duration: 0.25, gain: 0.18, cutoff: 950 });
       tone({ type: 'sawtooth', freq: 185, endFreq: 65, duration: 0.29, gain: 0.17 });
     },
-    jackpotHit(baseSlotValue = 15, isHighFever = false) {
+    jackpotHit(baseSlotValue = 15, isHighFever = false, combo = 1) {
+      const step = Math.min(10, Math.max(0, combo - 1));
+      const root = (isHighFever ? 293.66 : 230) * Math.pow(1.055, step);
       if (baseSlotValue >= 50) {
-        // High jackpot (50 / 100): celebratory 5-note rising fanfare + warm bass punch
-        tone({ type: 'triangle', freq: 261.63, endFreq: 196, duration: 0.22, gain: 0.13, attack: 0.004 });
-        const notes = [523.25, 659.25, 783.99, 1046.5, 1318.5];
-        notes.forEach((f, i) => {
-          const mult = isHighFever ? 1.06 : 1;
-          tone({ type: 'triangle', freq: f * mult, duration: 0.22, gain: 0.125, delay: i * 0.048, attack: 0.002 });
-          tone({ type: 'sine', freq: f * 2 * mult, duration: 0.16, gain: 0.055, delay: i * 0.048 + 0.01, attack: 0.002 });
+        // High jackpot (50 / 100): warm sub-body thump + 4-step ascending pocket-drop arpeggio
+        tone({ type: 'sine', freq: root * 0.5, endFreq: root * 0.46, duration: 0.2, gain: 0.115, attack: 0.004 });
+        [1.0, 1.25, 1.5, 2.0].forEach((ratio, i) => {
+          pocketDropVoice(root * ratio, {
+            delay: i * 0.062,
+            duration: i === 3 ? 0.24 : 0.13,
+            gain: i === 3 ? 0.11 : 0.105,
+            rich: true,
+            scoop: i === 3 ? 1.12 : 1.14
+          });
         });
       } else {
-        // Regular jackpot (15 / 20): crisp golden rising triad chime
-        const notes = isHighFever ? [880, 1108.73, 1318.5] : [783.99, 987.77, 1174.66];
-        notes.forEach((f, i) => {
-          tone({ type: 'triangle', freq: f, duration: 0.16, gain: 0.11, delay: i * 0.045, attack: 0.002 });
-          tone({ type: 'sine', freq: f * 2, duration: 0.1, gain: 0.045, delay: i * 0.045 + 0.01, attack: 0.002 });
-        });
+        // Regular jackpot (15 / 20): 2-step ascending pocket-drop double bounce
+        pocketDropVoice(root, { delay: 0, duration: 0.125, gain: 0.11, rich: isHighFever });
+        pocketDropVoice(root * 1.5, { delay: 0.068, duration: 0.175, gain: 0.11, rich: true, scoop: 1.15 });
       }
     },
     bossHit(tier = 1) {

@@ -8,21 +8,21 @@ export const SVG_COIN = `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill=
 
 export const SVG_SAGE_GEM = `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M12 1.8 19.6 7.4v9.2L12 22.2 4.4 16.6V7.4L12 1.8zm0 3.2L7.3 8.5v7L12 19l4.7-3.5v-7L12 5zm0 2.4 2.7 4.6L12 16.6 9.3 12 12 7.4z"/></svg>`;
 
-const REWIND_GEAR_OUTER_D = 'M20.9 10.8l-1.8-.3a7.2 7.2 0 0 0-.7-1.7l1.1-1.5a.9.9 0 0 0-.1-1.2l-1.4-1.4a.9.9 0 0 0-1.2-.1l-1.5 1.1a7.2 7.2 0 0 0-1.7-.7l-.3-1.8a.9.9 0 0 0-.9-.7h-2a.9.9 0 0 0-.9.7l-.3 1.8a7.2 7.2 0 0 0-1.7.7L6.2 4.6a.9.9 0 0 0-1.2.1L3.6 6.1a.9.9 0 0 0-.1 1.2l1.1 1.5a7.2 7.2 0 0 0-.7 1.7l-1.8.3a.9.9 0 0 0-.7.9v2c0 .4.3.8.7.9l1.8.3c.2.6.4 1.2.7 1.7l-1.1 1.5a.9.9 0 0 0 .1 1.2l1.4 1.4c.3.3.9.4 1.2.1l1.5-1.1c.5.3 1.1.5 1.7.7l.3 1.8c.1.4.5.7.9.7h2c.4 0 .8-.3.9-.7l.3-1.8c.6-.2 1.2-.4 1.7-.7l1.5 1.1c.4.3.9.2 1.2-.1l1.4-1.4c.3-.3.4-.9.1-1.2l-1.1-1.5c.3-.5.5-1.1.7-1.7l1.8-.3c.4-.1.7-.5.7-.9v-2a.9.9 0 0 0-.7-.9z';
+const REWIND_GEAR_OUTER_D = 'M19.13 10.42 L21.55 10.59 Q22.1 10.61 22.15 10.97 L22.15 13.03 Q22.1 13.39 21.55 13.41 L19.13 13.58 A7.3 7.3 0 0 1 18.16 15.92 L19.75 17.75 Q20.13 18.16 19.9 18.45 L18.45 19.9 Q18.16 20.13 17.75 19.75 L15.92 18.16 A7.3 7.3 0 0 1 13.58 19.13 L13.41 21.55 Q13.39 22.1 13.03 22.15 L10.97 22.15 Q10.61 22.1 10.59 21.55 L10.42 19.13 A7.3 7.3 0 0 1 8.08 18.16 L6.25 19.75 Q5.84 20.13 5.55 19.9 L4.1 18.45 Q3.87 18.16 4.25 17.75 L5.84 15.92 A7.3 7.3 0 0 1 4.87 13.58 L2.45 13.41 Q1.9 13.39 1.85 13.03 L1.85 10.97 Q1.9 10.61 2.45 10.59 L4.87 10.42 A7.3 7.3 0 0 1 5.84 8.08 L4.25 6.25 Q3.87 5.84 4.1 5.55 L5.55 4.1 Q5.84 3.87 6.25 4.25 L8.08 5.84 A7.3 7.3 0 0 1 10.42 4.87 L10.59 2.45 Q10.61 1.9 10.97 1.85 L13.03 1.85 Q13.39 1.9 13.41 2.45 L13.58 4.87 A7.3 7.3 0 0 1 15.92 5.84 L17.75 4.25 Q18.16 3.87 18.45 4.1 L19.9 5.55 Q20.13 5.84 19.75 6.25 L18.16 8.08 A7.3 7.3 0 0 1 19.13 10.42 Z';
 const REWIND_HANDS_CUTOUT_D = 'M12 10.8L16.3 8.3L17.3 10.1L12 13.2L7.9 10.8L8.9 9.0Z';
 
 export const SVG_REWIND_GEAR = `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="${REWIND_GEAR_OUTER_D} ${REWIND_HANDS_CUTOUT_D}"/></svg>`;
 
 // FB-035: Pure-line geometric Wuxing sigils (45° shared 米 skeleton)
-export const SVG_WUXING_EARTH = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4.4V19.2 M6 11.8H18 M4 19.2H20" fill="none" stroke="currentColor" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+export const SVG_WUXING_EARTH = `<svg viewBox="2 1.8 20 20" aria-hidden="true"><path d="M12 4.4V19.2 M6 11.8H18 M4 19.2H20" fill="none" stroke="currentColor" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 
-export const SVG_WUXING_METAL = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.6 11.8L12 4.4L19.4 11.8 M7.6 14.8L12 19.2L16.4 14.8 M5.2 19.2H18.8" fill="none" stroke="currentColor" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+export const SVG_WUXING_METAL = `<svg viewBox="2 1.8 20 20" aria-hidden="true"><path d="M4.6 11.8L12 4.4L19.4 11.8 M7.6 14.8L12 19.2L16.4 14.8 M5.2 19.2H18.8" fill="none" stroke="currentColor" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 
-export const SVG_WUXING_WATER = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4.4V19.2 M6 11.8H12 M12 11.8L18 5.8 M12 11.8L6 17.8 M12 11.8L18 17.8" fill="none" stroke="currentColor" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+export const SVG_WUXING_WATER = `<svg viewBox="2 1.8 20 20" aria-hidden="true"><path d="M12 4.4V19.2 M6 11.8H12 M12 11.8L18 5.8 M12 11.8L6 17.8 M12 11.8L18 17.8" fill="none" stroke="currentColor" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 
-export const SVG_WUXING_WOOD = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4.4V19.2 M6 11.8H18 M12 11.8L6 17.8 M12 11.8L18 17.8" fill="none" stroke="currentColor" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+export const SVG_WUXING_WOOD = `<svg viewBox="2 1.8 20 20" aria-hidden="true"><path d="M12 4.4V19.2 M6 11.8H18 M12 11.8L6 17.8 M12 11.8L18 17.8" fill="none" stroke="currentColor" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 
-export const SVG_WUXING_FIRE = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4.4V11.8 M12 11.8L6 5.8 M12 11.8L18 5.8 M12 11.8L6 17.8 M12 11.8L18 17.8" fill="none" stroke="currentColor" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+export const SVG_WUXING_FIRE = `<svg viewBox="2 1.8 20 20" aria-hidden="true"><path d="M12 4.4V11.8 M12 11.8L6 5.8 M12 11.8L18 5.8 M12 11.8L6 17.8 M12 11.8L18 17.8" fill="none" stroke="currentColor" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 
 export const WUXING_SVGS = Object.freeze([
   SVG_WUXING_EARTH,

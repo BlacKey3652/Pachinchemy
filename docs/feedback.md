@@ -43,7 +43,7 @@
 | **FB-048** | UI / HUD 修復 | 分數／Boss 血量正向增加時不要露出白血尾影。 | `hud.js`／`styles.css` 僅於實際扣減期間顯示 `#hpDrainTrail`，正向增加或收斂完成時即時隱藏（`opacity: 0; width: 0%`），杜絕白條搶先露於 `#hpFill` 前端。 | `[已實裝 v0.1.4]` |
 | **FB-049** | 演出 / 音效 / 震動 | `P2`/`P3` 大獎槽落珠加入額外震動與音效回饋。 | `stage.js` 補傳 `isJackpot` 與 `baseSlotValue`；`P2`/`P3` 非歸零大獎槽落珠觸發 `effects.addJackpotEffect()` 畫面震動與金光波紋、`synth.jackpotHit()` 慶祝音效與 `haptics` 觸覺震動（高額獎 `50/100` 強度再升一階）。補 Test 18。 | `[已實裝 v0.1.4]` |
 | **FB-050** | UI / 響應式佈局 | 介面拉至窄長時底部卡槽比例會變形，須固定標準比例並通用於卡槽、商店、背包與合成介面。 | 鎖定標準卡牌寬高比為 **`10 : 11`**（`--card-ratio = 0.9091`，以 5 格可用寬度推算 `--card-w × --card-h`，極扁視窗同步等比限高），`.dock-row-cards` 與 `.slot-card` 固定消費該尺寸；`--dock-h` 自動貼合卡牌高度，窄長螢幕下卡牌等比縮小且多出垂直空間直接還給物理檯面（並連動重繪 Canvas 與抽屜）。 | `[已實裝 v0.1.4]` |
-| **FB-035** | UI / 圖示 | 底部五行化合槽全面改為純線條幾何 Inline SVG，`逆時發條` 齒輪改為實心鏤空 `10:10` 指針造型。 | `src/ui/icons.js` 更新 `SVG_REWIND_GEAR`（`fill-rule="evenodd"` 鏤空 `10:10` 指針）並匯出 5 個共用 `45°` `米` 字骨架之純線條五行 SVG（`WUXING_SVGS`）；同步替換 `index.html`、`main.js`（說明大卡）、`overlays.js`（除錯鈕）與 `tuning.js`（改純資料 `color`）；更新 `docs/ui_layout.md` §2.2 與 Test 13。 | `[已實裝 v0.1.4]` |
+| **FB-035** | UI / 圖示 | 底部五行化合槽全面改為純線條幾何 Inline SVG，`逆時發條` 齒輪改為實心鏤空 `10:10` 指針造型。 | `src/ui/icons.js` 更新 `SVG_REWIND_GEAR` 為精準 8 齒中心對稱 `(12,12)` 外框＋`fill-rule="evenodd"` 鏤空 `10:10` 指針，並改將旋轉動畫套於內層 `<svg>` 消除晃動；匯出 5 個純線條五行 SVG（`viewBox="2 1.8 20 20"`、`.el-ico` `15px`、`padding-top: 1px` 校正置中）；同步更新 `index.html`、`main.js`、`overlays.js`、`tuning.js`、`tools/layout-sandbox.html`、`docs/ui_layout.md` §2.2 與 Test 13。 | `[已實裝 v0.1.4]` |
 
 ### 波次 3：實裝於 [`v0.1.3`](../CHANGELOG.md#v013--2026-12-24)（2026-12-24｜跨平台 SVG 圖示與爆爐口重構、全介面長按大卡、發射條避讓與熔爐／元素釘特效）
 

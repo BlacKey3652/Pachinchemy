@@ -502,16 +502,21 @@ function handleVisualEvent(ev) {
         isBoss: stage.state.isBoss,
         bossMaxHp: stage.state.boss?.maxHp || stage.state.target
       });
+      const isJackpotTrigger = Boolean(ev.isJackpot && !ev.isNullAlchemy && (ev.phase === 'catalyst' || ev.phase === 'fever'));
       if (ev.ballKind === 'gold' && !ev.isNullAlchemy) {
         synth.goldScore(ev.combo);
+        if (isJackpotTrigger) {
+          synth.jackpotHit(ev.baseSlotValue || 15, ev.highFever, ev.combo);
+        }
+      } else if (isJackpotTrigger) {
+        synth.jackpotHit(ev.baseSlotValue || 15, ev.highFever, ev.combo);
       } else {
         synth.slotScore(ev.score, ev.combo, ev.highFever);
       }
-      // FB-049: P2/P3 non-null jackpot slot triggers extra haptics, screen shake & celebratory chime
-      if (ev.isJackpot && !ev.isNullAlchemy && (ev.phase === 'catalyst' || ev.phase === 'fever')) {
+      // FB-049: P2/P3 non-null jackpot slot triggers extra haptics & screen shake
+      if (isJackpotTrigger) {
         const isHighJackpot = (ev.baseSlotValue || 0) >= 50;
         effects.addJackpotEffect(ev.x, ev.y, isHighJackpot);
-        synth.jackpotHit(ev.baseSlotValue || 15, ev.highFever);
         if (isHighJackpot) haptics.heavy();
         else haptics.tap();
       }
