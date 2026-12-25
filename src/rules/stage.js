@@ -12,7 +12,7 @@ import { evaluateElementInteraction } from './element_interactions.js';
 import { applyBossDamage, getBaseForKind, scoreBall } from './scoring.js';
 import { generateStageSlots, resolveWaveRevival, rollHighFever, waveBallCount } from './fever.js';
 
-export function createStageController({ world, run, stageDef, hookBus, rng, onVisualEvent = null }) {
+export function createStageController({ world, run, stageDef, hookBus, rng, onVisualEvent = null, canAdvancePhase = null }) {
   const modKey = stageDef.modifier?.key ?? null;
   const isBoss = stageDef.type === 'boss';
 
@@ -309,7 +309,7 @@ export function createStageController({ world, run, stageDef, hookBus, rng, onVi
 
     state.catalystTotal = economy.state.stageRedStone + extra;
     state.catalystRemaining = state.catalystTotal;
-    state.catalystDropCooldown = 0.35;
+    state.catalystDropCooldown = 0.08;
 
     updateFurnaceForPhase();
     rebuildSlots();
@@ -386,7 +386,7 @@ export function createStageController({ world, run, stageDef, hookBus, rng, onVi
     state.waveBallsTotal = waveBallCount(state.wave);
     state.waveBallsRemaining = state.waveBallsTotal;
     state.waveBallsPocketed = 0;
-    state.waveDropCooldown = 0.25;
+    state.waveDropCooldown = 0.08;
 
     rebuildSlots();
     emitHook('onWaveStart', {
@@ -749,12 +749,13 @@ export function createStageController({ world, run, stageDef, hookBus, rng, onVi
       handleEngineEvent(events[i]);
     }
 
-    // Check phase end conditions once board & queues settle
+    // Check phase end conditions once board, queues, and optional visual cascade gate settle
+    const readyToAdvance = state.isFastForwarding || !canAdvancePhase || canAdvancePhase();
     if (state.phase === 'launch') {
       const done = state.leadsRemaining === 0 && state.goldQueue === 0 && !world.hasActiveBalls();
       if (done) {
         state.idleTimer += STEP;
-        if (state.idleTimer + 1e-9 >= TUNING.SETTLE_GRACE_SECONDS) enterCatalyst();
+        if (state.idleTimer + 1e-9 >= TUNING.SETTLE_GRACE_SECONDS && readyToAdvance) enterCatalyst();
       } else {
         state.idleTimer = 0;
       }
@@ -762,7 +763,7 @@ export function createStageController({ world, run, stageDef, hookBus, rng, onVi
       const done = state.catalystRemaining === 0 && !world.hasActiveBalls();
       if (done) {
         state.idleTimer += STEP;
-        if (state.idleTimer + 1e-9 >= TUNING.SETTLE_GRACE_SECONDS) finishCatalyst();
+        if (state.idleTimer + 1e-9 >= TUNING.SETTLE_GRACE_SECONDS && readyToAdvance) finishCatalyst();
       } else {
         state.idleTimer = 0;
       }
@@ -770,7 +771,7 @@ export function createStageController({ world, run, stageDef, hookBus, rng, onVi
       const done = state.waveBallsRemaining === 0 && !world.hasActiveBalls();
       if (done) {
         state.idleTimer += STEP;
-        if (state.idleTimer + 1e-9 >= TUNING.SETTLE_GRACE_SECONDS) finishWave();
+        if (state.idleTimer + 1e-9 >= TUNING.SETTLE_GRACE_SECONDS && readyToAdvance) finishWave();
       } else {
         state.idleTimer = 0;
       }

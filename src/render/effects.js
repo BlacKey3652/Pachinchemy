@@ -13,10 +13,18 @@ export function computeScoreFontPx(val, wave = 1, stepRatio = 1, isSignFlip = fa
   return Math.max(11, Math.min(34, 13 * f * g));
 }
 
+export function formatScoreText(val, combo = 1, isNull = false, showCombo = true) {
+  if (isNull || val === 0) return '0';
+  const rounded = Math.round(val);
+  const base = rounded < 0 ? `-${Math.abs(rounded)}` : String(rounded);
+  return showCombo && combo > 1 ? `${base} (${combo})` : base;
+}
+
 export function createEffects({
   onBossBeamHit = null,
   onScoreSettle = null,
   onDockPop = null,
+  onCascadeHop = null,
   reserveBossBeamTarget = null
 } = {}) {
   const popups = [];
@@ -129,17 +137,11 @@ export function createEffects({
     burstFlash = 0.45;
   }
 
-  function formatScoreText(val, combo = 1, isNull = false) {
-    if (isNull || val === 0) return '0';
-    const rounded = Math.round(val);
-    const base = rounded < 0 ? `-${Math.abs(rounded)}` : String(rounded);
-    return combo > 1 ? `${base} (${combo})` : base;
-  }
-
   /**
    * Unified 3-wave (max 2 jumps) slot score cascade per docs/motion_and_feedback.md §3 & §4.2:
-   * - Removes '+' prefix; keeps '(combo)' for prototype debugging.
-   * - 0 skips jumps & dock pops; x1 unchanged steps are skipped with NO dock flash.
+   * - Removes '+' prefix; keeps '(combo)' only on Wave 1 for prototype debugging (FB-038).
+   * - 0 skips jumps & dock pops; x1 unchanged steps are skipped with NO inner flash.
+   * - Wuxing & active-phase ball pill bottom bars flash whenever a ball scores (FB-039).
    * - P1 merges Wave 3 into Wave 2; P2/P3 merges Wave 3 into Wave 2 if machineMult < 1.5 & no extra W3 triggers.
    * - On settle: normal stage invokes onScoreSettle(score); Boss stage fires 3-tier beam toward expected white bar center.
    */
@@ -151,7 +153,7 @@ export function createEffects({
     const combo = ev.combo || 1;
     const isBoss = Boolean(ev.isBoss);
     const baseColor = ev.color || '#f5efe0';
-    const stepDur = phase === 'launch' ? 0.14 : 0.19;
+    const stepDur = phase === 'launch' ? 0.26 : 0.36;
     const steps = [];
 
     let curX = startX;
@@ -183,7 +185,7 @@ export function createEffects({
     } else {
       const v1 = Math.max(1, Math.round(ev.wave1Val ?? Math.abs(ev.score)));
       const hasSlotBoost = (ev.slotAdd || 0) >= 1 || Math.abs((ev.slotMult ?? 1) - 1) > 1e-6;
-      const w1Pops = [{ type: 'wuxing', group: ev.group, boost: hasSlotBoost }];
+      const w1Pops = [{ type: 'wuxing', group: ev.group, bar: true, boost: hasSlotBoost }];
       const w1ToY = curY - 4;
       steps.push({
         wave: 1,
@@ -209,13 +211,18 @@ export function createEffects({
       const hasExtraW3 = Math.abs(fCardMult - 1) > 1e-6 || scoreSign < 0 || trigSlots.length > 0;
       const mergeW3IntoW2 = (phase === 'launch') || (mMult < 1.5 && !hasExtraW3);
 
+      let hasWave2GaugePop = false;
+
       if (mergeW3IntoW2) {
         const vFinal = ev.score;
         const isFlip = scoreSign < 0;
         if (vFinal !== v1 || isFlip) {
           const pops = [];
-          if (Math.abs(effBall - 1) > 1e-6) pops.push({ type: 'gauge', kind: ev.ballKind });
-          if (Math.abs(mMult - 1) > 1e-6) pops.push({ type: 'gauge', kind: 'mult' });
+          if (Math.abs(effBall - 1) > 1e-6) {
+            pops.push({ type: 'gauge', kind: ev.ballKind, bar: true, inner: true });
+            hasWave2GaugePop = true;
+          }
+          if (Math.abs(mMult - 1) > 1e-6) pops.push({ type: 'gauge', kind: 'mult', bar: false, inner: true });
           for (const idx of trigSlots) pops.push({ type: 'card', index: idx });
           const hop = nextHopTarget();
           steps.push({
@@ -244,15 +251,16 @@ export function createEffects({
             isSignFlip: false,
             color: baseColor,
             duration: stepDur,
-            dockPops: [{ type: 'gauge', kind: ev.ballKind }]
+            dockPops: [{ type: 'gauge', kind: ev.ballKind, bar: true, inner: true }]
           });
+          hasWave2GaugePop = true;
           prev = v2;
         }
         const v3 = ev.score;
         const isFlip = scoreSign < 0;
         if (v3 !== prev || isFlip) {
           const pops = [];
-          if (Math.abs(mMult - 1) > 1e-6) pops.push({ type: 'gauge', kind: 'mult' });
+          if (Math.abs(mMult - 1) > 1e-6) pops.push({ type: 'gauge', kind: 'mult', bar: false, inner: true });
           for (const idx of trigSlots) pops.push({ type: 'card', index: idx });
           const hop = nextHopTarget();
           steps.push({
@@ -267,6 +275,11 @@ export function createEffects({
             dockPops: pops
           });
         }
+      }
+
+      // FB-039: Ensure active-phase ball pill bottom bar still flashes on Wave 1 even if Wave 2 was skipped
+      if (!hasWave2GaugePop) {
+        w1Pops.push({ type: 'gaugeBar', kind: ev.ballKind });
       }
     }
 
@@ -295,6 +308,7 @@ export function createEffects({
       combo,
       isNull,
       isBoss,
+      highFever: Boolean(ev.highFever),
       score: ev.score,
       damage,
       tier,
@@ -441,7 +455,14 @@ export function createEffects({
           if (cs.stepIdx + 1 < cs.steps.length) {
             cs.stepIdx += 1;
             cs.stepAge = 0;
-            for (const p of cs.steps[cs.stepIdx].dockPops) onDockPop?.(p);
+            const nextStep = cs.steps[cs.stepIdx];
+            onCascadeHop?.({
+              wave: nextStep.wave,
+              stepRatio: nextStep.stepRatio,
+              isSignFlip: nextStep.isSignFlip,
+              highFever: cs.highFever
+            });
+            for (const p of nextStep.dockPops) onDockPop?.(p);
           } else {
             // All cascade waves settled on final score!
             if (cs.isBoss && cs.damage > 0) {
@@ -737,7 +758,7 @@ export function createEffects({
           ? 0.85 + Math.sin((uStep / 0.32) * Math.PI * 0.72) * 0.33
           : 1.0;
         const alpha = cs.phase === 'fade' ? Math.max(0, 1 - cs.fadeAge / cs.fadeDuration) : 1;
-        const label = formatScoreText(dispVal, cs.combo, cs.isNull);
+        const label = formatScoreText(dispVal, cs.combo, cs.isNull, step.wave === 1);
 
         c.save();
         c.globalAlpha = alpha;
@@ -762,7 +783,7 @@ export function createEffects({
         if (u < 0.35) {
           const nu = u / 0.35;
           const fontPx = computeScoreFontPx(step.toVal, step.wave, step.stepRatio, step.isSignFlip);
-          const label = formatScoreText(step.toVal, cs.combo, cs.isNull);
+          const label = formatScoreText(step.toVal, cs.combo, cs.isNull, step.wave === 1);
           c.save();
           c.globalAlpha = 1 - nu;
           c.translate(cs.launchX, cs.launchY);
@@ -824,6 +845,10 @@ export function createEffects({
     draw,
     clear,
     getActiveEffectCounts: () => ({ suctions: suctions.length, pinBursts: pinBursts.length }),
+    hasPendingScoreSettlement: () =>
+      cascades.some((c) => c.phase === 'steps' || c.phase === 'fly') ||
+      bossSeqs.length > 0 ||
+      beams.length > 0,
     getLastPinBurstMaxR: () => {
       if (!pinBursts.length) return 0;
       const last = pinBursts[pinBursts.length - 1];

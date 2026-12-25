@@ -144,17 +144,19 @@ export class World {
   }
 
   /**
-   * Triggers a dual-layer cabinet nudge (FB-034):
+   * Triggers a dual-layer cabinet nudge (FB-034 / FB-037):
    * 1. Reinforced rigid-body contact transfer for balls touching pins/rails/pads/valves.
    * 2. Light directional global inertia impulse for all active field balls (scaled by 1/sqrt(mass)).
    * hitXNorm in [0..1]: tapping left (<0.5) kicks right (+X), tapping right (>0.5) kicks left (-X).
+   * powerMult (1..5): scales baseline force (1x = doubled FB-034 baseline).
    */
-  triggerNudge(hitXNorm = 0.5) {
+  triggerNudge(hitXNorm = 0.5, powerMult = 1) {
     const n = this.nudge;
     const elapsed = this.time - n.lastAt;
     if (elapsed < n.cooldown) {
       return { triggered: false, cooldownRemaining: n.cooldown - elapsed };
     }
+    const mult = clamp(Number.isFinite(powerMult) ? powerMult : 1, 0.5, 10);
     const clampedX = clamp(Number.isFinite(hitXNorm) ? hitXNorm : 0.5, 0, 1);
     const rawSide = (0.5 - clampedX) * 2; // left tap -> +1 (push right), right tap -> -1 (push left)
     const dirX = Math.abs(rawSide) < 0.12 ? (rawSide >= 0 ? 0.35 : -0.35) : clamp(rawSide, -1, 1);
@@ -162,8 +164,8 @@ export class World {
     n.active = true;
     n.time = 0;
     n.duration = 0.16;
-    n.ampX = dirX * 260;
-    n.ampY = -185;
+    n.ampX = dirX * 520 * mult;
+    n.ampY = -370 * mult;
     n.vx = n.ampX;
     n.vy = n.ampY;
     n.lastAt = this.time;
@@ -172,13 +174,14 @@ export class World {
     for (const b of this.balls) {
       if (b.phase !== 'field') continue;
       const invSqrtMass = 1 / Math.sqrt(Math.max(0.25, b.mass || 1));
-      b.vx += dirX * 58 * invSqrtMass;
-      b.vy += -22 * invSqrtMass;
+      b.vx += dirX * 116 * mult * invSqrtMass;
+      b.vy += -44 * mult * invSqrtMass;
     }
 
     return {
       triggered: true,
       dirX,
+      powerMult: mult,
       visualAmpX: dirX * 5.5,
       visualAmpY: -2.6
     };

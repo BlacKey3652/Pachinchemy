@@ -25,7 +25,7 @@
 6. **[reference/README.md](reference/README.md)**（及 `reference/extracted/`）
    - 原版參考小鋼珠遊戲的**唯讀範本**（`marble_physics.js` 固定步長物理引擎、`rush_rules.js` 波次賠率與十格分流邏輯）。
 7. **[CHANGELOG.md](CHANGELOG.md)** & **[docs/feedback.md](docs/feedback.md)**
-   - 語意化版本變更紀錄（目前為 **`v0.1.3`**）與對應之待修改試玩回饋表（先列回饋與預計修改方向，確認後再一併修改並發佈）。
+   - 語意化版本變更紀錄（目前為 **`v0.1.4`**）與對應之待修改試玩回饋表（先列回饋與預計修改方向，確認後再一併修改並發佈）。
 
 ---
 
@@ -64,7 +64,7 @@ Pachinchemy/
       rush_rules.js         ← 波次、十格分流、高額獎、隱藏獎勵參考
     original/               ← 原始備份（唯讀）
     offline_port/           ← 原版離線試玩封裝（唯讀）
-  src/                      ← 原生 ES Modules 遊戲主程式（v0.1.3 原型）
+  src/                      ← 原生 ES Modules 遊戲主程式（v0.1.4 原型）
   tests/                    ← 瀏覽器決定性模擬測試（sim.test.html）
 ```
 
@@ -137,7 +137,7 @@ Pachinchemy/
 - [x] 本機視覺化卡牌共編工具與本機伺服器（[tools/card-editor.html](tools/card-editor.html)、[tools/啟動卡牌編輯器.bat](tools/啟動卡牌編輯器.bat)）
 - [x] 直式 UI 動態佈局沙盒（[tools/layout-sandbox.html](tools/layout-sandbox.html)）
 - [x] 初始卡牌庫 Schema v3（[data/cards.json](data/cards.json)：23 張卡槽煉金卡、8 張煉金零件、5 張五行煉金藥水、1 條指定配方、22 個隱藏標籤、五階稀有度與品類獨立固定定價）
-- [x] **`v0.1.0` ～ `v0.1.3` 單局 15 關原質機台可玩原型**（`src/` 物理引擎＋真實接觸搖台＋規則層＋**8／9 項中關干擾〔原型暫略 `forbidden_sage` 禁忌賢者〕**／7 項 Boss 干擾＋18 事件鉤子骨架＋iPhone 17 PWA 滿版與音效震動＋純圖示提示區／全階段 Skip＋第三種貨幣 `逆時發條`＋中離 `P1` 鎖定快照＋跨平台 SVG 圖示與爆爐口重構＋全介面統一尺寸長按大卡輪播＋發射能量條避讓＋熔爐漩渦光束與元素釘放射特效＋進階音效與 `motion_and_feedback.md` 規範；詳見 [CHANGELOG.md](CHANGELOG.md)）
+- [x] **`v0.1.0` ～ `v0.1.4` 單局 15 關原質機台可玩原型**（`src/` 物理引擎＋雙層搖台與 `1x～5x` 測試力度＋規則層＋**8／9 項中關干擾〔原型暫略 `forbidden_sage` 禁忌賢者〕**／7 項 Boss 干擾＋18 事件鉤子骨架＋iPhone 17 PWA 滿版與音效震動＋單槽位 `3x`/`⏭` 交替與全階段 Skip＋第三種貨幣 `逆時發條`＋中離 `P1` 鎖定快照＋跨平台 SVG 圖示與爆爐口重構＋全介面 `500ms` 長按大卡輪播＋發射能量條避讓＋熔爐漩渦光束與元素釘放射特效＋進階音效、階段徽章翻牌、底條發亮、進階段跳乘等待與 `motion_and_feedback.md` 規範；詳見 [CHANGELOG.md](CHANGELOG.md)）
 - [x] 版本日誌（[CHANGELOG.md](CHANGELOG.md)）與公開試玩發佈（GitHub Pages）
 
 ### 尚待企劃補完（請與使用者討論後再定案）

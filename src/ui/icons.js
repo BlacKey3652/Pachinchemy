@@ -46,6 +46,7 @@ export function bindLongPress(el, {
   let startX = 0;
   let startY = 0;
   let active = false;
+  let activePointerId = null;
   let triggered = false;
   let swallowClick = false;
 
@@ -62,6 +63,7 @@ export function bindLongPress(el, {
     }
     if (active) {
       active = false;
+      activePointerId = null;
       detachWindow();
     }
   };
@@ -71,10 +73,12 @@ export function bindLongPress(el, {
     if (canStart && !canStart(e)) return;
     cancel();
     active = true;
+    activePointerId = e.pointerId;
     triggered = false;
     startX = e.clientX;
     startY = e.clientY;
-    // Listen on window so parent setPointerCapture (e.g. #boardStatusBar / #bottomDock) cannot swallow move/up
+    // Listen on window so parent setPointerCapture (e.g. #boardStatusBar / #bottomDock) cannot swallow move/up.
+    // Do NOT listen to pointerleave on el because parent setPointerCapture synthesizes pointerleave immediately (FB-044).
     window.addEventListener('pointermove', onMove);
     window.addEventListener('pointerup', onUp);
     window.addEventListener('pointercancel', onUp);
@@ -82,6 +86,7 @@ export function bindLongPress(el, {
       timer = null;
       if (!active) return;
       active = false;
+      activePointerId = null;
       detachWindow();
       triggered = true;
       swallowClick = true;
@@ -93,6 +98,7 @@ export function bindLongPress(el, {
 
   const onMove = (e) => {
     if (!active) return;
+    if (activePointerId !== null && e.pointerId !== activePointerId) return;
     const dx = e.clientX - startX;
     const dy = e.clientY - startY;
     if (dx * dx + dy * dy > moveTolPx * moveTolPx) {
@@ -100,7 +106,10 @@ export function bindLongPress(el, {
     }
   };
 
-  const onUp = () => {
+  const onUp = (e) => {
+    if (active && activePointerId !== null && e && e.pointerId !== undefined && e.pointerId !== activePointerId) {
+      return;
+    }
     cancel();
     triggered = false;
   };
@@ -115,13 +124,11 @@ export function bindLongPress(el, {
   };
 
   el.addEventListener('pointerdown', onDown);
-  el.addEventListener('pointerleave', onUp);
   el.addEventListener('click', onClick, true);
 
   return () => {
     cancel();
     el.removeEventListener('pointerdown', onDown);
-    el.removeEventListener('pointerleave', onUp);
     el.removeEventListener('click', onClick, true);
   };
 }

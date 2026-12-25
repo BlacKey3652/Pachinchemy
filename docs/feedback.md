@@ -10,7 +10,7 @@
 
 ---
 
-## 待處理波次（目標版本：`v0.1.4`｜待確認／排定清單）
+## 待處理波次（目標版本：`v0.1.5`｜待確認／排定清單）
 
 | 編號 | 類別 | 回饋現象／需求 | 預計修改方向 | 預計影響檔案 | 狀態 |
 | :--- | :--- | :--- | :--- | :--- | :---: |
@@ -18,12 +18,27 @@
 | **FB-008** | 除錯 / 測試 | 新增投料彈／起始球種測試功能。 | 於 `☰` 除錯選單加入投料彈與測試球種切換（如鉛彈／金彈／賢者原石／爐心彈與未來投料彈替換卡），方便測試各類球體物理、質量與計分管線。 | `src/ui/overlays.js`<br>`src/rules/stage.js`<br>`src/main.js` | `[待確認]` |
 | **FB-009** | UI / 檯面美術 | 頂部投放槽視覺修改（目前實際產生金彈位置與上方三孔槽造型不貼合）。 | 重新調整頂部儲槽外觀、位置與實際吐球座標 `reservoir.outlets`，使其與檯面頂拱及出球動畫完全吻合。 | `src/render/board-painter.js`<br>`src/cabinets/classic.js` | `[待確認]` |
 | **FB-012** | 規則 / 物理 / 平衡 | 元素共鳴的熔爐範圍加成（現行 `RESONANCE_FURNACE_SCALE = 1.45`）太大；須防止熔爐放大時穿過周圍既有實牆。 | 待討論調降共鳴放大倍率，並設定熔爐放大總倍率上限（clamp），避免多重放大疊加後穿透弧形導引／承托隔板。 | `src/rules/tuning.js`<br>`src/rules/stage.js`<br>`src/engine/world.js`<br>`core_rules.md` | `[待確認]` |
-| **FB-018** | UI / 手感 / 震動 | **搖台回饋對齊（觸覺／視覺／物理強度）**（由原 `FB-013` 拆出）。 | 待 **`FB-034`** 雙層搖台實裝並實機試玩後，細調對齊手機震動（觸覺）、鏡頭／機台位移幅度（視覺）與剛體傳遞速度（物理強度）三者之回饋曲線與手感一致性。 | `src/render/effects.js`<br>`src/ui/haptics.js`<br>`src/engine/world.js` | `[待確認]` |
-| **FB-035** | UI / 圖示 | 底部五行化合槽全面改為 Inline SVG 並微調 `逆時發條` 齒輪 Icon（SVG 造型細節待 `v0.1.4` 動工前確認）。 | 1. **底部五行化合槽全面改為 Inline SVG**：取代現行系統 Emoji（`⛰ 🔩 💧 🍃 🔥`），於 `src/ui/icons.js` 補齊 `土 / 金 / 水 / 木 / 火` 專屬向量圖示（剪影須與盤面四元素三角形燈、圓形金幣、齒輪逆時發條明確區隔），並同步補入 `docs/ui_layout.md` §2.2。<br>2. **微調 `逆時發條` (`rewind_spring`) Icon**：於現有銀色 8 齒小齒輪中央，**增加長短針鏤空造型**以強化時間回溯識別，同步更新 `src/ui/icons.js` 與 `docs/ui_layout.md` §2.2。 | `src/ui/icons.js`<br>`src/rules/tuning.js`<br>`src/ui/dock.js`<br>`src/ui/overlays.js`<br>`tools/layout-sandbox.html`<br>`docs/ui_layout.md` | `[已排定]` |
+| **FB-018** | UI / 手感 / 震動 | **搖台回饋對齊（觸覺／視覺／物理強度）**（由原 `FB-013` 拆出）。 | 待 **`FB-037`** 力度測試定案並實機試玩後，細調對齊手機震動（觸覺）、鏡頭／機台位移幅度（視覺）與剛體傳遞速度（物理強度）三者之回饋曲線與手感一致性。 | `src/render/effects.js`<br>`src/ui/haptics.js`<br>`src/engine/world.js` | `[待確認]` |
+| **FB-035** | UI / 圖示 | 底部五行化合槽全面改為 Inline SVG 並微調 `逆時發條` 齒輪 Icon（SVG 造型細節待動工前確認）。 | 1. **底部五行化合槽全面改為 Inline SVG**：取代現行系統 Emoji（`⛰ 🔩 💧 🍃 🔥`），於 `src/ui/icons.js` 補齊 `土 / 金 / 水 / 木 / 火` 專屬向量圖示（剪影須與盤面四元素三角形燈、圓形金幣、齒輪逆時發條明確區隔），並同步補入 `docs/ui_layout.md` §2.2。<br>2. **微調 `逆時發條` (`rewind_spring`) Icon**：於現有銀色 8 齒小齒輪中央，**增加長短針鏤空造型**以強化時間回溯識別，同步更新 `src/ui/icons.js` 與 `docs/ui_layout.md` §2.2。 | `src/ui/icons.js`<br>`src/rules/tuning.js`<br>`src/ui/dock.js`<br>`src/ui/overlays.js`<br>`tools/layout-sandbox.html`<br>`docs/ui_layout.md` | `[待確認]` |
 
 ---
 
 ## 已歸檔波次（對應 CHANGELOG.md）
+
+### 波次 4：實裝於 [`v0.1.4`](../CHANGELOG.md#v014--2026-12-25)（2026-12-25｜動態回饋強化、底條發亮、進階段等待、長按修復與大動態時序對齊）
+
+| 編號 | 類別 | 回饋現象／需求 | 實作摘要 | 狀態 |
+| :--- | :--- | :--- | :--- | :---: |
+| **FB-036** | UI / 狀態提示 | 速度指示（`3x`）位置下修；`3x` 與 `⏭`（Skip）同時出現時交替顯示不額外佔位。 | 整體下修 `#stageIconStrip` 至 `top: 78px` 並改採單一重疊槽位；`3x` 與 `⏭` 同顯時以 `3x` 脈衝節奏（`0.65s`、總週期 `1.3s`）交錯顯示，常駐保留 `#btnSkip` 點擊熱區。 | `[已實裝 v0.1.4]` |
+| **FB-037** | 物理 / 除錯 | 原型測試新增拍打力度調整（以現行 `2` 倍為新 `1x` 基準，提供 `1x～5x`）。 | `world.triggerNudge()` 雙層基礎推力加倍作為新 `1x` 基準（視覺晃動維持固定）；`☰` 除錯選單新增 `1x～5x` 力度倍率切換鈕。更新 Test 9。 | `[已實裝 v0.1.4]` |
+| **FB-038** | UI / 演出 | 落槽跳分之 Combo 括號 `(N)` 僅於 Wave 1 顯示。 | `effects.js` `formatScoreText()` 改為僅在 `step.wave === 1` 且 `combo >= 2` 時附加 `(N)`，進入 Wave 2／3 後隱藏括號。 | `[已實裝 v0.1.4]` |
+| **FB-039** | UI / 動態回饋 | 五行化合槽移除外框縮放改底條發亮；第 2 排三種投料彈依階段加上同規格底條與參與發亮。 | 移除五行槽 `.dock-pop` 外框縮放改採 `.bar-flash` 底條發亮（內文如常）；第 2 排左三格新增 `2px` 階段底條（`P0`/商店全隱藏、`P1/P2/P3` 各自顯示，對應球有效落槽即亮、金彈瞬閃金光 `.bar-flash-gold`，機台倍率格維持原樣）。 | `[已實裝 v0.1.4]` |
+| **FB-040** | 演出 / 音效 | 落槽三波跳乘動畫拉長並補上跳乘音效。 | 拉長跳乘單跳至 `P1: 0.26s`、`P2/P3: 0.36s`（Wave 3 `0.40s`，吃 `3×` 加速）；`synth.js` 新增節流升階輕脆跳乘音 `cascadeHop()` 並於 Wave 2／3 跳變疊加播放。 | `[已實裝 v0.1.4]` |
+| **FB-041** | 流程 / 演出 | 進入下一階段演出、波次或結算前，等待落槽跳乘演出跳完。 | `effects.js` 新增 `hasPendingScoreSettlement()` 搭配 `stage.js` `canAdvancePhase` 閘門：在不破純模擬決定性下，等待最後一跳定格與 Boss 光束命中後才推進（不等淡出尾段與白條收縮；Skip 仍直接略過）。 | `[已實裝 v0.1.4]` |
+| **FB-042** | UI / 演出 | 第三層級演出文字（`.toast`）下移至略高於化合槽隔板處。 | `.toast` 由 `top: 84px` 統一移至依 `BOARD_VIEW` 對齊邏輯 `y = 434` 上方之單一位置；`#bsbExtraFlash` 維持原位。 | `[已實裝 v0.1.4]` |
+| **FB-043** | UI / 動態回饋 | 左上階段徽章（`#bsbPhase`）轉換時加入翻牌換字＋框體閃光（回 `P0` 與波次遞增除外；吃 `3×` 加速）。 | `status-bar.js` 與 `styles.css` 於 `P0→P1`、`P1→P2`、`P2→P3`、`P3→高級狂熱`、`→結算` 觸發 3D 翻牌＋色框閃光動畫，並透過 WAAPI `playbackRate` 同步 `3×` 加速。 | `[已實裝 v0.1.4]` |
+| **FB-044** | UI / 手勢修復 | 修復 `P1` 發射後狀態條與底部整合區長按說明卡被抽屜拖曳 capture 取消的 Bug。 | 移除 `icons.js` `bindLongPress()` 誤觸之 `pointerleave` 監聽並鎖定 `activePointerId`；`dock.js` `cancelActiveDrag()` 補 `releasePointerCapture()`；可拖曳區長按門檻統一調整為 `500ms`。 | `[已實裝 v0.1.4]` |
+| **FB-045** | 演出 / 時序修復 | 徹底消除大動態演出消失後之殘留暫停頓點。 | 將 `--banner-ms` 同步掛載至外層 `.stage-banner-wrap` 讓背板與橫幅 100% 同頻；改為 `linear`＋逐段關鍵影格曲線對齊 `84%` 解暫停；將 `P2`/`P3` 首球冷卻壓縮至 `0.08s`。補 Test 17。 | `[已實裝 v0.1.4]` |
 
 ### 波次 3：實裝於 [`v0.1.3`](../CHANGELOG.md#v013--2026-12-24)（2026-12-24｜跨平台 SVG 圖示與爆爐口重構、全介面長按大卡、發射條避讓與熔爐／元素釘特效）
 

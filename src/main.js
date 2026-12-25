@@ -26,6 +26,7 @@ const boardCanvas = document.getElementById('boardCanvas');
 const boardDimMask = document.getElementById('boardDimMask');
 const shopLayer = document.getElementById('shopLayer');
 const btnSkip = document.getElementById('btnSkip');
+const stageIconStrip = document.getElementById('stageIconStrip');
 const icoSpeed3x = document.getElementById('icoSpeed3x');
 const icoResumePause = document.getElementById('icoResumePause');
 const toastEl = document.getElementById('toast');
@@ -45,6 +46,7 @@ let pausedByCutIn = false;
 let isBoardModifyMode = false; // Reserved: future board-editing mode hides #previewReturnZone & auto-returns to Shop on confirm
 let fast3x = false;
 let nudgeEnabled = false;
+let nudgePowerMult = 1;
 let resumeFrozen = false;
 let resumeReleasing = false;
 let frozenLaunchPower = 0.5;
@@ -155,9 +157,14 @@ const effects = createEffects({
   },
   onDockPop: (ev) => {
     if (!ev) return;
-    if (ev.type === 'wuxing') dock.pulseWuxing(ev.group, { box: true, boost: Boolean(ev.boost) });
-    else if (ev.type === 'gauge') dock.pulseGauge(ev.kind);
+    if (ev.type === 'wuxing') dock.pulseWuxing(ev.group, { bar: ev.bar !== false, boost: Boolean(ev.boost) });
+    else if (ev.type === 'gaugeBar') dock.pulseGauge(ev.kind, 0, { bar: true, inner: false });
+    else if (ev.type === 'gauge') dock.pulseGauge(ev.kind, 0, { bar: ev.bar === true, inner: ev.inner !== false });
     else if (ev.type === 'card') dock.pulseCardSlot(ev.index);
+  },
+  onCascadeHop: (info) => {
+    if (!info) return;
+    synth.cascadeHop(info.wave, info.highFever, info.isSignFlip);
   },
   reserveBossBeamTarget: (dmg) => hud.reserveBossBeamTarget(dmg)
 });
@@ -216,10 +223,19 @@ const overlays = createOverlays({
       nudgeEnabled = !nudgeEnabled;
       if (nudgeEnabled) {
         fast3x = false;
-        icoSpeed3x?.classList.remove('show');
+        syncStageIconStrip();
       }
       showToast(nudgeEnabled ? '已開啟拍打搖台（已停用長按加速）' : '已關閉拍打搖台（恢復長按 3x 加速）');
       return nudgeEnabled;
+    },
+    getNudgePowerMult() {
+      return nudgePowerMult;
+    },
+    setNudgePowerMult(m) {
+      const next = Math.max(1, Math.min(5, Math.round(Number(m) || 1)));
+      nudgePowerMult = next;
+      showToast(`拍打力度：${nudgePowerMult}x`);
+      return nudgePowerMult;
     },
     useRewindSpring() {
       if (run.rewindSpring <= 0) {
@@ -547,7 +563,8 @@ function buildStageInstance() {
     stageDef,
     hookBus,
     rng: run.getStageRng(stageDef.index).fork('rules'),
-    onVisualEvent: handleVisualEvent
+    onVisualEvent: handleVisualEvent,
+    canAdvancePhase: () => !effects.hasPendingScoreSettlement()
   });
   if (stage.state.boss) {
     hud.syncBossVisualHp(stage.state.boss.hp, stage.state.boss.maxHp);
@@ -656,6 +673,17 @@ function setDrawerOpen(open) {
   syncUI();
 }
 
+function syncStageIconStrip() {
+  const buy = run.macroMode === 'buy';
+  const showPause = resumeFrozen && !buy && !drawerOpen;
+  const show3x = fast3x && !nudgeEnabled && !buy && !drawerOpen && !resumeFrozen && !skipSettling;
+  const showSkip = Boolean(!buy && !drawerOpen && !resumeFrozen && !skipSettling && stage?.canSkipStage());
+  icoResumePause?.classList.toggle('show', showPause);
+  icoSpeed3x?.classList.toggle('show', show3x);
+  btnSkip?.classList.toggle('show', showSkip);
+  stageIconStrip?.classList.toggle('alt-both', show3x && showSkip);
+}
+
 function syncUI() {
   const buy = run.macroMode === 'buy';
   phoneScreen.classList.toggle('drawer-open', drawerOpen);
@@ -664,11 +692,7 @@ function syncUI() {
 
   document.getElementById('previewReturnZone')?.classList.toggle('show', buy && !drawerOpen && !isBoardModifyMode);
   boardDimMask?.classList.toggle('show', (pausedByDrawer && !buy) || resumeFrozen);
-  icoResumePause?.classList.toggle('show', resumeFrozen && !buy && !drawerOpen);
-  icoSpeed3x?.classList.toggle('show', fast3x && !nudgeEnabled && !buy && !drawerOpen && !resumeFrozen);
-
-  const canSkip = Boolean(!buy && !drawerOpen && !resumeFrozen && !skipSettling && stage?.canSkipStage());
-  btnSkip.classList.toggle('show', canSkip);
+  syncStageIconStrip();
 
   const isP0 = !buy && stage?.state.phase === 'ready' && !drawerOpen && !resumeFrozen;
   launchControl.syncMode(isP0);
@@ -930,9 +954,11 @@ function showElementPinInspect(pin) {
 }
 
 function bindInspectionCards() {
+  const DOCK_DELAY_MS = 500; // FB-044: unified 500ms hold in draggable status bar & dock zones
   // Wuxing bottom counters
   document.querySelectorAll('#rowElementsInner .el-counter[data-g]').forEach((el) => {
     bindLongPress(el, {
+      delayMs: DOCK_DELAY_MS,
       onTrigger: () => showWuxingInspect(Number(el.dataset.g)),
       onStartCancel: () => dock.cancelActiveDrags()
     });
@@ -940,18 +966,22 @@ function bindInspectionCards() {
 
   // Base score gauge pills (shared cards where applicable)
   bindLongPress(document.getElementById('gaugePillLead'), {
+    delayMs: DOCK_DELAY_MS,
     onTrigger: showFeedLeadInspect,
     onStartCancel: () => dock.cancelActiveDrags()
   });
   bindLongPress(document.getElementById('gaugePillStone'), {
+    delayMs: DOCK_DELAY_MS,
     onTrigger: showRawStoneInspect,
     onStartCancel: () => dock.cancelActiveDrags()
   });
   bindLongPress(document.getElementById('gaugePillCore'), {
+    delayMs: DOCK_DELAY_MS,
     onTrigger: showCoreBallInspect,
     onStartCancel: () => dock.cancelActiveDrags()
   });
   bindLongPress(document.getElementById('gaugePillMult'), {
+    delayMs: DOCK_DELAY_MS,
     onTrigger: () => overlays.openInspectCarousel(buildSlotAndMultSlides(), 5),
     onStartCancel: () => dock.cancelActiveDrags()
   });
@@ -959,18 +989,21 @@ function bindInspectionCards() {
   // Three-currency bar (both following play wallet & pinned buy wallet share identical cards)
   ['walletGoldItem', 'fixedWalletGoldItem'].forEach((id) => {
     bindLongPress(document.getElementById(id), {
+      delayMs: DOCK_DELAY_MS,
       onTrigger: () => showCurrencyInspect('gold'),
       onStartCancel: () => dock.cancelActiveDrags()
     });
   });
   ['walletStoneItem', 'fixedWalletStoneItem'].forEach((id) => {
     bindLongPress(document.getElementById(id), {
+      delayMs: DOCK_DELAY_MS,
       onTrigger: () => showCurrencyInspect('stone'),
       onStartCancel: () => dock.cancelActiveDrags()
     });
   });
   ['walletRewindItem', 'fixedWalletRewindItem'].forEach((id) => {
     bindLongPress(document.getElementById(id), {
+      delayMs: DOCK_DELAY_MS,
       onTrigger: () => showCurrencyInspect('rewind'),
       onStartCancel: () => dock.cancelActiveDrags()
     });
@@ -978,20 +1011,24 @@ function bindInspectionCards() {
 
   // Status bar items
   bindLongPress(document.getElementById('bsbPhase'), {
+    delayMs: DOCK_DELAY_MS,
     onTrigger: showPhaseBadgeInspect,
     onStartCancel: () => dock.cancelActiveDrags()
   });
   ['bsbStonePouch', 'bsbShopStones', 'bsbGoldBar'].forEach((id) => {
     bindLongPress(document.getElementById(id), {
+      delayMs: DOCK_DELAY_MS,
       onTrigger: showRawStoneInspect,
       onStartCancel: () => dock.cancelActiveDrags()
     });
   });
   bindLongPress(document.getElementById('bsbFeverLights'), {
+    delayMs: DOCK_DELAY_MS,
     onTrigger: showCoreBallInspect,
     onStartCancel: () => dock.cancelActiveDrags()
   });
   bindLongPress(document.getElementById('bsbRight'), {
+    delayMs: DOCK_DELAY_MS,
     onTrigger: () => {
       if ((stage?.state.leadsRemaining ?? 1) > 0) showFeedLeadInspect();
       else showGoldBallInspect();
@@ -1061,7 +1098,7 @@ function bindPlayfieldGestures() {
     if (nudgeEnabled) {
       const rect = boardCanvas.getBoundingClientRect();
       const hitXNorm = rect.width > 0 ? (e.clientX - rect.left) / rect.width : 0.5;
-      const res = world.triggerNudge(hitXNorm);
+      const res = world.triggerNudge(hitXNorm, nudgePowerMult);
       if (res.triggered) {
         effects.addNudgeShake(res.visualAmpX, res.visualAmpY);
         synth.nudge();
@@ -1074,13 +1111,13 @@ function bindPlayfieldGestures() {
     holdTimer = setTimeout(() => {
       if (nudgeEnabled) return;
       fast3x = true;
-      icoSpeed3x?.classList.add('show');
+      syncStageIconStrip();
     }, 160);
   };
   const endHold = () => {
     clearTimers();
     fast3x = false;
-    icoSpeed3x?.classList.remove('show');
+    syncStageIconStrip();
   };
   boardCanvas.addEventListener('pointerdown', startHold);
   window.addEventListener('pointerup', endHold);
@@ -1123,7 +1160,7 @@ btnSkip.addEventListener('click', (e) => {
   skipModalShown = false;
   skipSettlementData = null;
   fast3x = false;
-  icoSpeed3x?.classList.remove('show');
+  syncStageIconStrip();
   phoneScreen.classList.add('is-skipping');
   overlays.clearBanners();
   effects.clear();
@@ -1190,6 +1227,7 @@ function frame(ts) {
 
   const bannerActive = run.macroMode === 'play' && !pausedByDrawer && !resumeFrozen && !overlays.isMenuOpen();
   const bannerMult = (fast3x && !nudgeEnabled) ? 3 : 1;
+  statusBar.setSpeedMult(bannerMult);
   if (bannerActive) {
     overlays.updateBanners(rawDt, bannerMult);
   }
@@ -1208,8 +1246,7 @@ function frame(ts) {
       drawerOpen,
       activeBallsCount: world.getActiveCount()
     });
-    const canSkip = stage.canSkipStage();
-    btnSkip.classList.toggle('show', canSkip && !drawerOpen && !resumeFrozen);
+    syncStageIconStrip();
     dock.syncWallet(true);
   } else {
     effects.update(rawDt);

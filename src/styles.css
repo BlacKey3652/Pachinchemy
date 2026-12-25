@@ -774,6 +774,7 @@ html.is-standalone {
   display: flex;
   align-items: flex-start;
   z-index: 4;
+  perspective: 260px;
 }
 .bsb-phase {
   position: relative;
@@ -844,21 +845,41 @@ html.is-standalone {
   background: linear-gradient(180deg, #2d251e, #1a1510);
   color: #dfd3bc;
 }
+.board-status-bar.phase-p1 .bsb-phase { --phase-flash-glow: rgba(245, 200, 76, 0.92); }
 .board-status-bar.phase-p2 .bsb-phase {
   border-color: #d9465f;
   background: linear-gradient(180deg, #421720, #230c11);
   color: #ffc2cc;
+  --phase-flash-glow: rgba(255, 96, 128, 0.95);
 }
 .board-status-bar.phase-p3 .bsb-phase {
   border-color: #e87a2e;
   background: linear-gradient(180deg, #47200e, #261107);
   color: #ffd8b5;
+  --phase-flash-glow: rgba(255, 138, 64, 0.95);
 }
 .board-status-bar.high-fever .bsb-phase {
   border-color: #ffe891;
   background: linear-gradient(135deg, #d98c14, #ffe066 55%, #cf7b12);
   color: #241403;
   box-shadow: 0 0 14px rgba(245, 200, 76, 0.85), 0 4px 12px rgba(0, 0, 0, 0.5);
+  --phase-flash-glow: rgba(255, 232, 130, 1);
+}
+@keyframes phaseBadgeFlip {
+  0% { transform: perspective(260px) rotateX(-86deg) scale(0.92); }
+  45% { transform: perspective(260px) rotateX(14deg) scale(1.06); }
+  75% { transform: perspective(260px) rotateX(-5deg) scale(1.01); }
+  100% { transform: perspective(260px) rotateX(0deg) scale(1); }
+}
+@keyframes phaseBadgeFlashRing {
+  0% { filter: brightness(1); box-shadow: 0 5px 14px rgba(0, 0, 0, 0.62); }
+  22% { filter: brightness(1.48); box-shadow: 0 0 22px var(--phase-flash-glow, rgba(245, 200, 76, 0.95)), 0 0 6px #fff8dc, 0 5px 14px rgba(0, 0, 0, 0.62); }
+  100% { filter: brightness(1); box-shadow: 0 5px 14px rgba(0, 0, 0, 0.62); }
+}
+.bsb-phase.phase-flip {
+  animation:
+    phaseBadgeFlip 0.48s cubic-bezier(0.22, 1.15, 0.36, 1),
+    phaseBadgeFlashRing 0.56s ease-out;
 }
 
 .bsb-center { position: absolute; inset: 0; pointer-events: none; }
@@ -1103,17 +1124,15 @@ html.is-standalone {
 }
 .board-dim-mask.show { opacity: 1; }
 
-/* Pure-icon status strip below left phase badge (no Chinese text; matches borderless bold SVG style) */
+/* Pure-icon status strip below left phase badge (FB-036: lowered single alternating slot) */
 .stage-icon-strip {
   position: absolute;
   left: 8px;
-  top: 66px;
+  top: 78px;
   z-index: 29;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 8px;
-  min-width: 44px;
+  width: 44px;
+  height: 40px;
+  display: block;
   pointer-events: none;
   transition: opacity 0.34s cubic-bezier(0.22, 1, 0.36, 1), transform 0.34s cubic-bezier(0.22, 1, 0.36, 1);
 }
@@ -1127,11 +1146,28 @@ html.is-standalone {
   0%, 100% { opacity: 1; transform: scale(1); text-shadow: 0 0 12px rgba(245, 200, 76, 0.95), 0 2px 6px rgba(0, 0, 0, 0.9); }
   50% { opacity: 0.42; transform: scale(0.92); text-shadow: 0 0 4px rgba(245, 200, 76, 0.4), 0 2px 6px rgba(0, 0, 0, 0.9); }
 }
+@keyframes altSlotSpeed3x {
+  0% { opacity: 0; transform: scale(0.86); }
+  12% { opacity: 1; transform: scale(1.04); text-shadow: 0 0 12px rgba(245, 200, 76, 0.95), 0 2px 6px rgba(0, 0, 0, 0.9); }
+  38% { opacity: 1; transform: scale(1); }
+  50%, 100% { opacity: 0; transform: scale(0.86); }
+}
+@keyframes altSlotSkip {
+  0%, 50% { opacity: 0; transform: scale(0.86); }
+  62% { opacity: 1; transform: scale(1.06); filter: drop-shadow(0 0 16px rgba(255, 232, 130, 1)) drop-shadow(0 2px 6px rgba(0, 0, 0, 0.9)); }
+  88% { opacity: 1; transform: scale(1); }
+  100% { opacity: 0; transform: scale(0.86); }
+}
 .ico-status-speed {
   display: none;
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  align-items: center;
+  justify-content: center;
   font-size: 18px;
   font-weight: 900;
-  pointer-events: auto;
+  pointer-events: none;
   letter-spacing: 0.5px;
   color: #ffe896;
   line-height: 1;
@@ -1145,6 +1181,11 @@ html.is-standalone {
 
 .ico-status-pause {
   display: none;
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  align-items: center;
+  justify-content: center;
   width: 28px;
   height: 28px;
   color: #f3dfb6;
@@ -1167,6 +1208,10 @@ html.is-standalone {
 }
 .ico-status-skip {
   display: none;
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  z-index: 2;
   width: 40px;
   height: 40px;
   background: transparent;
@@ -1190,6 +1235,12 @@ html.is-standalone {
 .ico-status-skip.show {
   display: inline-flex;
   animation: skipGlowPulse 1.1s ease-in-out infinite;
+}
+.stage-icon-strip.alt-both .ico-status-speed.show {
+  animation: altSlotSpeed3x 1.3s ease-in-out infinite;
+}
+.stage-icon-strip.alt-both .ico-status-skip.show {
+  animation: altSlotSkip 1.3s ease-in-out infinite;
 }
 .ico-status-skip:active { transform: scale(0.9); }
 
@@ -1596,11 +1647,51 @@ html.is-standalone {
 .el-inner.wallet-pop {
   animation: walletPopAnim 0.34s cubic-bezier(0.22, 1.35, 0.36, 1);
 }
-.el-earth { color: #d8a657; border-bottom: 2px solid #b58034; }
-.el-metal { color: #e8e3d5; border-bottom: 2px solid #b8b3a5; }
-.el-water { color: #67c9f0; border-bottom: 2px solid #3b96c4; }
-.el-wood  { color: #7cd47c; border-bottom: 2px solid #499c49; }
-.el-fire  { color: #ff7c5c; border-bottom: 2px solid #d1482c; }
+.el-earth { color: #d8a657; --bar-base: #b58034; --bar-glow: #ffd98a; border-bottom: 2px solid var(--bar-base); }
+.el-metal { color: #e8e3d5; --bar-base: #b8b3a5; --bar-glow: #ffffff; border-bottom: 2px solid var(--bar-base); }
+.el-water { color: #67c9f0; --bar-base: #3b96c4; --bar-glow: #a6ebff; border-bottom: 2px solid var(--bar-base); }
+.el-wood  { color: #7cd47c; --bar-base: #499c49; --bar-glow: #b7ffae; border-bottom: 2px solid var(--bar-base); }
+.el-fire  { color: #ff7c5c; --bar-base: #d1482c; --bar-glow: #ffc199; border-bottom: 2px solid var(--bar-base); }
+
+.gauge-pill.phase-bar-lead  { --bar-base: #9aa7b8; --bar-glow: #eef6ff; border-bottom: 2px solid var(--bar-base); }
+.gauge-pill.phase-bar-stone { --bar-base: #c93852; --bar-glow: #ff8ea2; border-bottom: 2px solid var(--bar-base); }
+.gauge-pill.phase-bar-core  { --bar-base: #d95d26; --bar-glow: #ffb066; border-bottom: 2px solid var(--bar-base); }
+
+@keyframes barGlowFlash {
+  0% {
+    border-bottom-color: var(--bar-base);
+    box-shadow: inset 0 -2px 0 0 transparent, 0 2px 0 0 transparent;
+  }
+  26% {
+    border-bottom-color: var(--bar-glow, #fff3c4);
+    box-shadow: inset 0 -6px 10px -2px var(--bar-glow, #fff3c4), 0 3px 10px -1px var(--bar-glow, #fff3c4);
+  }
+  100% {
+    border-bottom-color: var(--bar-base);
+    box-shadow: inset 0 -2px 0 0 transparent, 0 2px 0 0 transparent;
+  }
+}
+@keyframes barGlowFlashGold {
+  0% {
+    border-bottom-color: var(--bar-base, #9aa7b8);
+    box-shadow: inset 0 -2px 0 0 transparent, 0 2px 0 0 transparent;
+  }
+  26% {
+    border-bottom-color: #ffe891;
+    box-shadow: inset 0 -7px 12px -2px rgba(245, 200, 76, 0.95), 0 3px 12px -1px rgba(245, 200, 76, 0.9);
+  }
+  100% {
+    border-bottom-color: var(--bar-base, #9aa7b8);
+    box-shadow: inset 0 -2px 0 0 transparent, 0 2px 0 0 transparent;
+  }
+}
+.el-counter.bar-flash,
+.gauge-pill.bar-flash {
+  animation: barGlowFlash 0.34s ease-out;
+}
+.gauge-pill.bar-flash-gold {
+  animation: barGlowFlashGold 0.38s ease-out;
+}
 
 .dock-row-gauge {
   height: var(--r2-h);
@@ -1862,7 +1953,7 @@ html.is-standalone {
 .stage-banner-wrap.is-major {
   inset: 0;
   background: radial-gradient(circle at 50% 44%, rgba(18, 10, 6, 0.35), rgba(8, 5, 4, 0.62));
-  animation: majorScrim var(--banner-ms, 1050ms) ease forwards;
+  animation: majorScrim var(--banner-ms, 2200ms) linear forwards;
 }
 .stage-banner-wrap.is-small {
   top: 28%;
@@ -1881,7 +1972,7 @@ html.is-standalone {
   border-top-width: 2.5px;
   border-bottom-width: 2.5px;
   box-shadow: 0 16px 44px rgba(0, 0, 0, 0.78), inset 0 0 28px rgba(255, 210, 120, 0.14);
-  animation: majorCutIn var(--banner-ms, 1050ms) cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation: majorCutIn var(--banner-ms, 2200ms) linear forwards;
 }
 .stage-banner.tier-small {
   padding: 8px 14px;
@@ -1949,16 +2040,16 @@ html.is-standalone {
 .stage-banner.theme-burst .stage-banner-title { color: #ffd4dc; text-shadow: 0 0 14px rgba(255, 86, 110, 0.9); }
 
 @keyframes majorScrim {
-  0% { opacity: 0; }
-  8% { opacity: 1; }
-  84% { opacity: 1; }
+  0% { opacity: 0; animation-timing-function: ease-out; }
+  8% { opacity: 1; animation-timing-function: linear; }
+  84% { opacity: 1; animation-timing-function: ease-in; }
   100% { opacity: 0; }
 }
 @keyframes majorCutIn {
-  0% { opacity: 0; transform: scaleY(0.25) scaleX(1.06); }
-  7% { opacity: 1; transform: scaleY(1.04) scaleX(1); }
-  11% { opacity: 1; transform: scaleY(1) scaleX(1); }
-  84% { opacity: 1; transform: scaleY(1) scaleX(1); }
+  0% { opacity: 0; transform: scaleY(0.25) scaleX(1.06); animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1); }
+  7% { opacity: 1; transform: scaleY(1.04) scaleX(1); animation-timing-function: ease-out; }
+  11% { opacity: 1; transform: scaleY(1) scaleX(1); animation-timing-function: linear; }
+  84% { opacity: 1; transform: scaleY(1) scaleX(1); animation-timing-function: ease-in; }
   100% { opacity: 0; transform: scaleY(0.82) translateY(-8px); }
 }
 @keyframes smallBannerIn {
@@ -2354,7 +2445,7 @@ html.is-standalone {
 .toast {
   position: absolute;
   left: 50%;
-  top: 84px;
+  bottom: var(--toast-bottom, calc(var(--dock-h) + 88px));
   transform: translateX(-50%);
   z-index: 80;
   background: rgba(20, 16, 12, 0.94);

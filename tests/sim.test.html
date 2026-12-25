@@ -54,7 +54,7 @@
     import { evaluateElementInteraction } from '../src/rules/element_interactions.js';
     import { createRun } from '../src/run/run.js';
     import { SVG_COIN, SVG_SAGE_GEM, SVG_REWIND_GEAR, SVG_TARGET, SVG_BLOOD_DROP } from '../src/ui/icons.js';
-    import { createEffects, computeScoreFontPx } from '../src/render/effects.js';
+    import { createEffects, computeScoreFontPx, formatScoreText } from '../src/render/effects.js';
     import { createSynth } from '../src/audio/synth.js';
     import { createNumberRoller } from '../src/ui/number-roller.js';
 
@@ -333,28 +333,36 @@
       return `fScore=${fRes.score}, 2層對稱=(${dmg2.damage}/${heal2.damage}), overflowMax=${heal2.newMaxHp}`;
     });
 
-    // Test 9 (FB-034): Dual-layer nudge (light directional global inertia + stronger contact transfer + 0.32s cooldown)
-    test('FB-034：雙層搖台（半空吃方向慣性、接觸結構吃更強主衝量、0.32s 減半冷卻）', () => {
+    // Test 9 (FB-034 / FB-037): Dual-layer nudge (doubled 1x baseline, 1x..5x powerMult scaling, fixed visualAmp, 0.32s cooldown)
+    test('FB-034/037：雙層搖台（1x 倍增基準、力度倍率縮放、視覺幅度固定、0.32s 減半冷卻）', () => {
       const board = createBoard(CLASSIC_CABINET);
       const world = new World(board, { seed: 42 });
       const airBall = world.createBall('lead', 180, 120, 0, 0, { phase: 'field' });
-      const res1 = world.triggerNudge(0.1); // tap left -> kick right (+dirX)
-      assert(res1.triggered && res1.dirX > 0, `左拍應向右推，實得 ${JSON.stringify(res1)}`);
+      const res1 = world.triggerNudge(0.1, 1); // tap left -> kick right (+dirX)
+      assert(res1.triggered && res1.dirX > 0 && res1.powerMult === 1, `左拍應向右推，實得 ${JSON.stringify(res1)}`);
       assert(world.nudge.cooldown <= 0.33, `冷卻應減半至 ~0.32s，實得 ${world.nudge.cooldown}`);
-      const res2 = world.triggerNudge(0.9);
+      const res2 = world.triggerNudge(0.9, 1);
       assert(!res2.triggered && res2.cooldownRemaining > 0, '冷卻期間連拍應被阻擋');
 
       world.stepFixed(4);
-      assert(airBall.vx > 20, `半空球應吃到輕量方向慣性脈衝 (+vx)，實得 ${airBall.vx}`);
+      assert(airBall.vx > 40, `1x 加倍基準後半空球應吃到更強方向慣性 (+vx > 40)，實得 ${airBall.vx}`);
+
+      // 3x power multiplier scales physics ~3x while visualAmp remains fixed
+      const w3 = new World(board, { seed: 42 });
+      const air3 = w3.createBall('lead', 180, 120, 0, 0, { phase: 'field' });
+      const res3 = w3.triggerNudge(0.1, 3);
+      assert(Math.abs(res3.visualAmpX - res1.visualAmpX) < 1e-6 && Math.abs(res3.visualAmpY - res1.visualAmpY) < 1e-6, '視覺晃動幅度應維持固定');
+      w3.stepFixed(4);
+      assert(air3.vx > airBall.vx * 2.5, `3x 力度應明顯高於 1x: 3x=${air3.vx.toFixed(1)} vs 1x=${airBall.vx.toFixed(1)}`);
 
       // Contact ball directly touching a regular copper pin
       const w2 = new World(board, { seed: 42 });
       const pin = board.pins[0];
       const contactBall = w2.createBall('lead', pin.x - 1, pin.y - pin.r - board.ballRadius + 0.5, 0, 10, { phase: 'field' });
-      w2.triggerNudge(0.1);
+      w2.triggerNudge(0.1, 1);
       w2.stepFixed(1);
       assert(Math.abs(contactBall.vx) > Math.abs(airBall.vx), `接觸釘子的球應吃到比半空更強之主衝量: contact=${contactBall.vx.toFixed(1)} vs air=${airBall.vx.toFixed(1)}`);
-      return `冷卻=${world.nudge.cooldown}s, 半空vx=${airBall.vx.toFixed(1)}, 接觸釘子vx=${contactBall.vx.toFixed(1)}`;
+      return `冷卻=${world.nudge.cooldown}s, 1x半空vx=${airBall.vx.toFixed(1)}, 3x半空vx=${air3.vx.toFixed(1)}, 接觸釘子vx=${contactBall.vx.toFixed(1)}`;
     });
 
     // Test 10 (FB-007 + FB-014 + FB-015): Full-stage Skip gating, rewind spring progression & snapshot round-trip
@@ -591,6 +599,79 @@
       roller.update(0.2, 1);
       assert(!roller.isActive() && lastOut === '100' && renders >= 2, `滾動完成應達 100，實得 ${lastOut}`);
       return `shownGold=12, strictScore=168, font(${s1.toFixed(1)}→${s3.toFixed(1)}/shrink=${sShrink.toFixed(1)}), roller=100`;
+    });
+
+    // Test 17 (v0.1.4 batch): Wave-1-only combo brackets, extended hop timing + audio, pending settlement gate, compressed drop cooldown
+    test('v0.1.4 批次：Wave1 括號、跳乘拉長與音效、進階段等待閘門與首球冷卻壓縮', () => {
+      // FB-038: formatScoreText combo brackets only when showCombo=true
+      assert(formatScoreText(12, 3, false, true) === '12 (3)', 'Wave 1 應顯示 combo 括號');
+      assert(formatScoreText(24, 3, false, false) === '24', 'Wave 2/3 應隱藏 combo 括號');
+      assert(formatScoreText(0, 3, true, true) === '0', '歸零槽不應顯示括號');
+
+      // FB-040 / FB-041: cascadeHop synth + extended step duration + hasPendingScoreSettlement gate
+      const synth = createSynth();
+      assert(typeof synth.cascadeHop === 'function', 'synth 缺少 cascadeHop');
+
+      const hops = [];
+      const pops = [];
+      const fx = createEffects({
+        onCascadeHop: (info) => hops.push(info),
+        onDockPop: (p) => pops.push(p)
+      });
+      fx.addSlotScoreCascade({
+        x: 180, y: 495, phase: 'fever', group: 2, ballKind: 'core',
+        score: 200, wave1Val: 10, effectiveBall: 10, wave2Val: 100,
+        machineMult: 2.0, finalCardMult: 1, scoreSign: 1, combo: 2, highFever: true
+      });
+      assert(fx.hasPendingScoreSettlement() === true, 'steps 期間應為 pending');
+      // Still inside Wave 1 at 0.25s (extended from 0.19s to 0.36s)
+      fx.update(0.25);
+      assert(hops.length === 0, '0.25s 時應仍停留於拉長後之 Wave 1');
+      // Advance into Wave 2
+      fx.update(0.15);
+      assert(hops.length === 1 && hops[0].wave === 2, `應觸發 Wave 2 跳乘音效回呼，實得 ${JSON.stringify(hops)}`);
+      // Advance into Wave 3
+      fx.update(0.40);
+      assert(hops.length === 2 && hops[0].wave === 2 && hops[1].wave === 3, `應觸發 Wave 3 跳乘音效回呼，實得 ${JSON.stringify(hops)}`);
+      // Advance past Wave 3 (0.40s) into fade -> gate clears immediately without waiting for fade tail
+      fx.update(0.45);
+      assert(fx.hasPendingScoreSettlement() === false, '進入 fade 後應立刻解除等待閘門（不等淡出尾段）');
+
+      // FB-039: P1 lead ball with no Wave 2 jump still flashes active-phase ball pill bottom bar on Wave 1
+      const w1Pops = [];
+      const fxP1 = createEffects({ onDockPop: (p) => w1Pops.push(p) });
+      fxP1.addSlotScoreCascade({
+        x: 180, y: 495, phase: 'launch', group: 0, ballKind: 'lead',
+        score: 1, wave1Val: 1, effectiveBall: 1, wave2Val: 1,
+        machineMult: 1, finalCardMult: 1, scoreSign: 1, combo: 1
+      });
+      assert(w1Pops.some((p) => p.type === 'wuxing' && p.bar === true), '五行槽應觸發底條發亮');
+      assert(w1Pops.some((p) => p.type === 'gaugeBar' && p.kind === 'lead'), 'P1 鉛彈 1 分時亦應觸發第 1 格底條發亮');
+
+      // FB-041 + FB-045: stage.js canAdvancePhase gate & compressed 0.08s first-ball cooldown
+      const run = createRun({ seed: 1010 });
+      const board = createBoard(CLASSIC_CABINET);
+      const world = new World(board, { seed: 1010 });
+      const hookBus = createHookBus(() => run.equippedCards, () => false);
+      let allowAdvance = false;
+      const st = createStageController({
+        world, run, stageDef: run.stages[0], hookBus, rng: createRng(1010),
+        canAdvancePhase: () => allowAdvance
+      });
+      st.debugJumpPhase('catalyst');
+      assert(st.state.catalystDropCooldown <= 0.1, `P2 首球冷卻應壓縮至 <=0.1s，實得 ${st.state.catalystDropCooldown}`);
+      st.debugJumpPhase('fever');
+      assert(st.state.waveDropCooldown <= 0.1, `P3 首球冷卻應壓縮至 <=0.1s，實得 ${st.state.waveDropCooldown}`);
+
+      st.state.waveBallsRemaining = 0;
+      world.clearBalls();
+      for (let i = 0; i < 60; i++) st.tick(1 / 60);
+      assert(st.state.wave === 1, 'canAdvancePhase=false 時不應推進下一波');
+      allowAdvance = true;
+      st.tick(1 / 60);
+      assert(st.state.wave === 2, 'canAdvancePhase=true 後應立即推進至第 2 波');
+
+      return `brackets=OK, hops=[W2,W3], gate=OK, p1Bar=OK, dropCd=0.08s`;
     });
 
     // Render report

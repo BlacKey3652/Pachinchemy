@@ -38,8 +38,20 @@ export function createDockController({
   const gaugePillMult = document.getElementById('gaugePillMult');
 
   const lastPopTs = new Map();
+  const lastBarFlashTs = new Map();
   const activeGaugeFloats = { lead: null, stone: null, core: null, mult: null };
   const activeElFloats = [null, null, null, null, null];
+
+  function triggerBarFlash(el, isGold = false, throttleMs = 60) {
+    if (!el) return;
+    const now = performance.now();
+    const prev = lastBarFlashTs.get(el) || 0;
+    if (now - prev < throttleMs) return;
+    lastBarFlashTs.set(el, now);
+    el.classList.remove('bar-flash', 'bar-flash-gold');
+    void el.offsetWidth;
+    el.classList.add(isGold ? 'bar-flash-gold' : 'bar-flash');
+  }
 
   function triggerDockPop(el, throttleMs = 110) {
     if (!el) return;
@@ -99,12 +111,12 @@ export function createDockController({
     activeGaugeFloats[key] = { el: fl, parent: pillEl, total: delta, ts: now, timer };
   }
 
-  function pulseWuxing(group, { box = true, boost = false, delta = 0 } = {}) {
+  function pulseWuxing(group, { bar = true, box = false, boost = false, delta = 0 } = {}) {
     const el = rowElementsInner.querySelector(`.el-counter[data-g="${group}"]`);
     if (!el) return;
-    // Outer Wuxing counter tightly tracks ball drops only (never on stat increments)
-    if (box) {
-      triggerDockPop(el, 60);
+    // FB-039: Bottom color bar glows on valid ball drops (no outer box scaling)
+    if (bar || box) {
+      triggerBarFlash(el, false, 60);
     }
     // Inner icon + bonus text pops only when boosted (+1 or slotMult !== 1) or gaining bonus
     if (boost || delta > 0) {
@@ -125,7 +137,7 @@ export function createDockController({
     }
   }
 
-  function pulseGauge(kind, delta = 0) {
+  function pulseGauge(kind, delta = 0, { bar = false, inner: popInner = true } = {}) {
     const isGold = kind === 'gold';
     const isMult = kind === 'mult';
     const pillEl = (kind === 'lead' || isGold)
@@ -139,14 +151,21 @@ export function createDockController({
             : null;
     if (!pillEl) return;
 
-    const inner = pillEl.querySelector('.gauge-inner') || pillEl;
-    const now = performance.now();
-    const prev = lastPopTs.get(inner) || 0;
-    if (delta > 0 || now - prev >= 110) {
-      lastPopTs.set(inner, now);
-      inner.classList.remove('wallet-pop', 'gauge-pop-gold');
-      void inner.offsetWidth;
-      inner.classList.add(isGold ? 'gauge-pop-gold' : 'wallet-pop');
+    // FB-039: Active-phase ball pill bottom bar glow (gold flash when gold ball scores in P1)
+    if (bar && !isMult) {
+      triggerBarFlash(pillEl, isGold, 60);
+    }
+
+    if (popInner || delta > 0) {
+      const inner = pillEl.querySelector('.gauge-inner') || pillEl;
+      const now = performance.now();
+      const prev = lastPopTs.get(inner) || 0;
+      if (delta > 0 || now - prev >= 110) {
+        lastPopTs.set(inner, now);
+        inner.classList.remove('wallet-pop', 'gauge-pop-gold');
+        void inner.offsetWidth;
+        inner.classList.add(isGold ? 'gauge-pop-gold' : 'wallet-pop');
+      }
     }
 
     if (delta > 0) {
@@ -284,6 +303,11 @@ export function createDockController({
     plungerHitZone.style.width = `${laneW.toFixed(1)}px`;
     plungerHitZone.style.height = `${Math.max(64, ballTopFromBottom).toFixed(1)}px`;
     plungerHitZone.style.bottom = '0px';
+
+    // FB-042: Anchor third-tier .toast just above slot divider tops (logical y = 434, divider top = 451)
+    const dockH = bottomDock.offsetHeight || 184;
+    const aboveDockPx = (BOARD_VIEW.y + BOARD_VIEW.h - 434) * scale;
+    mainStage.style.setProperty('--toast-bottom', `${(dockH + aboveDockPx).toFixed(1)}px`);
   }
 
   function measureCardSize() {
@@ -343,6 +367,12 @@ export function createDockController({
     gaugeCore.textContent = fmtBase(getShownBallBase('core', params));
     gaugeMult.textContent = `×${Number(params.machineMult).toFixed(1)}`;
 
+    // FB-039: Phase-specific bottom color bar on the 3 ball pills (hidden in P0/buy/settle)
+    const playPhase = run.macroMode === 'play' ? (stageState?.phase ?? 'ready') : 'buy';
+    gaugePillLead?.classList.toggle('phase-bar-lead', playPhase === 'launch');
+    gaugePillStone?.classList.toggle('phase-bar-stone', playPhase === 'catalyst');
+    gaugePillCore?.classList.toggle('phase-bar-core', playPhase === 'fever');
+
     syncWallet(true);
 
     renderCards(stageState?.sealedSlotIndex ?? -1);
@@ -382,6 +412,7 @@ export function createDockController({
 
   function bindContinuousDrag(el, { allowTapToggle = true, stopProp = false } = {}) {
     let active = false;
+    let activePointerId = null;
     let startY = 0;
     let startP = 0;
     let curP = 0;
@@ -393,7 +424,11 @@ export function createDockController({
 
     function cancelActiveDrag() {
       if (!active) return;
+      if (activePointerId !== null) {
+        try { el.releasePointerCapture(activePointerId); } catch {}
+      }
       active = false;
+      activePointerId = null;
       moved = false;
       syncDrawerPosition();
     }
@@ -402,6 +437,7 @@ export function createDockController({
     function finish() {
       if (!active) return;
       active = false;
+      activePointerId = null;
       if (!moved) {
         if (allowTapToggle) {
           const nextOpen = !isDrawerOpen();
@@ -432,6 +468,7 @@ export function createDockController({
       if (stopProp) e.stopPropagation();
 
       active = true;
+      activePointerId = e.pointerId;
       moved = false;
       startY = lastY = e.clientY;
       lastT = performance.now();

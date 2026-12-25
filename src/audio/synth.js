@@ -11,6 +11,7 @@ export function createSynth() {
   let lastBallAt = 0;
   let lastMapTickAt = 0;
   let lastCreakAt = 0;
+  let lastHopAt = 0;
 
   function ensureContext() {
     if (muted) return null;
@@ -252,6 +253,23 @@ export function createSynth() {
         duration: slotVal >= 15 ? 0.17 : 0.1,
         gain: slotVal >= 15 ? 0.125 : 0.078
       });
+    },
+    cascadeHop(wave = 2, isHighFever = false, isSignFlip = false) {
+      const now = performance.now();
+      if (now - lastHopAt < 42) return;
+      lastHopAt = now;
+      if (isSignFlip) {
+        tone({ type: 'triangle', freq: 360, endFreq: 255, duration: 0.11, gain: 0.09, attack: 0.002 });
+      } else if (wave === 2) {
+        tone({ type: 'triangle', freq: 784, endFreq: 987.77, duration: 0.075, gain: 0.075, attack: 0.002 });
+        tone({ type: 'sine', freq: 1568, duration: 0.055, gain: 0.032, attack: 0.002 });
+      } else {
+        tone({ type: 'triangle', freq: 1046.5, endFreq: 1396.9, duration: 0.095, gain: 0.088, attack: 0.002 });
+        tone({ type: 'sine', freq: 2093, duration: 0.075, gain: 0.042, attack: 0.002 });
+        if (isHighFever) {
+          tone({ type: 'sine', freq: 1567.98, duration: 0.08, gain: 0.036, delay: 0.025, attack: 0.002 });
+        }
+      }
     },
     burstHit() {
       noiseBurst({ duration: 0.25, gain: 0.18, cutoff: 950 });

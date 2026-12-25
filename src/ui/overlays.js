@@ -77,6 +77,7 @@ export function createOverlays({
 
     const wrap = document.createElement('div');
     wrap.className = `stage-banner-wrap is-${tier}`;
+    wrap.style.setProperty('--banner-ms', `${ms}ms`);
     wrap.innerHTML = `
       <div class="stage-banner tier-${tier} theme-${item.theme || 'default'}" style="--banner-ms: ${ms}ms;">
         <div class="stage-banner-title">${item.title}</div>
@@ -445,6 +446,10 @@ export function createOverlays({
             ${debugActions.isNudgeEnabled?.() ? '👋 允許拍打：開（停用加速）' : '👋 允許拍打：關'}
           </button>
         </div>
+        <div class="dbg-row" style="align-items:center;">
+          <span class="dbg-lbl" style="margin-right:2px;">拍打力度：</span>
+          ${[1, 2, 3, 4, 5].map((m) => `<button class="dbg-btn ${(debugActions.getNudgePowerMult?.() ?? 1) === m ? 'active' : ''}" data-nudge-mult="${m}" type="button">${m}x</button>`).join('')}
+        </div>
       </div>
 
       <div class="dbg-section">
@@ -523,6 +528,12 @@ export function createOverlays({
     menuCard.querySelector('#btnToggleNudge')?.addEventListener('click', () => {
       debugActions.toggleNudgeMode();
       openMenu();
+    });
+    menuCard.querySelectorAll('[data-nudge-mult]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        debugActions.setNudgePowerMult?.(Number(btn.dataset.nudgeMult));
+        openMenu();
+      });
     });
     menuCard.querySelector('#btnAddRewind')?.addEventListener('click', () => {
       debugActions.addRewindSpring(1);

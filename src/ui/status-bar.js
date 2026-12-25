@@ -19,6 +19,26 @@ export function createStatusBarController({ getPhoneDims }) {
   let lastRightHtml = '';
   let lastFeverHtml = '';
   let lastShopStoneHtml = '';
+  let prevPhase = null;
+  let prevHighFever = false;
+  let currentSpeedMult = 1;
+
+  phaseEl?.addEventListener('animationend', () => {
+    phaseEl.classList.remove('phase-flip');
+  });
+
+  function setSpeedMult(mult = 1) {
+    currentSpeedMult = mult;
+    phaseEl?.getAnimations?.().forEach((a) => { a.playbackRate = mult; });
+  }
+
+  function triggerPhaseFlip() {
+    if (!phaseEl) return;
+    phaseEl.classList.remove('phase-flip');
+    void phaseEl.offsetWidth;
+    phaseEl.classList.add('phase-flip');
+    setSpeedMult(currentSpeedMult);
+  }
 
   function ensureGoldPips(req) {
     if (Number(goldEl.dataset.req) === req) return;
@@ -100,6 +120,17 @@ export function createStatusBarController({ getPhoneDims }) {
     const isHigh = Boolean(stageState?.highFever && p === 'fever');
     const basePhase = p === 'fever' ? 'p3' : p === 'catalyst' ? 'p2' : p === 'ready' ? 'p0' : 'p1';
     bar.className = `board-status-bar phase-${basePhase}${isHigh && !drawerOpen ? ' high-fever' : ''}`;
+
+    // FB-043: Flip-text + border flash on phase transitions (exclude return to P0 & P3 wave increments)
+    if (prevPhase !== null && !drawerOpen) {
+      const phaseChanged = p !== prevPhase && p !== 'ready';
+      const highFeverAwakened = p === 'fever' && isHigh && !prevHighFever;
+      if (phaseChanged || highFeverAwakened) {
+        triggerPhaseFlip();
+      }
+    }
+    prevPhase = p;
+    prevHighFever = isHigh;
 
     const barW = getPhoneDims().w;
     const req = stageState?.economy?.goldPerRedStone ?? 10;
@@ -251,6 +282,7 @@ export function createStatusBarController({ getPhoneDims }) {
 
   return {
     update,
+    setSpeedMult,
     triggerBossExtraFlash,
     applyDragVisual,
     clearDragVisual
