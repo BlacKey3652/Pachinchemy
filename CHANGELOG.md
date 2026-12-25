@@ -18,6 +18,7 @@
 - **修復 `P1` 後可拖曳區長按說明卡失效（`FB-044`）**：移除 `icons.js` `bindLongPress()` 誤被父層 `setPointerCapture` 觸發之 `pointerleave` 取消監聽並鎖定 `activePointerId`；`dock.js` 補 `releasePointerCapture()`；狀態條與底部整合區長按門檻統一設為 `500ms`。
 - **消除大動態退場殘留頓點（`FB-045`）**：將 `--banner-ms` 移至外層 `.stage-banner-wrap` 讓暗色背板與橫幅 100% 同頻；改為 `linear`＋逐段關鍵影格曲線對齊 `84%` 解暫停；將 `P2`/`P3` 首球冷卻壓縮至 `0.08s`。
 - **測試擴充**：更新 Test 9（倍增搖台與 `1x..5x`）並新增 Test 17（`v0.1.4` 批次回歸驗證），共 **17 / 17 PASS**。
+- **追加微調（併入 `v0.1.4`）**：`#stageIconStrip` 往上回調一半至 `top: 72px`；`.toast` 水平置中對齊轉化熔爐中心（`x = 184`，扣除右側發射槽）；拉桿超載音效 `overdriveTimer` 與震動同步採 3 階頻率（`160ms / 110ms / 85ms`）並隨力度微升音高。
 
 ---
 

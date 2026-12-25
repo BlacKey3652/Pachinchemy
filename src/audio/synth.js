@@ -217,8 +217,9 @@ export function createSynth() {
       tone({ type: 'sine', freq: 2600 + p * 300, endFreq: 1900, duration: 0.012, gain: 0.018, attack: 0.001 });
     },
     plungerOverdriveTick(power = 50) {
-      const freq = 310;
-      tone({ type: 'square', freq, endFreq: freq * 0.88, duration: 0.026, gain: 0.048 + Math.min(0.02, (power - 35) * 0.0003), attack: 0.001 });
+      const p = Math.max(0, Math.min(65, power - 35));
+      const freq = 285 + p * 2.1;
+      tone({ type: 'square', freq, endFreq: freq * 0.88, duration: 0.026, gain: 0.048 + Math.min(0.024, p * 0.00036), attack: 0.001 });
     },
     elementLit(element) {
       if (element === 'fire') {

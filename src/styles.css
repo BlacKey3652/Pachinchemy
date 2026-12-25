@@ -1128,7 +1128,7 @@ html.is-standalone {
 .stage-icon-strip {
   position: absolute;
   left: 8px;
-  top: 78px;
+  top: 72px;
   z-index: 29;
   width: 44px;
   height: 40px;
@@ -2444,7 +2444,7 @@ html.is-standalone {
 
 .toast {
   position: absolute;
-  left: 50%;
+  left: var(--toast-left, 46%);
   bottom: var(--toast-bottom, calc(var(--dock-h) + 88px));
   transform: translateX(-50%);
   z-index: 80;

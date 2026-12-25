@@ -304,10 +304,12 @@ export function createDockController({
     plungerHitZone.style.height = `${Math.max(64, ballTopFromBottom).toFixed(1)}px`;
     plungerHitZone.style.bottom = '0px';
 
-    // FB-042: Anchor third-tier .toast just above slot divider tops (logical y = 434, divider top = 451)
+    // FB-042: Anchor third-tier .toast just above slot divider tops (y = 434) & horizontally aligned to furnace center (x = 184)
     const dockH = bottomDock.offsetHeight || 184;
     const aboveDockPx = (BOARD_VIEW.y + BOARD_VIEW.h - 434) * scale;
+    const toastLeftPx = ox + 184 * scale;
     mainStage.style.setProperty('--toast-bottom', `${(dockH + aboveDockPx).toFixed(1)}px`);
+    mainStage.style.setProperty('--toast-left', `${toastLeftPx.toFixed(1)}px`);
   }
 
   function measureCardSize() {

@@ -21,8 +21,10 @@ export function createLaunchControl({
 
   let rodMaxPx = 46;
   let overdriveTimer = null;
+  let overdriveSoundTier = 0;
 
   function stopOverdriveSound() {
+    overdriveSoundTier = 0;
     if (overdriveTimer !== null) {
       clearInterval(overdriveTimer);
       overdriveTimer = null;
@@ -133,7 +135,11 @@ export function createLaunchControl({
         }
       }
       if (overRod) {
-        if (overdriveTimer === null) {
+        const tier = power >= 95 ? 3 : power >= 75 ? 2 : 1;
+        if (tier !== overdriveSoundTier || overdriveTimer === null) {
+          stopOverdriveSound();
+          overdriveSoundTier = tier;
+          const intervalMs = tier === 3 ? 85 : tier === 2 ? 110 : 160;
           onOverdriveTick?.(power);
           overdriveTimer = setInterval(() => {
             if (!state.pulling || state.pullPx <= state.rodMaxPx) {
@@ -141,7 +147,7 @@ export function createLaunchControl({
               return;
             }
             onOverdriveTick?.(state.power);
-          }, 135);
+          }, intervalMs);
         }
       } else {
         stopOverdriveSound();
