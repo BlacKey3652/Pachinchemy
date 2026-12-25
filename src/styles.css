@@ -26,9 +26,9 @@
   --card-gap: 4px;
   --card-font: 0.9;
   --dock-pad: 6px;
-  --card-w: 75px;
-  --card-h: 92px;
-  --card-ratio: 0.8152;
+  --card-w: 74.4px;
+  --card-h: 81.8px;
+  --card-ratio: 0.9091;
 }
 
 * {
@@ -1731,15 +1731,19 @@ html.is-standalone {
 }
 
 .dock-row-cards {
-  flex: 1;
-  min-height: 0;
-  display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   gap: var(--card-gap);
   padding: 2px 0;
 }
 
 .slot-card {
+  width: var(--card-w);
+  height: var(--card-h);
+  flex: 0 0 var(--card-w);
+  aspect-ratio: 10 / 11;
   background: linear-gradient(180deg, #2b2520 0%, #1c1814 100%);
   border: 1.5px solid #594a38;
   border-radius: 8px;

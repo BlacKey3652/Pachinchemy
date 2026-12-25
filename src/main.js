@@ -375,6 +375,9 @@ const dock = createDockController({
     pausedByDrawer = paused;
     boardDimMask?.classList.toggle('show', (paused && run.macroMode === 'play') || resumeFrozen);
   },
+  onDockLayoutChange: () => {
+    painter.resize();
+  },
   getDragLockUntil: () => launchControl.state.dragLockUntil
 });
 

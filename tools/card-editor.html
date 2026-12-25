@@ -141,6 +141,8 @@
   .badge.gold { color: #f6c453; border-color: #6b5320; background: #2a2415; }
   .badge.alc { color: #e29cff; border-color: #5b3370; background: #291a33; }
   .badge.confirmed { color: var(--ok); border-color: #265942; background: #142a20; }
+  .badge.implemented { color: #5ce6d0; border-color: #207568; background: #102e2c; font-weight: 700; }
+  .badge.implemented_modified { color: #ffd166; border-color: #9e6b1e; background: #332510; font-weight: 700; }
   .badge.draft { color: var(--warn); border-color: #695023; background: #2b2214; }
   .badge.todo { color: #ff9c9c; border-color: #6e3030; background: #2d1818; }
   .badge.flag { color: #7cd4ff; border-color: #29526b; background: #152633; }
@@ -370,6 +372,8 @@
         <select id="fRarity"><option value="">全部稀有度</option></select>
         <select id="fStatus">
           <option value="">全部狀態</option>
+          <option value="implemented">已實裝</option>
+          <option value="implemented_modified">已實裝 (經修改)</option>
           <option value="confirmed">已定案</option>
           <option value="draft">草案</option>
           <option value="todo">待補完</option>
@@ -559,8 +563,37 @@
   const rarityInfo = k => data.meta.rarities[k] || { label: k, baseWeight: 100, color: '#aaa' };
   const tierPrice = (tierKey, rarity) => data.meta.priceTiers?.[tierKey]?.prices?.[rarity] ?? 0;
   const catInfo = id => data.meta.categories.find(c => c.id === id) || { id, group: '', groupLabel: '', label: id };
-  const statusLabel = s => s === 'confirmed' ? '已定案' : s === 'todo' ? '待補完' : '草案';
-  const statusCls = s => s === 'confirmed' ? 'confirmed' : s === 'todo' ? 'todo' : 'draft';
+  const statusLabel = s =>
+    s === 'implemented' ? '已實裝'
+    : s === 'implemented_modified' ? '已實裝 (經修改)'
+    : s === 'confirmed' ? '已定案'
+    : s === 'todo' ? '待補完'
+    : '草案';
+  const statusCls = s =>
+    s === 'implemented' ? 'implemented'
+    : s === 'implemented_modified' ? 'implemented_modified'
+    : s === 'confirmed' ? 'confirmed'
+    : s === 'todo' ? 'todo'
+    : 'draft';
+  function statusSelectOptions(current) {
+    const implOpt = current === 'implemented'
+      ? `<option value="implemented" selected disabled>已實裝（僅由 AI 實裝後標示）</option>`
+      : current === 'implemented_modified'
+        ? `<option value="implemented_modified" selected disabled>已實裝 (經修改)（待 AI 覆核）</option>`
+        : `<option value="implemented" disabled>已實裝（僅由 AI 實裝後標示）</option>`;
+    return implOpt
+      + `<option value="confirmed" ${current==='confirmed'?'selected':''}>已定案</option>`
+      + `<option value="draft" ${(!current||current==='draft')?'selected':''}>草案</option>`
+      + `<option value="todo" ${current==='todo'?'selected':''}>待補完</option>`;
+  }
+  function flagModifiedIfImplemented(item, selectId) {
+    if (item.status !== 'implemented') return false;
+    item.status = 'implemented_modified';
+    const sel = $(selectId);
+    if (sel) sel.innerHTML = statusSelectOptions(item.status);
+    toast('此卡原為「已實裝」，已自動標記為「已實裝 (經修改)」');
+    return true;
+  }
   const allAlchemyItems = () => [
     ...data.cards.map(c => ({ id: c.id, name: c.name, rarity: c.rarity, group: 'card', alchemyEncouraged: !!c.alchemyEncouraged })),
     ...data.consumables.map(x => ({ id: x.id, name: x.name, rarity: x.rarity || 'N', group: x.type, alchemyEncouraged: !!x.alchemyEncouraged }))
@@ -854,7 +887,7 @@
     body.innerHTML = `
       <div class="form-row">
         <label class="field">卡牌名稱<input id="eName" value="${esc(c.name)}"></label>
-        <label class="field">唯一 ID（snake_case）<input id="eId" value="${esc(c.id)}" style="font-family:Consolas,monospace"></label>
+        <label class="field">唯一 ID（由 AI 管理，可暫填 tbd）<input id="eId" value="${esc(c.id)}" style="font-family:Consolas,monospace"></label>
       </div>
       <div class="form-row">
         <label class="field">稀有度（自動對應卡槽煉金卡固定價）
@@ -866,11 +899,7 @@
       </div>
       <div class="form-row">
         <label class="field">定案狀態
-          <select id="eStatus">
-            <option value="confirmed" ${c.status==='confirmed'?'selected':''}>已定案</option>
-            <option value="draft" ${(!c.status||c.status==='draft')?'selected':''}>草案</option>
-            <option value="todo" ${c.status==='todo'?'selected':''}>待補完</option>
-          </select>
+          <select id="eStatus">${statusSelectOptions(c.status)}</select>
         </label>
         <div class="field" style="justify-content:flex-end">
           <span style="font-size:12px;color:var(--muted)">目前售價：<strong style="color:var(--brass)">${price} 金</strong>（於「⚙️ 稀有度與定價」統一調整）</span>
@@ -914,7 +943,10 @@
       <label class="field">設計備註（notes）<textarea id="eNotes" style="min-height:54px">${esc(c.notes || '')}</textarea></label>
     `;
 
-    const mark = (list = true) => { setDirty(true); if (list) renderCards(); renderPool(); renderTagPool(); };
+    const mark = (list = true, fromStatusSelect = false) => {
+      const flipped = !fromStatusSelect && flagModifiedIfImplemented(c, 'eStatus');
+      setDirty(true); if (list || flipped) renderCards(); renderPool(); renderTagPool();
+    };
     $('eName').oninput = e => { c.name = e.target.value; $('inspTitle').textContent = `編輯煉金卡：${c.name}`; mark(); renderRecipes(); };
     $('eId').onchange = e => {
       const next = e.target.value.trim();
@@ -926,7 +958,10 @@
     };
     $('eRarity').onchange = e => { c.rarity = e.target.value; mark(); renderInspector(); };
     $('eCategory').onchange = e => { c.category = e.target.value; mark(); };
-    $('eStatus').onchange = e => { c.status = e.target.value; mark(); };
+    $('eStatus').onchange = e => {
+      if (e.target.value === 'implemented' || e.target.value === 'implemented_modified') return;
+      c.status = e.target.value; mark(true, true);
+    };
     $('eAlc').onchange = e => { c.alchemyEncouraged = e.target.checked; mark(); renderInspector(); renderRecipes(); };
     $('eBullet').onchange = e => { c.isBullet = e.target.checked; mark(); };
     $('eFuse').onchange = e => { c.isFuse = e.target.checked; mark(); };
@@ -954,7 +989,7 @@
     body.innerHTML = `
       <div class="form-row">
         <label class="field">消耗卡名稱<input id="cName" value="${esc(x.name)}"></label>
-        <label class="field">唯一 ID（snake_case）<input id="cId" value="${esc(x.id)}" style="font-family:Consolas,monospace"></label>
+        <label class="field">唯一 ID（由 AI 管理，可暫填 tbd）<input id="cId" value="${esc(x.id)}" style="font-family:Consolas,monospace"></label>
       </div>
       <div class="form-row">
         <label class="field">稀有度（自動對應${x.type==='potion'?'煉金藥水':'煉金零件'}固定價）
@@ -972,11 +1007,7 @@
           </select>
         </label>
         <label class="field">定案狀態
-          <select id="cStatus">
-            <option value="confirmed" ${x.status==='confirmed'?'selected':''}>已定案</option>
-            <option value="draft" ${(!x.status||x.status==='draft')?'selected':''}>草案</option>
-            <option value="todo" ${x.status==='todo'?'selected':''}>待補完</option>
-          </select>
+          <select id="cStatus">${statusSelectOptions(x.status)}</select>
         </label>
         <div class="field" style="justify-content:flex-end">
           <span style="font-size:12px;color:var(--muted)">固定價：<strong style="color:var(--brass)">${price} 金</strong></span>
@@ -1008,7 +1039,10 @@
       <label class="field">設計備註（notes）<textarea id="cNotes" style="min-height:54px">${esc(x.notes || '')}</textarea></label>
     `;
 
-    const mark = (list = true) => { setDirty(true); if (list) renderConsumables(); renderPool(); renderTagPool(); };
+    const mark = (list = true, fromStatusSelect = false) => {
+      const flipped = !fromStatusSelect && flagModifiedIfImplemented(x, 'cStatus');
+      setDirty(true); if (list || flipped) renderConsumables(); renderPool(); renderTagPool();
+    };
     $('cName').oninput = e => { x.name = e.target.value; $('inspTitle').textContent = `編輯消耗卡：${x.name}`; mark(); renderRecipes(); };
     $('cId').onchange = e => {
       const next = e.target.value.trim();
@@ -1021,7 +1055,10 @@
     $('cRarity').onchange = e => { x.rarity = e.target.value; mark(); renderInspector(); };
     $('cType').onchange = e => { x.type = e.target.value; mark(); renderInspector(); renderRecipes(); };
     $('cDur').onchange = e => { x.duration = e.target.value; mark(); };
-    $('cStatus').onchange = e => { x.status = e.target.value; mark(); };
+    $('cStatus').onchange = e => {
+      if (e.target.value === 'implemented' || e.target.value === 'implemented_modified') return;
+      x.status = e.target.value; mark(true, true);
+    };
     $('cAlc').onchange = e => { x.alchemyEncouraged = e.target.checked; mark(); renderInspector(); renderRecipes(); };
     $('cDesc').oninput = e => { x.description = e.target.value; mark(); };
     $('cNotes').oninput = e => { x.notes = e.target.value; mark(false); };
@@ -1346,7 +1383,7 @@
       tags: [], alchemyEncouraged: false, isBullet: false, isFuse: false, isScaling: false,
       hooks: ['onSlotScore'], description: '', refineNote: '', params: {}, cabinetWeights: defaultWeights(), status: 'draft', notes: ''
     };
-    if (cloneFrom) { card.id = cloneFrom.id + '_copy_' + n; card.name = cloneFrom.name + ' (複製)'; }
+    if (cloneFrom) { card.id = cloneFrom.id + '_copy_' + n; card.name = cloneFrom.name + ' (複製)'; card.status = 'draft'; }
     data.cards.unshift(card);
     selection = { kind: 'card', id: card.id };
     setDirty(true); switchTab('cards'); renderAll(); $('eName')?.focus();
@@ -1360,7 +1397,7 @@
       id: 'new_item_' + n, name: '新消耗卡 ' + n, type: 'potion', rarity: 'N', duration: 'permanent',
       tags: [], alchemyEncouraged: false, description: '', params: {}, cabinetWeights: defaultWeights(), status: 'draft', notes: ''
     };
-    if (cloneFrom) { item.id = cloneFrom.id + '_copy_' + n; item.name = cloneFrom.name + ' (複製)'; }
+    if (cloneFrom) { item.id = cloneFrom.id + '_copy_' + n; item.name = cloneFrom.name + ' (複製)'; item.status = 'draft'; }
     data.consumables.push(item);
     selection = { kind: 'consumable', id: item.id };
     setDirty(true); switchTab('consumables'); renderAll(); $('cName')?.focus();

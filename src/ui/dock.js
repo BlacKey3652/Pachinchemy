@@ -14,6 +14,7 @@ export function createDockController({
   setDrawerOpen,
   onDrawerCreak,
   onDragPauseChange,
+  onDockLayoutChange,
   getDragLockUntil
 }) {
   const slider = document.getElementById('cabinetSlider');
@@ -340,17 +341,44 @@ export function createDockController({
     mainStage.style.setProperty('--toast-left', `${toastLeftPx.toFixed(1)}px`);
   }
 
+  const CARD_RATIO = 10 / 11; // Locked canonical card aspect ratio (width / height ≈ 0.9091) across Dock, Shop, Backpack & Alchemy
+  let lastDockCardH = -1;
+
   function measureCardSize() {
+    const screenEl = document.getElementById('phoneScreen');
+    const screenW = bottomDock.clientWidth || screenEl?.clientWidth || 400;
+    const dockCs = getComputedStyle(bottomDock);
+    const padX = (parseFloat(dockCs.paddingLeft) || 6) + (parseFloat(dockCs.paddingRight) || 6);
+    const gap = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--card-gap')) || 4;
+    const availW = Math.max(160, screenW - padX);
+
+    // Derive canonical card size from 5-slot width baseline so 4-slot cabinets & narrow screens keep exact 10:11 ratio
+    let cardW = (availW - gap * 4) / 5;
+    let cardH = cardW / CARD_RATIO;
+
+    // Safeguard for ultra-short viewports: clamp height while strictly preserving 10:11 aspect ratio
+    const stageH = mainStage.clientHeight || 753;
+    const maxCardH = Math.max(52, Math.min(104, stageH * 0.148));
+    if (cardH > maxCardH) {
+      cardH = maxCardH;
+      cardW = cardH * CARD_RATIO;
+    }
+
+    const root = document.documentElement.style;
+    root.setProperty('--card-w', `${cardW.toFixed(1)}px`);
+    root.setProperty('--card-h', `${cardH.toFixed(1)}px`);
+    root.setProperty('--card-ratio', CARD_RATIO.toFixed(4));
+    // Auto-fit --dock-h tightly around locked card height (100px = borders 3 + pad 9 + r1 22 + r2 24 + r4 26 + 3*gap 12 + rowCards pad 4)
+    root.setProperty('--dock-h', `calc(${(cardH + 100).toFixed(1)}px + var(--safe-bottom-pad))`);
+
+    const heightChanged = Math.abs(cardH - lastDockCardH) > 0.25;
+    lastDockCardH = cardH;
+    if (heightChanged) {
+      onDockLayoutChange?.();
+    }
     alignPocketsAndPlunger();
-    const first = rowCards.querySelector('.slot-card');
-    if (!first) return;
-    const cw = first.offsetWidth;
-    const ch = first.offsetHeight;
-    if (cw > 0 && ch > 0) {
-      const root = document.documentElement.style;
-      root.setProperty('--card-w', `${cw}px`);
-      root.setProperty('--card-h', `${ch}px`);
-      root.setProperty('--card-ratio', (cw / ch).toFixed(4));
+    if (heightChanged) {
+      syncDrawerPosition();
     }
   }
 
