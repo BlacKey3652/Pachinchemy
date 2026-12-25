@@ -72,11 +72,11 @@ export const TUNING = Object.freeze({
 
   // Wuxing slot order (left -> right across the 5 bottom main slots)
   WUXING_SLOTS: Object.freeze([
-    { group: 0, key: 'earth', name: '土', icon: '⛰' },
-    { group: 1, key: 'metal', name: '金', icon: '🔩' },
-    { group: 2, key: 'water', name: '水', icon: '💧' },
-    { group: 3, key: 'wood', name: '木', icon: '🍃' },
-    { group: 4, key: 'fire', name: '火', icon: '🔥' }
+    { group: 0, key: 'earth', name: '土', color: '#d8a657' },
+    { group: 1, key: 'metal', name: '金', color: '#e8e3d5' },
+    { group: 2, key: 'water', name: '水', color: '#67c9f0' },
+    { group: 3, key: 'wood', name: '木', color: '#7cd47c' },
+    { group: 4, key: 'fire', name: '火', color: '#ff7c5c' }
   ]),
 
   // Pressure tiers (Tier 1..6 cumulative stack, displayed on plunger inspection card)

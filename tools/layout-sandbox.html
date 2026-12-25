@@ -19,20 +19,23 @@
     --text: #ece7dc;
     --muted: #9398a6;
 
-    /* Dynamic phone layout variables (User-tuned defaults!) */
-    --phone-w: 390px;
-    --phone-h: 844px;
+    /* Dynamic phone layout variables (Synced to Prototype v0.1.4 baseline: 402×815!) */
+    --phone-w: 402px;
+    --phone-h: 815px;
     --phone-scale: 0.88;
-    --hud-h: 70px;          /* 8.3% (+8px reclaimed from playfield shift!) */
-    --board-bar-h: 28px;    /* playfield top phase & stone bar */
+    --hud-h: 62px;          /* v0.1.4 canonical HUD height (+safe-top on PWA) */
+    --board-bar-h: 24px;    /* v0.1.4 playfield top phase & stone bar */
     --shop-peek-h: 18px;    /* slim gold/stone peek bar retained in Shop */
-    --dock-pct: 26%;        /* bottom dock height % (~203px) */
+    --dock-h: 182px;        /* dynamically computed from locked 10:11 cards + rows (FB-050) */
     --r1-h: 22px;           /* 5-element counters */
-    --r2-h: 26px;           /* base score & mult gauge */
-    --r4-h: 28px;           /* wallet strip (positioned above cards by default) */
+    --r2-h: 24px;           /* base score & mult gauge */
+    --r4-h: 26px;           /* 3-currency wallet strip */
     --card-gap: 4px;
     --card-font: 0.9;
     --dock-pad: 6px;
+    --card-w: 74.4px;
+    --card-h: 81.8px;
+    --card-ratio: 0.9091;
   }
 
   * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
@@ -434,9 +437,7 @@
     border-color: rgba(200, 209, 224, 0.4);
   }
 
-  /* Persistent Right Column: Target Score / Boss HP ONLY (no text modifier tag!)
-     In Map mode: vertically centered, LARGER font aligned with Left button & Center orb
-     In Combat mode: shrinks cleanly down to hug right above HP bar (with generous gap below ☰ menu button!) */
+  /* Persistent Right Column: Target Score / Boss HP (vertically centered in BOTH modes; scales cleanly without jump!) */
   .hud-right-col {
     position: absolute;
     right: 10px;
@@ -444,30 +445,26 @@
     transform: translateY(-50%);
     z-index: 11;
     display: flex;
-    align-items: baseline;
+    align-items: center;
     justify-content: flex-end;
     pointer-events: none;
-    transition: top 0.3s cubic-bezier(0.22, 1, 0.36, 1), transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
-  }
-  .top-hud:not(.hud-map-mode) .hud-right-col {
-    /* Sits cleanly 2px above the 10px HP bar (bottom: 18px) -> 10px clear gap below top-right ☰ menu button! */
-    top: calc(var(--hud-h) - 18px);
-    transform: translateY(-100%);
   }
 
   .right-target-val {
-    font-size: 12px;
+    font-size: 19px;
     font-weight: 800;
     color: var(--brass);
     font-variant-numeric: tabular-nums;
     line-height: 1;
     display: inline-flex;
-    align-items: baseline;
-    gap: 3px;
-    transition: font-size 0.28s cubic-bezier(0.22, 1, 0.36, 1), color 0.2s ease, opacity 0.2s ease;
+    align-items: center;
+    gap: 4px;
+    transform-origin: right center;
+    transform: scale(0.68);
+    transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), color 0.2s ease, opacity 0.2s ease;
   }
   .top-hud.hud-map-mode .right-target-val {
-    font-size: 19px;
+    transform: scale(1);
     color: #fff3d1;
   }
   .top-hud.hud-map-mode .right-target-val.is-preview {
@@ -477,7 +474,7 @@
   .right-target-val.is-boss { color: #ff8c9a; }
   .top-hud.is-boss-combat .right-target-val {
     color: #ffe3e7;
-    font-size: 12.5px;
+    transform: scale(0.66);
     text-shadow: 0 1px 5px rgba(0, 0, 0, 0.92);
   }
   .hp-max-dim {
@@ -485,51 +482,195 @@
     font-weight: 700;
     color: rgba(255, 195, 205, 0.78);
   }
+  .ui-ico-inline {
+    width: 0.95em;
+    height: 0.95em;
+    display: inline-block;
+    vertical-align: -0.14em;
+    flex-shrink: 0;
+  }
+  .hud-left-btn svg {
+    width: 16px;
+    height: 16px;
+    display: block;
+  }
 
-  /* Enlarged Menu Icon Button sitting cleanly above Target Score / Boss HP in Combat HUD
-     Visual: 28x22px (reclaimed +8px Top HUD gives generous clearance); touch hit-box: 44x34px! */
-  .hud-menu-btn {
+  /* Playfield Top-Right Menu Button (v0.1.4: borderless bold 3-bar SVG; visible whenever board is shown!) */
+  .playfield-menu-btn {
     position: absolute;
-    right: 0;
-    top: 0;
+    right: 4px;
+    top: calc(var(--board-bar-h) + 6px);
     width: 44px;
-    height: 34px;
+    height: 44px;
     background: transparent;
     border: none;
-    display: flex;
-    align-items: flex-start;
-    justify-content: flex-end;
-    padding: 5px 8px 0 0;
-    cursor: pointer;
-    z-index: 13;
-    transition: opacity 0.2s ease, transform 0.2s ease;
-  }
-  .hud-menu-btn-vis {
-    width: 28px;
-    height: 22px;
-    border-radius: 6px;
-    background: rgba(43, 34, 25, 0.8);
-    border: 1px solid rgba(176, 134, 62, 0.58);
-    color: var(--brass);
-    font-size: 14px;
-    line-height: 1;
+    box-shadow: none;
+    color: #f3dfb6;
     display: flex;
     align-items: center;
     justify-content: center;
-    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
-    transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease;
+    cursor: pointer;
+    z-index: 29;
+    filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.85));
+    transition: opacity 0.34s cubic-bezier(0.22, 1, 0.36, 1), transform 0.34s cubic-bezier(0.22, 1, 0.36, 1), color 0.15s ease;
   }
-  .hud-menu-btn:hover .hud-menu-btn-vis { border-color: var(--gold); color: var(--gold); background: rgba(62, 47, 32, 0.92); }
-  .top-hud.boss-fever .hud-menu-btn-vis {
-    background: rgba(34, 10, 15, 0.78);
-    border-color: rgba(255, 148, 162, 0.55);
-    color: #ffd3da;
+  .playfield-menu-btn svg {
+    width: 24px;
+    height: 24px;
+    stroke: currentColor;
+    stroke-width: 3.2;
+    stroke-linecap: round;
+    fill: none;
+    display: block;
   }
-  .top-hud.hud-map-mode .hud-menu-btn {
+  .playfield-menu-btn:hover { color: #fff3d2; }
+  .playfield-menu-btn:active { transform: scale(0.9); }
+  .phone-screen.drawer-open .playfield-menu-btn {
     opacity: 0;
-    transform: translateY(-6px);
+    transform: translateY(-12px) scale(0.72);
     pointer-events: none;
   }
+
+  /* Pure-icon status strip tucked below left phase badge (v0.1.4 FB-007 / FB-036) */
+  .stage-icon-strip {
+    position: absolute;
+    left: 10px;
+    top: 72px;
+    z-index: 29;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    transition: opacity 0.34s cubic-bezier(0.22, 1, 0.36, 1), transform 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .phone-screen.drawer-open .stage-icon-strip {
+    opacity: 0;
+    transform: translateY(-10px) scale(0.78);
+    pointer-events: none;
+  }
+  .ico-status-speed {
+    display: none;
+    font-size: 16px;
+    font-weight: 900;
+    color: #ffe27a;
+    letter-spacing: -0.5px;
+    filter: drop-shadow(0 2px 5px rgba(0, 0, 0, 0.9));
+    animation: speedPulse 0.65s ease-in-out infinite alternate;
+  }
+  .ico-status-speed.show { display: inline-flex; align-items: center; }
+  @keyframes speedPulse {
+    from { opacity: 0.62; transform: scale(0.96); }
+    to { opacity: 1; transform: scale(1.06); }
+  }
+  .ico-status-pause {
+    display: none;
+    width: 22px;
+    height: 22px;
+    color: #d7e4f8;
+    filter: drop-shadow(0 2px 5px rgba(0, 0, 0, 0.9));
+  }
+  .ico-status-pause.show { display: inline-flex; align-items: center; justify-content: center; }
+  .ico-status-pause svg { width: 20px; height: 20px; stroke: currentColor; stroke-width: 3.4; stroke-linecap: round; fill: none; }
+  .ico-status-skip {
+    display: none;
+    width: 28px;
+    height: 28px;
+    background: transparent;
+    border: none;
+    color: #ffe27a;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.92));
+  }
+  .ico-status-skip.show { display: inline-flex; }
+  .ico-status-skip svg { width: 22px; height: 22px; stroke: currentColor; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+
+  /* 3-Currency Inline SVG Icons (v0.1.4 FB-022 / FB-035) */
+  .ico-coin {
+    display: inline-flex;
+    width: 14px;
+    height: 14px;
+    color: #f5c84c;
+    flex-shrink: 0;
+    filter: drop-shadow(0 0 4px rgba(245, 200, 76, 0.55));
+  }
+  .ico-coin svg { width: 100%; height: 100%; display: block; }
+  .ico-sage-gem {
+    display: inline-flex;
+    width: 14px;
+    height: 14px;
+    color: #f05a72;
+    flex-shrink: 0;
+    filter: drop-shadow(0 0 4px rgba(240, 90, 114, 0.65));
+  }
+  .ico-sage-gem svg { width: 100%; height: 100%; display: block; }
+  .ico-rewind {
+    display: inline-flex;
+    width: 14px;
+    height: 14px;
+    color: #cfd8e3;
+    flex-shrink: 0;
+    filter: drop-shadow(0 0 4px rgba(207, 216, 227, 0.45));
+  }
+  .ico-rewind svg { width: 100%; height: 100%; display: block; }
+  .wallet-item.rewind { color: #cfd8e3; }
+
+  /* FB-035 Dual-Scale Icon Preview Box (Right Control Panel) */
+  .fb35-preview-box {
+    background: #141210;
+    border: 1px solid #3c3124;
+    border-radius: 10px;
+    padding: 9px 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-bottom: 8px;
+  }
+  .fb35-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+  }
+  .fb35-scale-tag {
+    font-size: 10px;
+    font-weight: 800;
+    color: var(--muted);
+    width: 34px;
+    flex-shrink: 0;
+  }
+  .fb35-chips {
+    flex: 1;
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    gap: 4px;
+  }
+  .fb35-chip {
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid #382e23;
+    border-radius: 6px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 5px 2px;
+    gap: 2px;
+  }
+  .fb35-chip.is-rewind {
+    border-color: #465063;
+    background: rgba(207, 216, 227, 0.06);
+  }
+  .fb35-chip-lbl {
+    font-size: 9px;
+    color: var(--muted);
+    line-height: 1;
+  }
+  .fb35-ico-lg { width: 30px; height: 30px; display: inline-flex; align-items: center; justify-content: center; font-size: 22px; }
+  .fb35-ico-lg svg { width: 100%; height: 100%; display: block; }
+  .fb35-ico-sm { width: 14px; height: 14px; display: inline-flex; align-items: center; justify-content: center; font-size: 11px; }
+  .fb35-ico-sm svg { width: 100%; height: 100%; display: block; }
+  .el-ico { display: inline-flex; align-items: center; justify-content: center; width: 13px; height: 13px; flex-shrink: 0; font-size: 11px; line-height: 1; }
+  .el-ico svg { width: 100%; height: 100%; display: block; }
 
   /* ==================== UNIFIED CURRENCY & BALL VISUAL ICONS ==================== */
   .ico-gold {
@@ -642,13 +783,13 @@
     transition: none !important;
   }
 
-  /* Playfield occupies top portion above dock (leaves space at top for pinned board-status-bar) */
+  /* Playfield extends behind status bar (matching Prototype v0.1.4 BOARD_VIEW framing!) */
   .playfield-wrap {
     position: absolute;
-    top: var(--board-bar-h);
+    top: 0;
     left: 0;
     right: 0;
-    height: calc(100% - var(--dock-pct) - var(--board-bar-h));
+    height: calc(100% - var(--dock-h));
     background:
       radial-gradient(ellipse at 50% 62%, #2b221a 0%, #16120f 75%, #0f0d0b 100%);
     overflow: hidden;
@@ -704,16 +845,16 @@
   }
   .bsb-phase {
     position: relative;
-    top: 10px; /* shifted further downward into open top-left arch space! */
+    top: 17px; /* v0.1.4 refined overhang overlapping status bar bottom by ~7px */
     display: inline-flex;
     align-items: center;
     justify-content: center;
     gap: 3px;
     min-width: 76px;
-    height: 46px;
+    height: 42px;
     padding: 0 12px;
     border-radius: 10px 10px 18px 10px;
-    font-size: 16.5px;
+    font-size: 16px;
     font-weight: 900;
     letter-spacing: 0.6px;
     background: linear-gradient(180deg, #382a1d, #1f1710);
@@ -723,6 +864,11 @@
     font-variant-numeric: tabular-nums;
     box-shadow: 0 5px 14px rgba(0,0,0,0.62);
     transition: opacity 0.2s ease, transform 0.28s ease, background 0.25s ease, border-color 0.25s ease;
+  }
+  .board-status-bar.phase-p0 .bsb-phase {
+    border-color: #9e8b6a;
+    background: linear-gradient(180deg, #2d251e, #1a1510);
+    color: #dfd3bc;
   }
   .board-status-bar.is-dragging .bsb-phase { transition: none !important; }
   .phone-screen.drawer-open .bsb-phase {
@@ -1143,7 +1289,7 @@
     left: 0;
     right: 0;
     top: 100%;
-    height: calc(100% - var(--dock-pct) - var(--shop-peek-h));
+    height: calc(100% - var(--dock-h) - var(--shop-peek-h));
     background: linear-gradient(180deg, #1b1714 0%, #12100e 100%);
     z-index: 18;
     padding: 8px 10px 10px;
@@ -1160,7 +1306,7 @@
     display: none;
   }
   .phone-screen.phase-buy .bottom-dock {
-    height: calc(var(--dock-pct) - var(--r4-h) - 4px);
+    height: calc(var(--dock-h) - var(--r4-h) - 4px);
     border-bottom-color: transparent;
   }
   .phone-screen.phase-buy.drawer-open .bottom-dock {
@@ -1168,7 +1314,7 @@
   }
   .phone-screen.phase-buy .shop-layer {
     top: calc(100% - var(--r4-h) - 4px);
-    height: calc(100% - var(--dock-pct) - var(--shop-peek-h) - 7px);
+    height: calc(100% - var(--dock-h) - var(--shop-peek-h) - 6px);
   }
 
   /* Fixed Bottom Wallet Bar — ONLY shown in Buy Phase; matches Gameplay Row 4 (5px pad + 2px dock border = 7px from bottom!) to 0.0px! */
@@ -1383,8 +1529,8 @@
     position: absolute;
     left: 0;
     right: 0;
-    top: calc(100% - var(--dock-pct));
-    height: var(--dock-pct);
+    top: calc(100% - var(--dock-h));
+    height: var(--dock-h);
     background: linear-gradient(180deg, #221c16 0%, #161310 100%);
     border-top: 2px solid var(--brass-dim);
     border-bottom: 2px solid var(--brass-dim);
@@ -1477,6 +1623,9 @@
     font-variant-numeric: tabular-nums;
     color: #f3ece0;
   }
+  .gauge-pill.phase-bar-lead  { border-bottom: 2px solid #9aa7b8; }
+  .gauge-pill.phase-bar-stone { border-bottom: 2px solid #c93852; }
+  .gauge-pill.phase-bar-core  { border-bottom: 2px solid #d95d26; }
   .gauge-pill.mult {
     background: linear-gradient(180deg, rgba(212,164,84,0.22), rgba(140,107,50,0.12));
     border-color: var(--brass);
@@ -1498,21 +1647,21 @@
   .bottom-dock.wallet-inline .inline-wallet-group { display: flex; }
   .bottom-dock.wallet-inline .dock-row-wallet { display: none; }
 
-  /* Row 3: Slot Cards (Primary reading space — grows to fill remaining dock height!) */
+  /* Row 3: Slot Cards — LOCKED 10:11 ratio (FB-050: identical size across slot / shop / backpack!) */
   .dock-row-cards {
-    flex: 1;
-    min-height: 0;
-    display: grid;
-    grid-template-columns: repeat(5, 1fr);
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: center;
     gap: var(--card-gap);
     padding: 2px 0;
   }
-  .dock-row-cards.slots-4 {
-    grid-template-columns: repeat(4, 1fr);
-    padding: 2px 14px;
-  }
 
   .slot-card {
+    width: var(--card-w);
+    height: var(--card-h);
+    flex: 0 0 var(--card-w);
+    aspect-ratio: 10 / 11;
     background: linear-gradient(180deg, #2b2520 0%, #1c1814 100%);
     border: 1.5px solid #594a38;
     border-radius: 8px;
@@ -2015,21 +2164,18 @@
         </div>
         <span class="combat-stage-code" id="anteText" title="點擊切地圖">2-3</span>
 
-        <!-- Left Icon-Only Button in Map Mode (Play: ◀ back; Shop/Target: ⌖ re-center current stage) -->
-        <button class="hud-left-btn" id="btnHudLeft" title="返回／回到當前關卡">◀</button>
+        <!-- Left Icon-Only Button in Map Mode (Play: back arrow SVG; Buy: re-center crosshair SVG) -->
+        <button class="hud-left-btn" id="btnHudLeft" title="返回／回到當前關卡"><svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="16,4 6,12 16,20" fill="currentColor"/></svg></button>
 
         <!-- Arc Stage Orb Carousel (No connecting line; pure orb size + subtle curve + detent snap; long-press orb for modifier card!) -->
         <div class="hud-arc-stage" id="arcStage" title="左右滑動吸附瀏覽；長按關卡球查看干擾大卡">
           <div id="arcNodes"></div>
         </div>
 
-        <!-- Enlarged Menu Button above Target Score / Boss HP in Gameplay Combat HUD (44x34px invisible touch target!) -->
-        <button class="hud-menu-btn" id="btnHudMenu" title="選單（功能待設計）"><span class="hud-menu-btn-vis">☰</span></button>
-
         <!-- Persistent Right Column: Target Score (Small/Mid) OR Remaining/Max HP (Boss Combat) -->
         <div class="hud-right-col" id="hudRightCol">
           <div class="right-target-val" id="rightTargetVal" title="置中關卡之目標分數／Boss 剩餘與總血量">
-            <span id="targetIcon" style="font-size:0.65em;opacity:0.78">🎯</span><span id="scoreTarget">3,000</span>
+            <span id="targetIcon"><svg class="ui-ico-inline" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5" fill="none" stroke="#ff6b6b" stroke-width="2.2"/><circle cx="12" cy="12" r="4.6" fill="none" stroke="#ffd8d8" stroke-width="1.8"/><circle cx="12" cy="12" r="2.1" fill="#ff5555"/><line x1="12" y1="1.6" x2="12" y2="5.1" stroke="#ffd8d8" stroke-width="1.8" stroke-linecap="round"/><line x1="12" y1="18.9" x2="12" y2="22.4" stroke="#ffd8d8" stroke-width="1.8" stroke-linecap="round"/><line x1="1.6" y1="12" x2="5.1" y2="12" stroke="#ffd8d8" stroke-width="1.8" stroke-linecap="round"/><line x1="18.9" y1="12" x2="22.4" y2="12" stroke="#ffd8d8" stroke-width="1.8" stroke-linecap="round"/></svg></span><span id="scoreTarget">1,000</span>
           </div>
         </div>
       </header>
@@ -2037,8 +2183,8 @@
       <!-- 2. MAIN STAGE (PINNED STATUS/PEEK BAR + UNIFIED VERTICAL ELEVATOR) -->
       <section class="main-stage" id="mainStage">
         <!-- Pinned Playfield Top Status Bar (Persistent elements for smooth P1 -> P2 Pouch Glide!) -->
-        <div class="board-status-bar phase-p1" id="boardStatusBar" title="可上下拖曳拉動機台（除 P0 待發射外）">
-          <div class="bsb-phase-slot"><div class="bsb-phase" id="bsbPhase">投料</div></div>
+        <div class="board-status-bar phase-p0" id="boardStatusBar" title="可上下拖曳拉動機台（除 P0 待發射外）">
+          <div class="bsb-phase-slot"><div class="bsb-phase" id="bsbPhase">待機</div></div>
           <div class="bsb-center" id="bsbCenter">
             <div class="gold-bar-wrap" id="bsbGoldBar"></div>
             <div class="stone-pouch" id="bsbStonePouch"></div>
@@ -2048,18 +2194,39 @@
           <div class="bsb-right" id="bsbRight"></div>
         </div>
 
+        <!-- Playfield Top-Right Menu Button (v0.1.4: borderless bold 3-bar SVG!) -->
+        <button class="playfield-menu-btn" id="btnHudMenu" type="button" title="選單（功能待設計）" aria-label="選單">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <line x1="3.5" y1="6" x2="20.5" y2="6"/>
+            <line x1="3.5" y1="12" x2="20.5" y2="12"/>
+            <line x1="3.5" y1="18" x2="20.5" y2="18"/>
+          </svg>
+        </button>
+
+        <!-- Pure-icon status strip tucked below left phase badge (v0.1.4 FB-007 / FB-036) -->
+        <div class="stage-icon-strip" id="stageIconStrip">
+          <span class="ico-status-speed" id="icoSpeed3x" aria-label="3x speed">3x</span>
+          <span class="ico-status-pause" id="icoResumePause" aria-label="paused">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <line x1="8" y1="5" x2="8" y2="19"/>
+              <line x1="16" y1="5" x2="16" y2="19"/>
+            </svg>
+          </span>
+          <button class="ico-status-skip" id="btnSkip" type="button" title="Skip" aria-label="Skip">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <polygon points="4,5 15,12 4,19" fill="currentColor" stroke="none"/>
+              <line x1="18.5" y1="5.5" x2="18.5" y2="18.5"/>
+            </svg>
+          </button>
+        </div>
+
         <div class="cabinet-slider" id="cabinetSlider">
 
         <!-- PLAYFIELD (Bottom-aligned flush with Bottom Dock via xMidYMax meet!) -->
         <div class="playfield-wrap" id="playfieldWrap">
           <div class="board-canvas-box" id="boardCanvasBox">
-            <!-- Phase 3 Skip Button -->
-            <button class="skip-btn" id="btnSkip" title="達標／擊破後快速模擬剩餘波次">
-              <span>⏩</span><span class="opt-lbl">Skip</span>
-            </button>
-
-            <!-- Playfield SVG Wireframe (400 x 560 logical coordinates, BOTTOM-ALIGNED!) -->
-            <svg class="board-svg" id="boardSvg" viewBox="0 0 400 560" preserveAspectRatio="xMidYMax meet"></svg>
+            <!-- Playfield SVG Wireframe (BOARD_VIEW: 0..398 x 12..550 matching v0.1.4!) -->
+            <svg class="board-svg" id="boardSvg" viewBox="0 12 398 538" preserveAspectRatio="xMidYMax meet"></svg>
 
             <!-- P0 Extended Drag Hit-Zone covering from resting ball down to physical plunger knob -->
             <div class="plunger-hit-zone" id="plungerHitZone" title="P0 待發射：從彈珠到拉桿區皆可往下拖曳蓄力"></div>
@@ -2163,28 +2330,28 @@
 
         <!-- 3. BOTTOM UNIFIED DOCK (4 ROWS, SLIDES UP IN SHOP) -->
         <div class="bottom-dock" id="bottomDock">
-          <!-- Row 1: Five-element enhancement counters (土 / 金 / 水 / 木 / 火) aligned to x=12..355 -->
+          <!-- Row 1: Five-element enhancement counters (土 / 金 / 水 / 木 / 火) aligned to x=12..355 (FB-035 Inline SVG preview!) -->
           <div class="dock-row-elements" id="rowElements">
             <div class="dock-row-elements-inner" id="rowElementsInner">
-              <div class="el-counter el-earth" data-g="0"><span>⛰</span><span class="opt-lbl">土</span><span>+2</span></div>
-              <div class="el-counter el-metal" data-g="1"><span>🔩</span><span class="opt-lbl">金</span><span>+1</span></div>
-              <div class="el-counter el-water" data-g="2"><span>💧</span><span class="opt-lbl">水</span><span>+3</span></div>
-              <div class="el-counter el-wood"  data-g="3"><span>🍃</span><span class="opt-lbl">木</span><span>+0</span></div>
-              <div class="el-counter el-fire"  data-g="4"><span>🔥</span><span class="opt-lbl">火</span><span>+1</span></div>
+              <div class="el-counter el-earth" data-g="0"><span class="el-ico" data-el-ico="0"></span><span class="opt-lbl">土</span><span>+2</span></div>
+              <div class="el-counter el-metal" data-g="1"><span class="el-ico" data-el-ico="1"></span><span class="opt-lbl">金</span><span>+1</span></div>
+              <div class="el-counter el-water" data-g="2"><span class="el-ico" data-el-ico="2"></span><span class="opt-lbl">水</span><span>+3</span></div>
+              <div class="el-counter el-wood"  data-g="3"><span class="el-ico" data-el-ico="3"></span><span class="opt-lbl">木</span><span>+0</span></div>
+              <div class="el-counter el-fire"  data-g="4"><span class="el-ico" data-el-ico="4"></span><span class="opt-lbl">火</span><span>+1</span></div>
             </div>
             <div class="dock-chute-socket" id="chuteSocket"></div>
-            <div class="plunger-knob-btn" id="plungerKnob" title="統一拉桿鈕：P0 往下拉蓄力發射；其餘階段鎖死為上下拖曳介面鈕">T3</div>
+            <div class="plunger-knob-btn" id="plungerKnob" title="統一拉桿鈕：P0 往下拉蓄力發射；其餘階段鎖死為上下拖曳介面鈕">T1</div>
           </div>
 
-          <!-- Row 2: Base Score & Mult Gauge Bar (Unified Visual Icons aligned with Status Bar & Wallet!) -->
+          <!-- Row 2: Base Score & Mult Gauge Bar (FB-039 bottom 2px phase color bars!) -->
           <div class="dock-row-gauge" id="rowGauge">
-            <div class="gauge-pill" title="投料彈基礎分（隨最右側投料彈替換卡切圖示）">
+            <div class="gauge-pill" id="gaugePillLead" title="投料彈基礎分（隨最右側投料彈替換卡切圖示）">
               <span id="bulletIcon"><span class="ico-lead"></span></span><span class="gauge-lbl opt-lbl">鉛</span><span>1</span>
             </div>
-            <div class="gauge-pill" title="賢者原石基礎分">
+            <div class="gauge-pill" id="gaugePillStone" title="賢者原石基礎分">
               <span class="ico-stone"></span><span class="gauge-lbl opt-lbl">石</span><span>5</span>
             </div>
-            <div class="gauge-pill" title="爐心彈基礎分">
+            <div class="gauge-pill" id="gaugePillCore" title="爐心彈基礎分">
               <span class="ico-core"></span><span class="gauge-lbl opt-lbl">爐</span><span>10</span>
             </div>
             <div class="gauge-pill mult" title="機台倍率">
@@ -2192,37 +2359,46 @@
             </div>
             <!-- Optional inline wallet mode -->
             <div class="inline-wallet-group">
-              <span class="wallet-item gold" style="font-size:11px"><span class="ico-gold sm"></span>45</span>
-              <span class="wallet-item stone" style="font-size:11px"><span class="ico-stone sm"></span>2</span>
+              <span class="wallet-item gold" style="font-size:11px"><span class="ico-coin" style="width:11px;height:11px"></span>45</span>
+              <span class="wallet-item stone" style="font-size:11px"><span class="ico-sage-gem" style="width:11px;height:11px"></span>2</span>
+              <span class="wallet-item rewind" style="font-size:11px"><span class="ico-rewind" style="width:11px;height:11px" data-rewind-ico></span>1</span>
             </div>
           </div>
 
-          <!-- Row 3: Slot Cards (Primary reading area!) -->
+          <!-- Row 3: Slot Cards (Primary reading area! 10:11 ratio) -->
           <div class="dock-row-cards" id="rowCards"></div>
 
-          <!-- Row 4: Slim Persistent Currency Wallet Strip (Follows Dock in Gameplay; Pinned Bottom in Buy Phase!) -->
+          <!-- Row 4: 3-Currency Inline SVG Wallet Strip (Follows Dock in Gameplay; Pinned Bottom in Buy Phase!) -->
           <div class="dock-row-wallet" id="rowWallet">
             <div class="wallet-item gold" title="金幣 (gold)">
-              <span class="ico-gold"></span><span class="wallet-lbl opt-lbl">金幣</span><span>45</span>
+              <span class="ico-coin" data-coin-ico></span><span class="wallet-lbl opt-lbl">金幣</span><span>45</span>
             </div>
             <div class="wallet-sep"></div>
             <div class="wallet-item stone" title="賢者之石 (red_stone_currency)">
-              <span class="ico-stone"></span><span class="wallet-lbl opt-lbl">賢者之石</span><span>2</span>
+              <span class="ico-sage-gem" data-gem-ico></span><span class="wallet-lbl opt-lbl">賢者之石</span><span>2</span>
+            </div>
+            <div class="wallet-sep"></div>
+            <div class="wallet-item rewind" title="逆時發條 (rewind_spring)">
+              <span class="ico-rewind" data-rewind-ico></span><span class="wallet-lbl opt-lbl">逆時發條</span><span>1</span>
             </div>
           </div>
         </div>
 
         </div><!-- /.cabinet-slider -->
 
-        <!-- Fixed Bottom Currency Wallet Bar (Active in Buy Phase: pinned cleanly at bottom of screen!) -->
+        <!-- Fixed Bottom 3-Currency Wallet Bar (Active in Buy Phase: pinned cleanly at bottom of screen!) -->
         <div class="fixed-buy-wallet" id="fixedBuyWallet">
           <div class="dock-row-wallet">
             <div class="wallet-item gold" title="金幣 (gold) — 購買階段固定底部">
-              <span class="ico-gold"></span><span class="wallet-lbl opt-lbl">金幣</span><span>45</span>
+              <span class="ico-coin" data-coin-ico></span><span class="wallet-lbl opt-lbl">金幣</span><span>45</span>
             </div>
             <div class="wallet-sep"></div>
             <div class="wallet-item stone" title="賢者之石 (red_stone_currency) — 購買階段固定底部">
-              <span class="ico-stone"></span><span class="wallet-lbl opt-lbl">賢者之石</span><span>2</span>
+              <span class="ico-sage-gem" data-gem-ico></span><span class="wallet-lbl opt-lbl">賢者之石</span><span>2</span>
+            </div>
+            <div class="wallet-sep"></div>
+            <div class="wallet-item rewind" title="逆時發條 (rewind_spring) — 購買階段固定底部">
+              <span class="ico-rewind" data-rewind-ico></span><span class="wallet-lbl opt-lbl">逆時發條</span><span>1</span>
             </div>
           </div>
         </div>
@@ -2252,6 +2428,36 @@
   </div>
 
   <div class="ctrl-scroll">
+    <!-- FB-035 Dedicated Dual-Scale Icon Preview & Comparison Suite -->
+    <div class="ctrl-group">
+      <div class="ctrl-group-title">
+        <span>FB-035 圖示設計預覽</span>
+        <span style="color:var(--cyan);font-weight:700">五行 SVG ＋ 逆時發條</span>
+      </div>
+
+      <div class="fb35-preview-box" id="fb35Preview"></div>
+
+      <div class="slider-head"><span>五行 SVG 樣式</span></div>
+      <div class="seg-row" id="grpWuxingStyle">
+        <button class="seg-btn active" data-wxstyle="lines">純線條 (手繪)</button>
+        <button class="seg-btn" data-wxstyle="framed">帶印記外框</button>
+        <button class="seg-btn" data-wxstyle="emoji">舊 Emoji 對照</button>
+      </div>
+
+      <div class="slider-head"><span>五行字形細節（水／木區隔比較）</span></div>
+      <div class="seg-row" id="grpWuxingGlyph">
+        <button class="seg-btn active" data-wxglyph="faithful">忠實手繪</button>
+        <button class="seg-btn" data-wxglyph="distinct">強化水／木區隔</button>
+      </div>
+
+      <div class="slider-head"><span>逆時發條 Icon（8 齒銀齒輪）</span></div>
+      <div class="seg-row" id="grpRewindStyle">
+        <button class="seg-btn active" data-rwstyle="cutout">實心鏤空指針</button>
+        <button class="seg-btn" data-rwstyle="dial">暗盤銀色指針</button>
+        <button class="seg-btn" data-rwstyle="old">舊版圓孔</button>
+      </div>
+    </div>
+
     <!-- 4-Row Organized State Switcher (Quick Presets removed!) -->
     <div class="ctrl-group">
       <div class="ctrl-group-title">狀態切換測試</div>
@@ -2352,62 +2558,36 @@
         <button class="seg-btn" data-el="zones">角落紋章</button>
         <button class="seg-btn" data-el="bulbs">四顆燈泡</button>
       </div>
-
-      <div class="slider-head">
-        <span>FB-010 土元素釘 HSV 細調（銅釘已調至 H=34°）</span>
-        <span style="display:inline-flex;align-items:center;gap:6px;">
-          <span id="earthSwatch" style="display:inline-block;width:12px;height:12px;border-radius:50%;background:#dfbd5b;border:1px solid rgba(255,255,255,0.4);"></span>
-          <strong id="vEarthHex" style="color:var(--gold);font-family:Consolas,monospace;font-size:11.5px;">#dfbd5b</strong>
-          <button class="seg-btn" id="btnResetEarthHsv" style="flex:0 0 auto;padding:1px 6px;font-size:10px;">重設46°</button>
-        </span>
-      </div>
-      <div class="slider-item">
-        <div class="slider-head"><span>色相 H (Hue)</span><span class="slider-val" id="vEarthH">46°</span></div>
-        <input type="range" id="sEarthH" min="0" max="360" value="46" />
-      </div>
-      <div class="slider-item">
-        <div class="slider-head"><span>飽和度 S (Saturation)</span><span class="slider-val" id="vEarthS">59%</span></div>
-        <input type="range" id="sEarthS" min="0" max="100" value="59" />
-      </div>
-      <div class="slider-item">
-        <div class="slider-head"><span>明度 V (Value)</span><span class="slider-val" id="vEarthV">87%</span></div>
-        <input type="range" id="sEarthV" min="0" max="100" value="87" />
-      </div>
-      <div class="slider-head"><span>FB-010 土元素釘漸層樣式（預設亮白加深暗緣）</span></div>
-      <div class="seg-row" id="grpEarthDot">
-        <button class="seg-btn active" data-edot="bright">亮白漸層(深暗緣)</button>
-        <button class="seg-btn" data-edot="dark_dot">暗土漸層(偏心)</button>
-        <button class="seg-btn" data-edot="dark_core">暗土漸層(中心)</button>
-        <button class="seg-btn" id="btnToggleElRing">外環: 關閉</button>
-      </div>
+      <div class="slider-head" style="color:var(--muted);font-size:11px;">✓ FB-010 已定案同步：銅釘 H=34° 無框一字槽；元素釘 r=5.5（土 r=6.0 #dfbd5b 深暗緣）＋0.75 細框。</div>
     </div>
 
     <!-- Proportion Sliders -->
     <div class="ctrl-group">
       <div class="ctrl-group-title">
-        <span>即時比例微調</span>
-        <span id="deviceDimLabel" style="color:var(--muted);font-weight:600">390×844</span>
+        <span>即時比例微調（v0.1.4 基準）</span>
+        <span id="deviceDimLabel" style="color:var(--muted);font-weight:600">402×815</span>
       </div>
 
       <div class="seg-row" id="grpDevice">
-        <button class="seg-btn active" data-dev="390x844">390×844</button>
+        <button class="seg-btn active" data-dev="402x815">402×815</button>
+        <button class="seg-btn" data-dev="390x844">390×844</button>
         <button class="seg-btn" data-dev="360x800">360×800</button>
         <button class="seg-btn" data-dev="412x915">412×915</button>
       </div>
 
       <div class="slider-item">
-        <div class="slider-head"><span>頂部 HUD 高度</span><span class="slider-val" id="vHud">70 px (8.3%)</span></div>
-        <input type="range" id="sHud" min="52" max="110" value="70" />
+        <div class="slider-head"><span>頂部 HUD 高度</span><span class="slider-val" id="vHud">62 px (7.6%)</span></div>
+        <input type="range" id="sHud" min="52" max="110" value="62" />
       </div>
 
       <div class="slider-item">
-        <div class="slider-head"><span>機台頂部狀態條高度</span><span class="slider-val" id="vBoardBar">28 px</span></div>
-        <input type="range" id="sBoardBar" min="22" max="44" value="28" />
+        <div class="slider-head"><span>機台頂部狀態條高度</span><span class="slider-val" id="vBoardBar">24 px</span></div>
+        <input type="range" id="sBoardBar" min="20" max="44" value="24" />
       </div>
 
       <div class="slider-item">
-        <div class="slider-head"><span>底部整合區佔比（其餘歸盤面）</span><span class="slider-val" id="vDock">26%</span></div>
-        <input type="range" id="sDock" min="22" max="44" step="0.5" value="26" />
+        <div class="slider-head"><span>底部整合區佔比（預設由 10:11 卡牌推算）</span><span class="slider-val" id="vDock">22.3%</span></div>
+        <input type="range" id="sDock" min="20" max="44" step="0.5" value="22.5" />
       </div>
 
       <div class="slider-item">
@@ -2416,13 +2596,13 @@
       </div>
 
       <div class="slider-item">
-        <div class="slider-head"><span>排2：基礎分儀表條高度</span><span class="slider-val" id="vR2">26 px</span></div>
-        <input type="range" id="sR2" min="20" max="42" value="26" />
+        <div class="slider-head"><span>排2：基礎分儀表條高度</span><span class="slider-val" id="vR2">24 px</span></div>
+        <input type="range" id="sR2" min="20" max="42" value="24" />
       </div>
 
       <div class="slider-item">
-        <div class="slider-head"><span>排4：底部貨幣窄條高度</span><span class="slider-val" id="vR4">28 px</span></div>
-        <input type="range" id="sR4" min="20" max="38" value="28" />
+        <div class="slider-head"><span>排4：底部貨幣窄條高度</span><span class="slider-val" id="vR4">26 px</span></div>
+        <input type="range" id="sR4" min="20" max="38" value="26" />
       </div>
 
       <div class="slider-item">
@@ -2466,23 +2646,107 @@
     { icon: '⚙', name: '重鉛彈' }
   ];
 
-  const STORAGE_KEY = 'pachinchemy_layout_sandbox_v4';
+  const STORAGE_KEY = 'pachinchemy_layout_sandbox_v5';
 
   const DEFAULT_LAYOUT = {
-    phoneW: 390,
-    phoneH: 844,
-    hudH: 70,
-    boardBarH: 28,
-    dockPct: 26,
+    phoneW: 402,
+    phoneH: 815,
+    hudH: 62,
+    boardBarH: 24,
+    dockPct: 22.5,
     r1H: 22,
-    r2H: 26,
-    r4H: 28,
+    r2H: 24,
+    r4H: 26,
     cardGap: 4,
     cardFont: 0.90,
     walletPos: 'bottom',
     textMode: 'minimal',
     elStyle: 'strips'
   };
+
+  // ==================== SHARED v0.1.4 + FB-035 INLINE SVG ICONS ====================
+  const SVG_COIN = `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M12 2.5a9.5 9.5 0 1 0 0 19 9.5 9.5 0 0 0 0-19zm0 2.6a6.9 6.9 0 1 1 0 13.8 6.9 6.9 0 0 1 0-13.8zm0 2.5L13.4 10.6 16.4 12 13.4 13.4 12 16.4 10.6 13.4 7.6 12 10.6 10.6Z"/></svg>`;
+  const SVG_SAGE_GEM = `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M12 1.8 19.6 7.4v9.2L12 22.2 4.4 16.6V7.4L12 1.8zm0 3.2L7.3 8.5v7L12 19l4.7-3.5v-7L12 5zm0 2.4 2.7 4.6L12 16.6 9.3 12 12 7.4z"/></svg>`;
+  const SVG_TARGET = `<svg class="ui-ico-inline" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5" fill="none" stroke="#ff6b6b" stroke-width="2.2"/><circle cx="12" cy="12" r="4.6" fill="none" stroke="#ffd8d8" stroke-width="1.8"/><circle cx="12" cy="12" r="2.1" fill="#ff5555"/><line x1="12" y1="1.6" x2="12" y2="5.1" stroke="#ffd8d8" stroke-width="1.8" stroke-linecap="round"/><line x1="12" y1="18.9" x2="12" y2="22.4" stroke="#ffd8d8" stroke-width="1.8" stroke-linecap="round"/><line x1="1.6" y1="12" x2="5.1" y2="12" stroke="#ffd8d8" stroke-width="1.8" stroke-linecap="round"/><line x1="18.9" y1="12" x2="22.4" y2="12" stroke="#ffd8d8" stroke-width="1.8" stroke-linecap="round"/></svg>`;
+  const SVG_BLOOD_DROP = `<svg class="ui-ico-inline" viewBox="0 0 24 24" aria-hidden="true"><path fill="#ff4757" stroke="#ff9aa6" stroke-width="1.1" d="M12 2.4c3.4 4.8 7 8.4 7 12.6a7 7 0 1 1-14 0c0-4.2 3.6-7.8 7-12.6z"/><path fill="rgba(255,235,238,0.55)" d="M9.6 13.8a3.1 3.1 0 0 0 1.4 3.4c.5.3.1 1.1-.5.9a4 4 0 0 1-2.2-4.2c.1-.7 1.1-.7 1.3-.1z"/></svg>`;
+  const SVG_CROSSHAIR_HOME = `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="2" fill="currentColor"/><line x1="12" y1="2.5" x2="12" y2="6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><line x1="12" y1="18" x2="12" y2="21.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><line x1="2.5" y1="12" x2="6" y2="12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><line x1="18" y1="12" x2="21.5" y2="12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>`;
+  const SVG_BACK_ARROW = `<svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="16,4 6,12 16,20" fill="currentColor"/></svg>`;
+
+  const WUXING_META = [
+    { key: 'earth', label: '土', color: '#d8a657', emoji: '⛰' },
+    { key: 'metal', label: '金', color: '#e8e3d5', emoji: '🔩' },
+    { key: 'water', label: '水', color: '#67c9f0', emoji: '💧' },
+    { key: 'wood',  label: '木', color: '#7cd47c', emoji: '🍃' },
+    { key: 'fire',  label: '火', color: '#ff7c5c', emoji: '🔥' }
+  ];
+
+  // Hand-drawn FB-035 Wuxing geometric sigils: 45° shared 米 skeleton (x=6..18 mid bar matching diagonals, y=4.4 / 11.8 / 19.2)
+  function getWuxingSvg(idx, style, glyph) {
+    const m = WUXING_META[idx];
+    if (style === 'emoji') return m.emoji;
+
+    const paths = {
+      earth: 'M12 4.4V19.2 M6 11.8H18 M4 19.2H20',
+      metal: 'M4.6 11.8L12 4.4L19.4 11.8 M7.6 14.8L12 19.2L16.4 14.8 M5.2 19.2H18.8',
+      water: glyph === 'distinct'
+        ? 'M12 4.4V19.2L10.3 17.5 M6 11.8H9.8 M12 11.8L18 5.8 M12 11.8L6 17.8 M12 11.8L18 17.8'
+        : 'M12 4.4V19.2 M6 11.8H12 M12 11.8L18 5.8 M12 11.8L6 17.8 M12 11.8L18 17.8',
+      wood: 'M12 4.4V19.2 M6 11.8H18 M12 11.8L6 17.8 M12 11.8L18 17.8',
+      fire: 'M12 4.4V11.8 M12 11.8L6 5.8 M12 11.8L18 5.8 M12 11.8L6 17.8 M12 11.8L18 17.8'
+    };
+
+    const innerPath = `<path d="${paths[m.key]}" fill="none" stroke="currentColor" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round"/>`;
+    if (style === 'framed') {
+      return `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10.2" fill="currentColor" fill-opacity="0.11" stroke="currentColor" stroke-width="1.35" stroke-opacity="0.62"/><g transform="translate(12 12) scale(0.72) translate(-12 -12)">${innerPath}</g></svg>`;
+    }
+    return `<svg viewBox="0 0 24 24" aria-hidden="true">${innerPath}</svg>`;
+  }
+
+  // Exact 8-tooth silver gear outer body from src/ui/icons.js
+  const GEAR_OUTER_D = 'M20.9 10.8l-1.8-.3a7.2 7.2 0 0 0-.7-1.7l1.1-1.5a.9.9 0 0 0-.1-1.2l-1.4-1.4a.9.9 0 0 0-1.2-.1l-1.5 1.1a7.2 7.2 0 0 0-1.7-.7l-.3-1.8a.9.9 0 0 0-.9-.7h-2a.9.9 0 0 0-.9.7l-.3 1.8a7.2 7.2 0 0 0-1.7.7L6.2 4.6a.9.9 0 0 0-1.2.1L3.6 6.1a.9.9 0 0 0-.1 1.2l1.1 1.5a7.2 7.2 0 0 0-.7 1.7l-1.8.3a.9.9 0 0 0-.7.9v2c0 .4.3.8.7.9l1.8.3c.2.6.4 1.2.7 1.7l-1.1 1.5a.9.9 0 0 0 .1 1.2l1.4 1.4c.3.3.9.4 1.2.1l1.5-1.1c.5.3 1.1.5 1.7.7l.3 1.8c.1.4.5.7.9.7h2c.4 0 .8-.3.9-.7l.3-1.8c.6-.2 1.2-.4 1.7-.7l1.5 1.1c.4.3.9.2 1.2-.1l1.4-1.4c.3-.3.4-.9.1-1.2l-1.1-1.5c.3-.5.5-1.1.7-1.7l1.8-.3c.4-.1.7-.5.7-.9v-2a.9.9 0 0 0-.7-.9z';
+
+  function getRewindSvg(style) {
+    if (style === 'old') {
+      return `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z ${GEAR_OUTER_D}"/></svg>`;
+    }
+    if (style === 'dial') {
+      return `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="${GEAR_OUTER_D} M12 6.6a5.4 5.4 0 1 0 0 10.8 5.4 5.4 0 1 0 0-10.8z"/><path d="M12 12L8.9 10.2 M12 12L16.2 9.6" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/></svg>`;
+    }
+    // 'cutout' (default): solid silver gear body with crisp cutout hands showing 10:10 (short 10 o'clock + long 2 o'clock)
+    const handsCutout = 'M12 10.8L16.3 8.3L17.3 10.1L12 13.2L7.9 10.8L8.9 9.0Z';
+    return `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="${GEAR_OUTER_D} ${handsCutout}"/></svg>`;
+  }
+
+  function renderFb35Icons() {
+    document.querySelectorAll('[data-coin-ico]').forEach(el => { el.innerHTML = SVG_COIN; });
+    document.querySelectorAll('[data-gem-ico]').forEach(el => { el.innerHTML = SVG_SAGE_GEM; });
+    const rwSvg = getRewindSvg(state.rewindStyle);
+    document.querySelectorAll('[data-rewind-ico]').forEach(el => { el.innerHTML = rwSvg; });
+    document.querySelectorAll('[data-el-ico]').forEach(el => {
+      const idx = Number(el.dataset.elIco);
+      el.innerHTML = getWuxingSvg(idx, state.wuxingStyle, state.wuxingGlyph);
+    });
+
+    const preview = $('fb35Preview');
+    if (preview) {
+      const buildRow = (tag, cls) => {
+        const wuxingChips = WUXING_META.map((m, i) => `
+          <div class="fb35-chip" style="color:${m.color}">
+            <span class="${cls}">${getWuxingSvg(i, state.wuxingStyle, state.wuxingGlyph)}</span>
+            ${cls === 'fb35-ico-lg' ? `<span class="fb35-chip-lbl">${m.label}</span>` : ''}
+          </div>
+        `).join('');
+        const rwChip = `
+          <div class="fb35-chip is-rewind" style="color:#cfd8e3">
+            <span class="${cls}">${rwSvg}</span>
+            ${cls === 'fb35-ico-lg' ? `<span class="fb35-chip-lbl">發條</span>` : ''}
+          </div>
+        `;
+        return `<div class="fb35-row"><span class="fb35-scale-tag">${tag}</span><div class="fb35-chips">${wuxingChips}${rwChip}</div></div>`;
+      };
+      preview.innerHTML = buildRow('30px', 'fb35-ico-lg') + buildRow('14px', 'fb35-ico-sm');
+    }
+  }
 
   const state = {
     ...DEFAULT_LAYOUT,
@@ -2511,28 +2775,10 @@
     plungerPower: 0,     // 0..100% charge
     dragLockUntil: 0,    // brief anti-misdrag cooldown (0.35s) right after releasing launch plunger
     elLevels: [3, 2, 1, 0],
-    earthH: 46,          // FB-010 Earth HSV (H=46, S=59, V=87 -> #dfbd5b; separated from Copper H=34!)
-    earthS: 59,
-    earthV: 87,
-    earthDotStyle: 'bright', // FB-010: bright (deep dark rim) | dark_dot | dark_core
-    showElRing: false        // FB-010: test without outer ring on all 4 element pins
+    wuxingStyle: 'lines',    // FB-035: lines | framed | emoji
+    wuxingGlyph: 'faithful', // FB-035: faithful | distinct
+    rewindStyle: 'cutout'    // FB-035: cutout | dial | old
   };
-
-  function hsvToHex(h, s, v) {
-    const sn = s / 100, vn = v / 100;
-    const c = vn * sn;
-    const x = c * (1 - Math.abs(((h / 60) % 2) - 1));
-    const m = vn - c;
-    let r = 0, g = 0, b = 0;
-    if (h < 60)       { r = c; g = x; b = 0; }
-    else if (h < 120) { r = x; g = c; b = 0; }
-    else if (h < 180) { r = 0; g = c; b = x; }
-    else if (h < 240) { r = 0; g = x; b = c; }
-    else if (h < 300) { r = x; g = 0; b = c; }
-    else              { r = c; g = 0; b = x; }
-    const toHex = n => Math.round((n + m) * 255).toString(16).padStart(2, '0');
-    return `#${toHex(r)}${toHex(g)}${toHex(b)}`;
-  }
 
   function isBuyPhase() { return state.macroMode === 'buy'; }
   function isDrawerOpen() {
@@ -2644,27 +2890,41 @@
     root.setProperty('--phone-h', state.phoneH + 'px');
     root.setProperty('--hud-h', state.hudH + 'px');
     root.setProperty('--board-bar-h', state.boardBarH + 'px');
-    root.setProperty('--dock-pct', state.dockPct + '%');
     root.setProperty('--r1-h', state.r1H + 'px');
     root.setProperty('--r2-h', state.r2H + 'px');
     root.setProperty('--r4-h', state.r4H + 'px');
     root.setProperty('--card-gap', state.cardGap + 'px');
     root.setProperty('--card-font', state.cardFont.toFixed(2));
 
+    // v0.1.4 FB-050: Lock standard 10:11 card ratio & drive --dock-h directly from card height + rows!
+    const availCardsW = Math.max(200, state.phoneW - 12 - state.cardGap * 4);
+    const maxCardH = Math.max(60, Math.round((state.phoneH - state.hudH) * 0.25) - state.r1H - state.r2H - state.r4H - 25);
+    const rawCardW = availCardsW / 5;
+    const rawCardH = rawCardW * 1.1;
+    const cardH = Math.min(rawCardH, maxCardH);
+    const cardW = cardH / 1.1;
+    const dockPx = Math.round(state.r1H + state.r2H + state.r4H + cardH + 29);
+
+    root.setProperty('--card-w', cardW.toFixed(1) + 'px');
+    root.setProperty('--card-h', cardH.toFixed(1) + 'px');
+    root.setProperty('--card-ratio', (10 / 11).toFixed(4));
+    root.setProperty('--dock-h', dockPx + 'px');
+
     const hudPct = (state.hudH / state.phoneH) * 100;
-    const dockPx = Math.round(((state.phoneH - state.hudH) * state.dockPct) / 100);
     const actualDockPct = (dockPx / state.phoneH) * 100;
     const boardPct = Math.max(0, 100 - hudPct - actualDockPct);
+    state.dockPct = +actualDockPct.toFixed(1);
 
     $('vHud').textContent = `${state.hudH} px (${hudPct.toFixed(1)}%)`;
     $('vBoardBar').textContent = `${state.boardBarH} px`;
-    $('vDock').textContent = `${state.dockPct}% (約 ${dockPx}px)`;
+    $('vDock').textContent = `${actualDockPct.toFixed(1)}% (${dockPx}px)`;
     $('vR1').textContent = `${state.r1H} px`;
     $('vR2').textContent = `${state.r2H} px`;
     $('vR4').textContent = `${state.r4H} px`;
     $('vGap').textContent = `${state.cardGap} px`;
     $('vFont').textContent = `${state.cardFont.toFixed(2)}×`;
     $('deviceDimLabel').textContent = `${state.phoneW}×${state.phoneH}`;
+    $('mCardSize').textContent = `${cardW.toFixed(1)}×${cardH.toFixed(1)} px (10:11)`;
 
     $('mHud').textContent = hudPct.toFixed(1) + '%';
     $('mBoard').textContent = boardPct.toFixed(1) + '%';
@@ -2678,7 +2938,7 @@
   }
 
   function alignPocketsAndPlunger() {
-    // Compute exact rendered rect of the 400x560 SVG content inside boardCanvasBox (BOTTOM-ALIGNED!)
+    // Compute exact rendered rect of the BOARD_VIEW (x=0..398, y=12..550 -> 398x538) SVG inside boardCanvasBox (BOTTOM-ALIGNED!)
     const box = $('boardCanvasBox');
     const dock = $('bottomDock');
     const rowEl = $('rowElements');
@@ -2686,10 +2946,10 @@
     const h = box.clientHeight;
     if (!w || !h) return;
 
-    const svgScale = Math.min(w / 400, h / 560);
-    const renderedW = 400 * svgScale;
+    const vbW = 398, vbH = 538;
+    const svgScale = Math.min(w / vbW, h / vbH);
+    const renderedW = vbW * svgScale;
     const offsetX = (w - renderedW) / 2;
-    // Bottom-aligned: board bottom sits flush against Bottom Dock!
 
     // Exact reference/marble_physics.js X bounds: pockets [12..355], shooter chute [355..386]
     const dockPadLeft = parseFloat(getComputedStyle(dock).paddingLeft) || 6;
@@ -2703,11 +2963,10 @@
     rowEl.style.setProperty('--chute-left', cLeft.toFixed(1) + 'px');
     rowEl.style.setProperty('--chute-width', cWidth.toFixed(1) + 'px');
 
-    // Align P0 extended hit-zone covering from resting ball (y≈485) down to plunger knob at bottom of chute
     const hitZone = $('plungerHitZone');
     const laneCenterX = offsetX + 370.5 * svgScale;
     const laneW = Math.max(26, (386 - 355) * svgScale + 6);
-    const ballTopFromBottom = (560 - 468) * svgScale;
+    const ballTopFromBottom = (550 - 468) * svgScale;
     hitZone.style.left = (laneCenterX - laneW / 2).toFixed(1) + 'px';
     hitZone.style.width = laneW.toFixed(1) + 'px';
     hitZone.style.height = Math.max(64, ballTopFromBottom).toFixed(1) + 'px';
@@ -2716,19 +2975,6 @@
 
   function measureCardSize() {
     alignPocketsAndPlunger();
-    const first = $('rowCards').querySelector('.slot-card');
-    if (!first) return;
-    // Lock exact pixel dimensions (--card-w x --card-h) for Shop & Backpack cards, and exact --card-ratio for Zoom Preview!
-    const cw = first.offsetWidth;
-    const ch = first.offsetHeight;
-    if (cw > 0 && ch > 0) {
-      const ratio = cw / ch;
-      const root = document.documentElement.style;
-      root.setProperty('--card-w', cw + 'px');
-      root.setProperty('--card-h', ch + 'px');
-      root.setProperty('--card-ratio', ratio.toFixed(4));
-      $('mCardSize').textContent = `${cw}×${ch} px (1:${(ch / cw).toFixed(2)})`;
-    }
   }
 
   // Fever 5-ball 3-tier brightness demo states: [unlaunched, inFlight, pocketed]
@@ -3026,23 +3272,25 @@
       const isFever = p === 'p3' || p === 'p3h';
       const bossMax = 40000;
       const bossRem = isFever ? 11400 : (p === 'p2' && state.bossArmor === 0) ? 22600 : (p === 'p0' ? 40000 : 28400);
-      targetIcon.style.display = 'none';
+      targetIcon.innerHTML = SVG_BLOOD_DROP;
+      targetIcon.style.display = '';
       $('scoreTarget').innerHTML = `${bossRem.toLocaleString()}<span class="hp-max-dim"> / ${bossMax.toLocaleString()}</span>`;
     } else {
+      targetIcon.innerHTML = s.type === 'boss' ? SVG_BLOOD_DROP : SVG_TARGET;
       targetIcon.style.display = '';
       $('scoreTarget').textContent = s.target;
     }
     $('rightTargetVal').classList.toggle('is-boss', s.type === 'boss');
     $('rightTargetVal').classList.toggle('is-preview', showMap && focusedIdx !== currIdx);
 
-    // Update left button icon & dimmed state
+    // Update left button icon (v0.1.4 SVG) & dimmed state
     const leftBtn = $('btnHudLeft');
     if (isShopRelatedView()) {
-      leftBtn.textContent = '⌖';
+      leftBtn.innerHTML = SVG_CROSSHAIR_HOME;
       leftBtn.title = '回到當前關卡置中';
       leftBtn.classList.toggle('at-current', focusedIdx === currIdx);
     } else {
-      leftBtn.textContent = '◀';
+      leftBtn.innerHTML = SVG_BACK_ARROW;
       leftBtn.title = '返回戰況';
       leftBtn.classList.remove('at-current');
     }
@@ -3181,28 +3429,30 @@
     const isSplit = state.splitSlots || state.cabinet === 'nigredo';
     const isTarget = state.macroMode === 'buy' && state.buySub === 'preview';
 
-    // Live HSV-tuned Earth color + confirmed constant Lv.0 balanced ring (detached from 4-element strips!)
-    const earthHex = hsvToHex(state.earthH, state.earthS, state.earthV);
+    // v0.1.4 confirmed colors: Earth #dfbd5b (H=46°), Copper #d49d55 (H=34°)
+    const earthHex = '#dfbd5b';
     const elColors = ['#ff6a45', '#52c7f2', '#82e09b', earthHex];
-    const elOp = lv => lv === 0 ? 0.14 : lv === 1 ? 0.42 : lv === 2 ? 0.72 : 1.0;
-    const staticRing = { r: 7.8, sw: 1.55, so: 0.92, fo: 0.20 };
+    const elOp = lv => lv === 0 ? 0.16 : lv === 1 ? 0.42 : lv === 2 ? 0.72 : 1.0;
 
-    // 4-Element Scene Indicators (strips / zones / bulbs), centered around playfield [12..355] (mid=183.5)
+    // 4-Element Scene Indicators (v0.1.4 symmetric 64px strips with recessed dark brass housing; Left: Earth/Water | Right: Air/Fire!)
     let elMarkup = '';
     if (state.elStyle === 'strips') {
       const strips = [
-        { x: 18, y: 120, h: 120, idx: 0 },
-        { x: 18, y: 315, h: 115, idx: 1 },
-        { x: 342, y: 120, h: 120, idx: 2 },
-        { x: 342, y: 315, h: 115, idx: 3 }
+        { x: 18, y: 191, h: 64, idx: 3 },
+        { x: 18, y: 321, h: 64, idx: 1 },
+        { x: 342, y: 211, h: 64, idx: 2 },
+        { x: 342, y: 341, h: 64, idx: 0 }
       ];
       strips.forEach(s => {
         const lv = state.elLevels[s.idx];
+        const col = elColors[s.idx];
         const blink = lv === 1 ? 'el-blink' : '';
         elMarkup += `
+          <rect x="${s.x - 2}" y="${s.y - 2}" width="11" height="${s.h + 4}" rx="5" fill="#140f0b" stroke="${lv > 0 ? col : '#69502e'}" stroke-width="1"/>
           <rect x="${s.x}" y="${s.y}" width="7" height="${s.h}" rx="3.5"
-            fill="${elColors[s.idx]}" fill-opacity="${elOp(lv)}"
+            fill="${col}" fill-opacity="${elOp(lv)}"
             class="el-hit ${blink}" data-el-idx="${s.idx}" style="cursor:pointer" />
+          ${lv > 0 ? `<rect x="${s.x + 2}" y="${s.y + 4}" width="2" height="${s.h - 8}" rx="1" fill="#fff9ec" fill-opacity="${(elOp(lv) * 0.65).toFixed(2)}" pointer-events="none"/>` : ''}
         `;
       });
     } else if (state.elStyle === 'zones') {
@@ -3270,10 +3520,8 @@
         pins += `<circle cx="${x}" cy="${y}" r="12" fill="none" stroke="#57c7e8" stroke-width="2" class="target-ring" style="cursor:pointer"/>`;
       }
       if (isEl) {
-        // Element pin: r=5.2 + thin 0.75px self-colored border (outer radius 5.575, physical collision unchanged at 4.65)
-        const gradId = isEarth
-          ? (state.earthDotStyle === 'dark_dot' ? 'elGradEarthDarkOff' : state.earthDotStyle === 'dark_core' ? 'elGradEarthDarkCtr' : 'elGradEarthBright')
-          : `elGrad${elIdx}`;
+        // v0.1.4 confirmed FB-010 element pins: r=5.5 (Earth r=6.0 #dfbd5b deep dark rim), thin 0.75px border, no outer ring
+        const gradId = isEarth ? 'elGradEarthBright' : `elGrad${elIdx}`;
         const elPinR = isEarth ? 6 : 5.5;
         pins += `<circle cx="${x}" cy="${y}" r="${elPinR}" fill="url(#${gradId})" stroke="${stroke}" stroke-width="0.75"/>`;
       } else {
@@ -3298,10 +3546,19 @@
     const isNullAlchemy = activeBossHz === 'null_alchemy';
     const p1Vals = [1, 2, 5, 2, 1];
     const p2Vals = [6, 15, 8, 10, 4];
-    const p3Vals = isDoubleBurst ? [7, '💥', 20, '💥', 5] : [7, 20, '💥', 9, 5];
-    const p3Split = (isDoubleBurst || state.cabinet === 'nigredo')
-      ? [4, 3, 20, 2, '💥', 4, 5, 4, 3, '💥']
-      : [4, 3, 20, 2, '💥', 4, 5, 4, 3, 3];
+    const p3Vals = isDoubleBurst ? [7, 20, 15, 9, 5] : [7, 20, 10, 9, 5];
+    const p3BurstIdx = isDoubleBurst ? new Set([1, 3]) : new Set([2]);
+    const p3Split = [4, 3, 20, 2, 5, 4, 5, 4, 3, 3];
+    const p3SplitBurst = (isDoubleBurst || state.cabinet === 'nigredo') ? new Set([4, 9]) : new Set([4]);
+
+    // Vector warning triangle with cutout exclamation mark (FB-022 burst slot!)
+    const drawWarnTriSvg = (cx, cy, s = 9.5) => `
+      <g transform="translate(${cx} ${cy})" pointer-events="none">
+        <path d="M 0 ${(-s * 1.05).toFixed(1)} L ${(s * 1.08).toFixed(1)} ${(s * 0.85).toFixed(1)} L ${(-s * 1.08).toFixed(1)} ${(s * 0.85).toFixed(1)} Z" fill="#ff5468" stroke="#ffd8de" stroke-width="1.15" stroke-linejoin="round"/>
+        <rect x="-1.1" y="${(-s * 0.44).toFixed(1)}" width="2.2" height="${(s * 0.72).toFixed(1)}" rx="1" fill="#2b070d"/>
+        <circle cx="0" cy="${(s * 0.5).toFixed(1)}" r="1.2" fill="#2b070d"/>
+      </g>
+    `;
 
     // Demo compound range: groups 1..2 (or half-slots 2..5) when compoundSlot toggle is active
     const hasCompound = state.compoundSlot;
@@ -3323,15 +3580,21 @@
       vals.forEach((v, i) => {
         const x = pLeft + i * cellW;
         const isNull = isNullAlchemy && (i === 0 || i === 4);
-        const isBurst = v === '💥' && !isNull;
+        const isBurst = isFever && p3BurstIdx.has(i) && !isNull;
         const inComp = hasCompound && (i === 1 || i === 2);
-        const disp = isNull ? 0 : (!isBurst && isHigh) ? v * 2 : v;
-        const bg = isNull ? 'rgba(36,36,42,0.72)' : isBurst ? 'rgba(227,74,95,0.32)' : inComp ? 'rgba(18,62,74,0.52)' : isHigh ? 'rgba(245,200,76,0.18)' : 'rgba(20,16,13,0.82)';
-        const stroke = isNull ? '#555866' : isBurst ? '#e34a5f' : inComp ? '#68e8dd' : '#6c5230';
-        const tc = isNull ? '#7e8394' : isBurst ? '#ff7c8c' : inComp ? '#9bfaf0' : isHigh ? '#ffe27a' : (v >= 15 ? '#f5c84c' : '#e8dec8');
+        const disp = isNull ? 0 : isHigh ? v * 2 : v;
+        if (isBurst) {
+          pockets += `
+            <rect x="${x + 1.5}" y="${divNormalTop}" width="${cellW - 3}" height="${pBottom - divNormalTop}" rx="4" fill="url(#burstZoneGrad)" stroke="#e34a5f" stroke-width="1.4"/>
+            ${drawWarnTriSvg(x + cellW / 2, (divNormalTop + pTop) * 0.5 + 1, 10.5)}
+          `;
+        }
+        const bg = isNull ? 'rgba(36,36,42,0.85)' : isBurst ? 'rgba(84,16,26,0.62)' : inComp ? 'rgba(18,62,74,0.52)' : isHigh ? 'rgba(245,200,76,0.22)' : 'rgba(20,16,13,0.86)';
+        const stroke = isNull ? '#555866' : isBurst ? '#ff6b7d' : inComp ? '#68e8dd' : isHigh ? '#f5c84c' : '#6c5230';
+        const tc = isNull ? '#7e8394' : isBurst ? '#ffd1d7' : inComp ? '#9bfaf0' : isHigh ? '#ffe582' : (v >= 15 ? '#f5c84c' : '#e8dec8');
         pockets += `
           <rect x="${x + 1.5}" y="${pTop}" width="${cellW - 3}" height="${pH}" rx="4" fill="${bg}" stroke="${stroke}" stroke-width="1.6"/>
-          <text x="${x + cellW/2}" y="${pTop + 34}" text-anchor="middle" fill="${tc}" font-size="${isBurst ? 20 : 20}" font-weight="800">${disp}</text>
+          <text x="${x + cellW/2}" y="${pTop + 34}" text-anchor="middle" fill="${tc}" font-size="20" font-weight="800">${disp}</text>
         `;
       });
     } else {
@@ -3340,15 +3603,21 @@
       vals.forEach((v, i) => {
         const x = pLeft + i * cellW;
         const isNull = isNullAlchemy && (i <= 1 || i >= 8);
-        const isBurst = v === '💥' && !isNull;
+        const isBurst = isFever && p3SplitBurst.has(i) && !isNull;
         const inComp = hasCompound && (i >= 2 && i <= 5);
-        const disp = isNull ? 0 : (!isBurst && isHigh) ? v * 2 : v;
-        const bg = isNull ? 'rgba(36,36,42,0.72)' : isBurst ? 'rgba(227,74,95,0.34)' : inComp ? 'rgba(18,62,74,0.52)' : isHigh ? 'rgba(245,200,76,0.18)' : 'rgba(20,16,13,0.82)';
-        const stroke = isNull ? '#555866' : isBurst ? '#e34a5f' : inComp ? '#68e8dd' : '#6c5230';
-        const tc = isNull ? '#7e8394' : isBurst ? '#ff7c8c' : inComp ? '#9bfaf0' : isHigh ? '#ffe27a' : (v >= 15 ? '#f5c84c' : '#e8dec8');
+        const disp = isNull ? 0 : isHigh ? v * 2 : v;
+        if (isBurst) {
+          pockets += `
+            <rect x="${x + 1}" y="${divNormalTop}" width="${cellW - 2}" height="${pBottom - divNormalTop}" rx="3" fill="url(#burstZoneGrad)" stroke="#e34a5f" stroke-width="1.25"/>
+            ${drawWarnTriSvg(x + cellW / 2, (divNormalTop + pTop) * 0.5 + 1, 8.8)}
+          `;
+        }
+        const bg = isNull ? 'rgba(36,36,42,0.85)' : isBurst ? 'rgba(84,16,26,0.62)' : inComp ? 'rgba(18,62,74,0.52)' : isHigh ? 'rgba(245,200,76,0.22)' : 'rgba(20,16,13,0.86)';
+        const stroke = isNull ? '#555866' : isBurst ? '#ff6b7d' : inComp ? '#68e8dd' : isHigh ? '#f5c84c' : '#6c5230';
+        const tc = isNull ? '#7e8394' : isBurst ? '#ffd1d7' : inComp ? '#9bfaf0' : isHigh ? '#ffe582' : (v >= 15 ? '#f5c84c' : '#e8dec8');
         pockets += `
           <rect x="${x + 1}" y="${pTop}" width="${cellW - 2}" height="${pH}" rx="3" fill="${bg}" stroke="${stroke}" stroke-width="1.3"/>
-          <text x="${x + cellW/2}" y="${pTop + 33}" text-anchor="middle" fill="${tc}" font-size="${isBurst ? 13 : 13}" font-weight="800">${disp}</text>
+          <text x="${x + cellW/2}" y="${pTop + 33}" text-anchor="middle" fill="${tc}" font-size="13" font-weight="800">${disp}</text>
         `;
       });
     }
@@ -3421,6 +3690,11 @@
           <stop offset="78%" stop-color="#240709"/>
           <stop offset="100%" stop-color="#0d0405"/>
         </radialGradient>
+        <linearGradient id="burstZoneGrad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="rgba(227,74,95,0.24)"/>
+          <stop offset="50%" stop-color="rgba(227,74,95,0.42)"/>
+          <stop offset="100%" stop-color="rgba(180,36,56,0.56)"/>
+        </linearGradient>
         <linearGradient id="powerColGrad" x1="0" y1="1" x2="0" y2="0">
           <stop offset="0%" stop-color="#f5c84c"/>
           <stop offset="50%" stop-color="#ff8c38"/>
@@ -3500,12 +3774,12 @@
         <text id="svgPowerPct" x="370.5" y="468" text-anchor="middle" fill="#fff6d6" font-size="12.5" font-weight="900" stroke="#1a120a" stroke-width="3" paint-order="stroke">0%</text>
       </g>
 
-      <!-- Launch Ball & Push-Rod UNCHANGED at exact chute bottom (y = 487 / 494)! -->
+      <!-- Launch Ball & Push-Rod aligned to slot rim y=503 (v0.1.4!) -->
       <g id="chuteMechanism" style="${(p === 'p0' && !isBuyPhase()) ? '' : 'opacity:0.42'}">
-        <line id="svgSpringLine" x1="370.5" y1="502" x2="370.5" y2="558" stroke="#b88332" stroke-width="4" stroke-dasharray="3 3"/>
-        <rect id="svgPushHead" x="361.5" y="494" width="18" height="7" rx="2" fill="#d4a454" stroke="#ffe09e" stroke-width="1"/>
+        <line id="svgSpringLine" x1="370.5" y1="510" x2="370.5" y2="550" stroke="#b88332" stroke-width="4" stroke-dasharray="3 3"/>
+        <rect id="svgPushHead" x="361.5" y="503" width="18" height="7" rx="2" fill="#d4a454" stroke="#ffe09e" stroke-width="1"/>
         ${(p === 'p0' && !isBuyPhase())
-          ? `<circle id="svgLaunchBall" cx="370.5" cy="487" r="6" fill="#e6ecf5" stroke="#444" stroke-width="1.2"/>`
+          ? `<circle id="svgLaunchBall" cx="370.5" cy="496" r="6" fill="#e6ecf5" stroke="#444" stroke-width="1.2"/>`
           : ''}
       </g>
     `;
@@ -3638,8 +3912,17 @@
       hpFill.style.width = state.stage === 'mid' ? '61%' : '82%';
     }
 
-    // Skip button (Phase 3 Gameplay, drawer closed)
+    // Pure-icon status strip (v0.1.4 FB-007 / FB-036: show ⏭ in P3 when drawer closed!)
     $('btnSkip').classList.toggle('show', !buy && isFever && !drawerOpen);
+
+    // Row 2 bottom 2px phase color bars (v0.1.4 FB-039: hidden in P0/Buy; shown on active phase ball pill!)
+    const isP1 = !buy && (p === 'p1_run' || p === 'p1_done');
+    $('gaugePillLead').classList.toggle('phase-bar-lead', isP1);
+    $('gaugePillStone').classList.toggle('phase-bar-stone', !buy && p === 'p2');
+    $('gaugePillCore').classList.toggle('phase-bar-core', !buy && isFever);
+
+    // Update #boardStatusBar phase-p0 class when in Standby (P0 / Buy Preview)
+    $('boardStatusBar').classList.toggle('phase-p0', buy || p === 'p0');
 
     // Unified Floating Brass Plunger Knob: NEVER changes shape/form (future look reflects pressure_tier!)
     // - In P0: pulls all the way to bottom of phone screen; upward power bar + % visualizes in upper chute!
@@ -3647,7 +3930,7 @@
     const isP0 = !buy && state.playSub === 'p0';
     $('plungerHitZone').classList.toggle('hidden', !isP0);
     const knob = $('plungerKnob');
-    knob.textContent = 'T3';
+    knob.textContent = 'T1';
     knob.title = isP0
       ? 'P0 待發射：往下可拉到底蓄力（超出推桿行程開始高張力震動）'
       : '非發射階段：拉桿已鎖定為上下拖曳介面功能鈕';
@@ -3661,6 +3944,9 @@
     $('bulletIcon').innerHTML = BULLETS[state.bulletIdx].icon;
 
     // Sync active buttons
+    document.querySelectorAll('#grpWuxingStyle .seg-btn').forEach(b => b.classList.toggle('active', b.dataset.wxstyle === state.wuxingStyle));
+    document.querySelectorAll('#grpWuxingGlyph .seg-btn').forEach(b => b.classList.toggle('active', b.dataset.wxglyph === state.wuxingGlyph));
+    document.querySelectorAll('#grpRewindStyle .seg-btn').forEach(b => b.classList.toggle('active', b.dataset.rwstyle === state.rewindStyle));
     document.querySelectorAll('#grpStage .seg-btn').forEach(b => b.classList.toggle('active', b.dataset.stage === state.stage));
     document.querySelectorAll('#grpMacro .seg-btn').forEach(b => b.classList.toggle('active', b.dataset.macro === state.macroMode));
     document.querySelectorAll('#grpBuySub .seg-btn').forEach(b => b.classList.toggle('active', b.dataset.bsub === state.buySub));
@@ -3669,18 +3955,6 @@
     document.querySelectorAll('#grpText .seg-btn').forEach(b => b.classList.toggle('active', b.dataset.text === state.textMode));
     document.querySelectorAll('#grpWallet .seg-btn').forEach(b => b.classList.toggle('active', b.dataset.wallet === state.walletPos));
     document.querySelectorAll('#grpElStyle .seg-btn').forEach(b => b.classList.toggle('active', b.dataset.el === state.elStyle));
-    document.querySelectorAll('#grpEarthDot .seg-btn[data-edot]').forEach(b => b.classList.toggle('active', b.dataset.edot === state.earthDotStyle));
-    $('btnToggleElRing').textContent = state.showElRing ? '外環: 開啟' : '外環: 關閉';
-    $('btnToggleElRing').classList.toggle('active', state.showElRing);
-    const earthHexNow = hsvToHex(state.earthH, state.earthS, state.earthV);
-    $('sEarthH').value = state.earthH;
-    $('sEarthS').value = state.earthS;
-    $('sEarthV').value = state.earthV;
-    $('vEarthH').textContent = `${state.earthH}°`;
-    $('vEarthS').textContent = `${state.earthS}%`;
-    $('vEarthV').textContent = `${state.earthV}%`;
-    $('vEarthHex').textContent = earthHexNow;
-    $('earthSwatch').style.background = earthHexNow;
     document.querySelectorAll('#grpDevice .seg-btn').forEach(b => b.classList.toggle('active', b.dataset.dev === `${state.phoneW}x${state.phoneH}`));
     document.querySelectorAll('#grpStoneMode .seg-btn').forEach(b => b.classList.toggle('active', b.dataset.smode === state.stoneMode));
     $('btnToggleSplit').classList.toggle('active', state.splitSlots || state.cabinet === 'nigredo');
@@ -3699,6 +3973,7 @@
     $('btnBossBreak').textContent = `Boss裝甲: ${armorLabel}`;
     $('btnBossBreak').classList.toggle('active', isBoss && effectiveArmor === 0);
 
+    renderFb35Icons();
     renderBoardStatusBar();
     renderCards();
     renderBoardSvg();
@@ -3735,31 +4010,25 @@
     syncUI();
   });
 
+  document.querySelectorAll('#grpWuxingStyle .seg-btn').forEach(b => b.onclick = () => {
+    state.wuxingStyle = b.dataset.wxstyle;
+    document.querySelectorAll('#grpWuxingStyle .seg-btn').forEach(btn => btn.classList.toggle('active', btn.dataset.wxstyle === state.wuxingStyle));
+    renderFb35Icons();
+  });
+  document.querySelectorAll('#grpWuxingGlyph .seg-btn').forEach(b => b.onclick = () => {
+    state.wuxingGlyph = b.dataset.wxglyph;
+    document.querySelectorAll('#grpWuxingGlyph .seg-btn').forEach(btn => btn.classList.toggle('active', btn.dataset.wxglyph === state.wuxingGlyph));
+    renderFb35Icons();
+  });
+  document.querySelectorAll('#grpRewindStyle .seg-btn').forEach(b => b.onclick = () => {
+    state.rewindStyle = b.dataset.rwstyle;
+    document.querySelectorAll('#grpRewindStyle .seg-btn').forEach(btn => btn.classList.toggle('active', btn.dataset.rwstyle === state.rewindStyle));
+    renderFb35Icons();
+  });
   document.querySelectorAll('#grpCabinet .seg-btn').forEach(b => b.onclick = () => { state.cabinet = b.dataset.cab; syncUI(); });
   document.querySelectorAll('#grpText .seg-btn').forEach(b => b.onclick = () => { state.textMode = b.dataset.text; saveLayoutPrefs(); syncUI(); });
   document.querySelectorAll('#grpWallet .seg-btn').forEach(b => b.onclick = () => { state.walletPos = b.dataset.wallet; saveLayoutPrefs(); syncUI(); });
   document.querySelectorAll('#grpElStyle .seg-btn').forEach(b => b.onclick = () => { state.elStyle = b.dataset.el; saveLayoutPrefs(); syncUI(); });
-  document.querySelectorAll('#grpEarthDot .seg-btn[data-edot]').forEach(b => b.onclick = () => { state.earthDotStyle = b.dataset.edot; syncUI(); });
-  $('btnToggleElRing').onclick = () => { state.showElRing = !state.showElRing; syncUI(); };
-  const bindEarthHsv = (id, key) => {
-    $(id).addEventListener('input', (e) => {
-      state[key] = parseInt(e.target.value, 10);
-      const hex = hsvToHex(state.earthH, state.earthS, state.earthV);
-      $('vEarthH').textContent = `${state.earthH}°`;
-      $('vEarthS').textContent = `${state.earthS}%`;
-      $('vEarthV').textContent = `${state.earthV}%`;
-      $('vEarthHex').textContent = hex;
-      $('earthSwatch').style.background = hex;
-      renderBoardSvg();
-    });
-  };
-  bindEarthHsv('sEarthH', 'earthH');
-  bindEarthHsv('sEarthS', 'earthS');
-  bindEarthHsv('sEarthV', 'earthV');
-  $('btnResetEarthHsv').onclick = () => {
-    state.earthH = 46; state.earthS = 59; state.earthV = 87;
-    syncUI();
-  };
   document.querySelectorAll('#grpStoneMode .seg-btn').forEach(b => b.onclick = () => {
     state.stoneMode = b.dataset.smode;
     state.bossAllInActive = false;
@@ -4059,37 +4328,38 @@
     knob.classList.toggle('overdrive', overRod);
     knob.style.transform = pullPx > 0 ? `translate3d(0, ${pullPx.toFixed(1)}px, 0)` : '';
 
-    // Push-rod & resting ball travel stops at rodMaxPx (then vibrates under tension!)
+    // Push-rod & resting ball travel stops at rodMaxPx (aligned to slot rim y=503 -> 543)
     const rodFrac = Math.min(1, pullPx / rodMaxPx);
-    const svgDrop = rodFrac * 50; // ball: 487 -> 537, push-head: 494 -> 544
+    const svgDrop = rodFrac * 40;
     const jitterX = overRod ? ((Math.random() - 0.5) * (power >= 75 ? 2.4 : 1.2)) : 0;
     const ball = $('svgLaunchBall');
     const head = $('svgPushHead');
     const spring = $('svgSpringLine');
     if (ball) {
-      ball.setAttribute('cy', (487 + svgDrop).toFixed(1));
+      ball.setAttribute('cy', (496 + svgDrop).toFixed(1));
       ball.setAttribute('cx', (370.5 + jitterX).toFixed(1));
     }
     if (head) {
-      head.setAttribute('y', (494 + svgDrop).toFixed(1));
+      head.setAttribute('y', (503 + svgDrop).toFixed(1));
       head.setAttribute('x', (361.5 + jitterX).toFixed(1));
     }
-    if (spring) spring.setAttribute('y1', (502 + svgDrop).toFixed(1));
+    if (spring) spring.setAttribute('y1', (510 + svgDrop).toFixed(1));
 
-    // Extended Upward Launch Power Column: stretches past the upper arch curve all the way to y = 24!
+    // Upward Launch Power Column (v0.1.3 FB-025/FB-029): starts at resting ball, 100% peaks at y=98 avoiding top-right menu!
     const meter = $('svgPowerMeter');
     const fill = $('svgPowerFill');
     const pctTxt = $('svgPowerPct');
     if (meter && fill && pctTxt) {
       if (pulling && power > 0) {
-        const baseBottomY = 476;
-        const maxBarH = 438; // tuned so 100% peaks cleanly below top status bar after +8px HUD shift!
+        const baseBottomY = 488 + svgDrop;
+        const minTopY = 98;
+        const maxBarH = Math.max(40, baseBottomY - minTopY);
         const barH = (power / 100) * maxBarH;
         const topY = baseBottomY - barH;
         meter.style.opacity = '1';
         fill.setAttribute('y', topY.toFixed(1));
         fill.setAttribute('height', barH.toFixed(1));
-        pctTxt.setAttribute('y', Math.max(20, topY - 7).toFixed(1));
+        pctTxt.setAttribute('y', Math.max(88, topY - 7).toFixed(1));
         pctTxt.setAttribute('fill', power >= 75 ? '#ffd4db' : '#fff6d6');
         pctTxt.textContent = `${power}%`;
       } else {

@@ -18,7 +18,7 @@ import { createLaunchControl } from './ui/launch-control.js';
 import { createShopView } from './ui/shop-view.js';
 import { createOverlays } from './ui/overlays.js';
 import { createHaptics } from './ui/haptics.js';
-import { SVG_COIN, SVG_SAGE_GEM, SVG_REWIND_GEAR, bindLongPress } from './ui/icons.js';
+import { SVG_COIN, SVG_SAGE_GEM, SVG_REWIND_GEAR, WUXING_SVGS, bindLongPress } from './ui/icons.js';
 
 const phoneScreen = document.getElementById('phoneScreen');
 const phoneShell = document.getElementById('phoneShell');
@@ -840,7 +840,7 @@ function buildSlotAndMultSlides() {
     title: `${meta.name}化合槽`,
     sub: `強化階段 +${run.slotPotionBonus[g] || 0}`,
     desc: `對應盤面底部由左至右第 ${g + 1} 個五行化合槽。\n使用對應五行藥水可永久提升該大槽槽分加成（分割為半槽時兩側小化合槽皆完整享有此加值）。`,
-    artHtml: `<span>${meta.icon}</span>`,
+    artHtml: `<span class="inspect-svg" style="color:${meta.color};">${WUXING_SVGS[g]}</span>`,
     theme: 'info'
   }));
   slots.push({

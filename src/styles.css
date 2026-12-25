@@ -1648,6 +1648,16 @@ html.is-standalone {
 .el-inner.wallet-pop {
   animation: walletPopAnim 0.34s cubic-bezier(0.22, 1.35, 0.36, 1);
 }
+.el-ico {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 13px;
+  height: 13px;
+  flex-shrink: 0;
+}
+.el-ico svg { width: 100%; height: 100%; display: block; }
+.dbg-btn .el-ico { width: 12px; height: 12px; vertical-align: -2px; margin-right: 2px; }
 .el-earth { color: #d8a657; --bar-base: #b58034; --bar-glow: #ffd98a; border-bottom: 2px solid var(--bar-base); }
 .el-metal { color: #e8e3d5; --bar-base: #b8b3a5; --bar-glow: #ffffff; border-bottom: 2px solid var(--bar-base); }
 .el-water { color: #67c9f0; --bar-base: #3b96c4; --bar-glow: #a6ebff; border-bottom: 2px solid var(--bar-base); }

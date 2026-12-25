@@ -8,7 +8,29 @@ export const SVG_COIN = `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill=
 
 export const SVG_SAGE_GEM = `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M12 1.8 19.6 7.4v9.2L12 22.2 4.4 16.6V7.4L12 1.8zm0 3.2L7.3 8.5v7L12 19l4.7-3.5v-7L12 5zm0 2.4 2.7 4.6L12 16.6 9.3 12 12 7.4z"/></svg>`;
 
-export const SVG_REWIND_GEAR = `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7zm8.9 2.3-1.8-.3a7.2 7.2 0 0 0-.7-1.7l1.1-1.5a.9.9 0 0 0-.1-1.2l-1.4-1.4a.9.9 0 0 0-1.2-.1l-1.5 1.1a7.2 7.2 0 0 0-1.7-.7l-.3-1.8a.9.9 0 0 0-.9-.7h-2a.9.9 0 0 0-.9.7l-.3 1.8a7.2 7.2 0 0 0-1.7.7L6.2 4.6a.9.9 0 0 0-1.2.1L3.6 6.1a.9.9 0 0 0-.1 1.2l1.1 1.5a7.2 7.2 0 0 0-.7 1.7l-1.8.3a.9.9 0 0 0-.7.9v2c0 .4.3.8.7.9l1.8.3c.2.6.4 1.2.7 1.7l-1.1 1.5a.9.9 0 0 0 .1 1.2l1.4 1.4c.3.3.9.4 1.2.1l1.5-1.1c.5.3 1.1.5 1.7.7l.3 1.8c.1.4.5.7.9.7h2c.4 0 .8-.3.9-.7l.3-1.8c.6-.2 1.2-.4 1.7-.7l1.5 1.1c.4.3.9.2 1.2-.1l1.4-1.4c.3-.3.4-.9.1-1.2l-1.1-1.5c.3-.5.5-1.1.7-1.7l1.8-.3c.4-.1.7-.5.7-.9v-2a.9.9 0 0 0-.7-.9z"/></svg>`;
+const REWIND_GEAR_OUTER_D = 'M20.9 10.8l-1.8-.3a7.2 7.2 0 0 0-.7-1.7l1.1-1.5a.9.9 0 0 0-.1-1.2l-1.4-1.4a.9.9 0 0 0-1.2-.1l-1.5 1.1a7.2 7.2 0 0 0-1.7-.7l-.3-1.8a.9.9 0 0 0-.9-.7h-2a.9.9 0 0 0-.9.7l-.3 1.8a7.2 7.2 0 0 0-1.7.7L6.2 4.6a.9.9 0 0 0-1.2.1L3.6 6.1a.9.9 0 0 0-.1 1.2l1.1 1.5a7.2 7.2 0 0 0-.7 1.7l-1.8.3a.9.9 0 0 0-.7.9v2c0 .4.3.8.7.9l1.8.3c.2.6.4 1.2.7 1.7l-1.1 1.5a.9.9 0 0 0 .1 1.2l1.4 1.4c.3.3.9.4 1.2.1l1.5-1.1c.5.3 1.1.5 1.7.7l.3 1.8c.1.4.5.7.9.7h2c.4 0 .8-.3.9-.7l.3-1.8c.6-.2 1.2-.4 1.7-.7l1.5 1.1c.4.3.9.2 1.2-.1l1.4-1.4c.3-.3.4-.9.1-1.2l-1.1-1.5c.3-.5.5-1.1.7-1.7l1.8-.3c.4-.1.7-.5.7-.9v-2a.9.9 0 0 0-.7-.9z';
+const REWIND_HANDS_CUTOUT_D = 'M12 10.8L16.3 8.3L17.3 10.1L12 13.2L7.9 10.8L8.9 9.0Z';
+
+export const SVG_REWIND_GEAR = `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="${REWIND_GEAR_OUTER_D} ${REWIND_HANDS_CUTOUT_D}"/></svg>`;
+
+// FB-035: Pure-line geometric Wuxing sigils (45° shared 米 skeleton)
+export const SVG_WUXING_EARTH = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4.4V19.2 M6 11.8H18 M4 19.2H20" fill="none" stroke="currentColor" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+
+export const SVG_WUXING_METAL = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.6 11.8L12 4.4L19.4 11.8 M7.6 14.8L12 19.2L16.4 14.8 M5.2 19.2H18.8" fill="none" stroke="currentColor" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+
+export const SVG_WUXING_WATER = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4.4V19.2 M6 11.8H12 M12 11.8L18 5.8 M12 11.8L6 17.8 M12 11.8L18 17.8" fill="none" stroke="currentColor" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+
+export const SVG_WUXING_WOOD = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4.4V19.2 M6 11.8H18 M12 11.8L6 17.8 M12 11.8L18 17.8" fill="none" stroke="currentColor" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+
+export const SVG_WUXING_FIRE = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4.4V11.8 M12 11.8L6 5.8 M12 11.8L18 5.8 M12 11.8L6 17.8 M12 11.8L18 17.8" fill="none" stroke="currentColor" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+
+export const WUXING_SVGS = Object.freeze([
+  SVG_WUXING_EARTH,
+  SVG_WUXING_METAL,
+  SVG_WUXING_WATER,
+  SVG_WUXING_WOOD,
+  SVG_WUXING_FIRE
+]);
 
 // Top HUD target & Boss HP icons (replacing 🎯 / 🩸)
 export const SVG_TARGET = `<svg class="ui-ico-inline" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5" fill="none" stroke="#ff6b6b" stroke-width="2.2"/><circle cx="12" cy="12" r="4.6" fill="none" stroke="#ffd8d8" stroke-width="1.8"/><circle cx="12" cy="12" r="2.1" fill="#ff5555"/><line x1="12" y1="1.6" x2="12" y2="5.1" stroke="#ffd8d8" stroke-width="1.8" stroke-linecap="round"/><line x1="12" y1="18.9" x2="12" y2="22.4" stroke="#ffd8d8" stroke-width="1.8" stroke-linecap="round"/><line x1="1.6" y1="12" x2="5.1" y2="12" stroke="#ffd8d8" stroke-width="1.8" stroke-linecap="round"/><line x1="18.9" y1="12" x2="22.4" y2="12" stroke="#ffd8d8" stroke-width="1.8" stroke-linecap="round"/></svg>`;

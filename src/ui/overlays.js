@@ -6,8 +6,9 @@
  * 4. Top-right ☰ menu with mute toggle + prototype Debug Panel & rolling hook log
  */
 import { BOSS_HAZARDS, MID_MODIFIERS } from '../rules/modifiers.js';
+import { TUNING } from '../rules/tuning.js';
 import { HAPTIC_SWITCH_ID } from './haptics.js';
-import { SVG_TARGET, SVG_BLOOD_DROP, SVG_CHECK_OK, SVG_WARN_TRI, SVG_FUSE_FLAME, SVG_TROPHY } from './icons.js';
+import { SVG_TARGET, SVG_BLOOD_DROP, SVG_CHECK_OK, SVG_WARN_TRI, SVG_FUSE_FLAME, SVG_TROPHY, WUXING_SVGS } from './icons.js';
 
 export function createOverlays({
   run,
@@ -462,11 +463,7 @@ export function createOverlays({
           <button class="dbg-btn" id="btnAddScore" type="button">分數 +500</button>
         </div>
         <div class="dbg-row">
-          <button class="dbg-btn" data-wuxing="0" type="button">⛰土+1</button>
-          <button class="dbg-btn" data-wuxing="1" type="button">🔩金+1</button>
-          <button class="dbg-btn" data-wuxing="2" type="button">💧水+1</button>
-          <button class="dbg-btn" data-wuxing="3" type="button">🍃木+1</button>
-          <button class="dbg-btn" data-wuxing="4" type="button">🔥火+1</button>
+          ${TUNING.WUXING_SLOTS.map((m, g) => `<button class="dbg-btn" data-wuxing="${g}" type="button"><span class="el-ico" style="color:${m.color};" aria-hidden="true">${WUXING_SVGS[g]}</span>${m.name}+1</button>`).join('')}
         </div>
         <div class="dbg-row">
           <button class="dbg-btn" data-base="lead" type="button">投料彈分+1</button>
