@@ -20,6 +20,7 @@
 | **FB-012** | 規則 / 物理 / 平衡 | 元素共鳴的熔爐範圍加成（現行 `RESONANCE_FURNACE_SCALE = 1.45`）太大；須防止熔爐放大時穿過周圍既有實牆。 | 待討論調降共鳴放大倍率，並設定熔爐放大總倍率上限（clamp），避免多重放大疊加後穿透弧形導引／承托隔板。 | `src/rules/tuning.js`<br>`src/rules/stage.js`<br>`src/engine/world.js`<br>`core_rules.md` | `[待確認]` |
 | **FB-018** | UI / 手感 / 震動 | **搖台回饋對齊（觸覺／視覺／物理強度）**（由原 `FB-013` 拆出）。 | 待 **`FB-037`** 力度測試定案並實機試玩後，細調對齊手機震動（觸覺）、鏡頭／機台位移幅度（視覺）與剛體傳遞速度（物理強度）三者之回饋曲線與手感一致性。 | `src/render/effects.js`<br>`src/ui/haptics.js`<br>`src/engine/world.js` | `[待確認]` |
 | **FB-035** | UI / 圖示 | 底部五行化合槽全面改為 Inline SVG 並微調 `逆時發條` 齒輪 Icon（SVG 造型細節待動工前確認）。 | 1. **底部五行化合槽全面改為 Inline SVG**：取代現行系統 Emoji（`⛰ 🔩 💧 🍃 🔥`），於 `src/ui/icons.js` 補齊 `土 / 金 / 水 / 木 / 火` 專屬向量圖示（剪影須與盤面四元素三角形燈、圓形金幣、齒輪逆時發條明確區隔），並同步補入 `docs/ui_layout.md` §2.2。<br>2. **微調 `逆時發條` (`rewind_spring`) Icon**：於現有銀色 8 齒小齒輪中央，**增加長短針鏤空造型**以強化時間回溯識別，同步更新 `src/ui/icons.js` 與 `docs/ui_layout.md` §2.2。 | `src/ui/icons.js`<br>`src/rules/tuning.js`<br>`src/ui/dock.js`<br>`src/ui/overlays.js`<br>`tools/layout-sandbox.html`<br>`docs/ui_layout.md` | `[待確認]` |
+| **FB-050** | 工具 / 卡牌共編 | 卡片共編器定案狀態新增唯讀 `[已實裝]` 與自動標記 `[已實裝 (經修改)]`；卡片 ID 統一由 Agent 設計管理（`tbd`／重複 ID 自動補齊修正）。 | 1. `tools/card-editor.html` 定案狀態（`status`）擴充 `implemented`（**已實裝**，編輯器不可由使用者手動設定，僅由 Agent 實裝完成後標註）與 `implemented_modified`（**已實裝 (經修改)**）：當使用者在共編器修改原屬「已實裝」的卡牌欄位並儲存時，自動將狀態標記為「已實裝 (經修改)」，供後續 Agent 檢查是否須同步更新實裝程式。<br>2. 卡片 ID 改由 Agent 統一命名與防重複管理；使用者於共編器暫填 `tbd` 時由 Agent 補上正式英文 ID（如首張《金彈》補為 `gold_bullet`）。 | `tools/card-editor.html`<br>`data/cards.json`<br>`README.md` | `[已排定]` |
 
 ---
 
@@ -39,6 +40,10 @@
 | **FB-043** | UI / 動態回饋 | 左上階段徽章（`#bsbPhase`）轉換時加入翻牌換字＋框體閃光（回 `P0` 與波次遞增除外；吃 `3×` 加速）。 | `status-bar.js` 與 `styles.css` 於 `P0→P1`、`P1→P2`、`P2→P3`、`P3→高級狂熱`、`→結算` 觸發 3D 翻牌＋色框閃光動畫，並透過 WAAPI `playbackRate` 同步 `3×` 加速。 | `[已實裝 v0.1.4]` |
 | **FB-044** | UI / 手勢修復 | 修復 `P1` 發射後狀態條與底部整合區長按說明卡被抽屜拖曳 capture 取消的 Bug。 | 移除 `icons.js` `bindLongPress()` 誤觸之 `pointerleave` 監聽並鎖定 `activePointerId`；`dock.js` `cancelActiveDrag()` 補 `releasePointerCapture()`；可拖曳區長按門檻統一調整為 `500ms`。 | `[已實裝 v0.1.4]` |
 | **FB-045** | 演出 / 時序修復 | 徹底消除大動態演出消失後之殘留暫停頓點。 | 將 `--banner-ms` 同步掛載至外層 `.stage-banner-wrap` 讓背板與橫幅 100% 同頻；改為 `linear`＋逐段關鍵影格曲線對齊 `84%` 解暫停；將 `P2`/`P3` 首球冷卻壓縮至 `0.08s`。補 Test 17。 | `[已實裝 v0.1.4]` |
+| **FB-046** | UI / 動畫修復 | 進關時底部貨幣符號誤重播跳動。 | `dock.js` 為 `.wallet-item`、`.el-inner`、`.gauge-inner`、`.bar-flash` 補上 `animationend` 清理並於階段切換時清除 `.wallet-pop`；`main.js` 改以 `cabinetSlider` `transitionend` 交棒並重算 `--toast-bottom`；`styles.css` 補齊 `.fixed-buy-wallet` `1px` 高度對齊。 | `[已實裝 v0.1.4]` |
+| **FB-047** | 經濟 / 演出 | 結算過關金幣獎勵延至點擊「前往下一關商店」時才入帳並跳動。 | 自 `stage.js` `enterSettle()` 移出 `run.gold += clearGold`（亦避免敗北消耗逆時發條時誤發），改於 `main.js` `onProceedNextShop` 切入商店後再入帳並觸發底部 `#fixedWalletGoldItem` 跳動與 `+N` 氣泡。 | `[已實裝 v0.1.4]` |
+| **FB-048** | UI / HUD 修復 | 分數／Boss 血量正向增加時不要露出白血尾影。 | `hud.js`／`styles.css` 僅於實際扣減期間顯示 `#hpDrainTrail`，正向增加或收斂完成時即時隱藏（`opacity: 0; width: 0%`），杜絕白條搶先露於 `#hpFill` 前端。 | `[已實裝 v0.1.4]` |
+| **FB-049** | 演出 / 音效 / 震動 | `P2`/`P3` 大獎槽落珠加入額外震動與音效回饋。 | `stage.js` 補傳 `isJackpot` 與 `baseSlotValue`；`P2`/`P3` 非歸零大獎槽落珠觸發 `effects.addJackpotEffect()` 畫面震動與金光波紋、`synth.jackpotHit()` 慶祝音效與 `haptics` 觸覺震動（高額獎 `50/100` 強度再升一階）。補 Test 18。 | `[已實裝 v0.1.4]` |
 
 ### 波次 3：實裝於 [`v0.1.3`](../CHANGELOG.md#v013--2026-12-24)（2026-12-24｜跨平台 SVG 圖示與爆爐口重構、全介面長按大卡、發射條避讓與熔爐／元素釘特效）
 

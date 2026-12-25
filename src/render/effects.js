@@ -137,6 +137,19 @@ export function createEffects({
     burstFlash = 0.45;
   }
 
+  function addJackpotEffect(x, y, isHighJackpot = false) {
+    const px = Math.max(24, Math.min(346, x ?? 184));
+    const py = Math.min(502, y ?? 496);
+    if (isHighJackpot) {
+      ripples.push({ x: px, y: py, r: 10, maxR: 74, color: '#ffe582', age: 0, duration: 0.48 });
+      ripples.push({ x: px, y: py, r: 6, maxR: 48, color: '#fff8de', age: 0, duration: 0.34 });
+      triggerShake(0.26, 4.0);
+    } else {
+      ripples.push({ x: px, y: py, r: 8, maxR: 46, color: '#f5c84c', age: 0, duration: 0.36 });
+      triggerShake(0.16, 2.2);
+    }
+  }
+
   /**
    * Unified 3-wave (max 2 jumps) slot score cascade per docs/motion_and_feedback.md §3 & §4.2:
    * - Removes '+' prefix; keeps '(combo)' only on Wave 1 for prototype debugging (FB-038).
@@ -838,6 +851,7 @@ export function createEffects({
     addFurnaceRipple,
     addElementPinBurst,
     addBurstEffect,
+    addJackpotEffect,
     addBossDamageSequence,
     addBossBeam,
     addNudgeShake,

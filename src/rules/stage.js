@@ -455,7 +455,6 @@ export function createStageController({ world, run, stageDef, hookBus, rng, onVi
 
     const actualCleared = failReasons.length === 0;
     const clearGold = TUNING.STAGE_CLEAR_GOLD[stageDef.type] ?? 5;
-    run.gold += clearGold;
 
     state.settlement = {
       stageCode: stageDef.code,
@@ -467,6 +466,7 @@ export function createStageController({ world, run, stageDef, hookBus, rng, onVi
       bossMaxHp: state.boss ? state.boss.maxHp : null,
       goldEarned: economy.state.goldEarned,
       clearGold,
+      rewardClaimed: false,
       currencyStonesGained: economy.state.currencyStonesGained,
       catalystHits: state.catalystFurnaceHits,
       feverWaves: state.wave,
@@ -674,6 +674,8 @@ export function createStageController({ world, run, stageDef, hookBus, rng, onVi
           finalCardMult: res.finalCardMult,
           scoreSign: res.scoreSign,
           triggeredCardSlots: [],
+          isJackpot: Boolean(half.isJackpot),
+          baseSlotValue: half.baseValue,
           isNullAlchemy: half.isNullAlchemy,
           isBurst: half.isBurst,
           highFever: state.highFever

@@ -199,6 +199,34 @@ export function createDockController({
   const fixedWalletStoneItem = document.getElementById('fixedWalletStoneItem');
   const fixedWalletRewindItem = document.getElementById('fixedWalletRewindItem');
 
+  const allWalletItems = [
+    walletGoldItem, walletStoneItem, walletRewindItem,
+    fixedWalletGoldItem, fixedWalletStoneItem, fixedWalletRewindItem
+  ].filter(Boolean);
+
+  // FB-046: Clean up pop/flash classes on animationend so display:none -> flex never replays stale animations
+  allWalletItems.forEach((el) => {
+    el.addEventListener('animationend', () => el.classList.remove('wallet-pop'));
+  });
+  rowElementsInner?.querySelectorAll('.el-counter').forEach((el) => {
+    el.addEventListener('animationend', (e) => {
+      if (e.target === el) el.classList.remove('bar-flash', 'bar-flash-gold', 'dock-pop');
+    });
+    const inner = el.querySelector('.el-inner');
+    inner?.addEventListener('animationend', () => inner.classList.remove('wallet-pop'));
+  });
+  [gaugePillLead, gaugePillStone, gaugePillCore, gaugePillMult].filter(Boolean).forEach((el) => {
+    el.addEventListener('animationend', (e) => {
+      if (e.target === el) el.classList.remove('bar-flash', 'bar-flash-gold');
+    });
+    const inner = el.querySelector('.gauge-inner');
+    inner?.addEventListener('animationend', () => inner.classList.remove('wallet-pop', 'gauge-pop-gold'));
+  });
+
+  function clearWalletPops() {
+    allWalletItems.forEach((el) => el.classList.remove('wallet-pop'));
+  }
+
   let prevWallet = { gold: run.gold, stone: run.redStoneCurrency, rewind: run.rewindSpring ?? 0 };
   const activeDeltaFloats = { gold: null, stone: null, rewind: null };
 
@@ -520,6 +548,7 @@ export function createDockController({
     update,
     syncWallet,
     resetWalletBaseline,
+    clearWalletPops,
     pulseWuxing,
     pulseGauge,
     pulseCardSlot,

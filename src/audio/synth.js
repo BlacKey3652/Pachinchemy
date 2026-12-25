@@ -276,6 +276,25 @@ export function createSynth() {
       noiseBurst({ duration: 0.25, gain: 0.18, cutoff: 950 });
       tone({ type: 'sawtooth', freq: 185, endFreq: 65, duration: 0.29, gain: 0.17 });
     },
+    jackpotHit(baseSlotValue = 15, isHighFever = false) {
+      if (baseSlotValue >= 50) {
+        // High jackpot (50 / 100): celebratory 5-note rising fanfare + warm bass punch
+        tone({ type: 'triangle', freq: 261.63, endFreq: 196, duration: 0.22, gain: 0.13, attack: 0.004 });
+        const notes = [523.25, 659.25, 783.99, 1046.5, 1318.5];
+        notes.forEach((f, i) => {
+          const mult = isHighFever ? 1.06 : 1;
+          tone({ type: 'triangle', freq: f * mult, duration: 0.22, gain: 0.125, delay: i * 0.048, attack: 0.002 });
+          tone({ type: 'sine', freq: f * 2 * mult, duration: 0.16, gain: 0.055, delay: i * 0.048 + 0.01, attack: 0.002 });
+        });
+      } else {
+        // Regular jackpot (15 / 20): crisp golden rising triad chime
+        const notes = isHighFever ? [880, 1108.73, 1318.5] : [783.99, 987.77, 1174.66];
+        notes.forEach((f, i) => {
+          tone({ type: 'triangle', freq: f, duration: 0.16, gain: 0.11, delay: i * 0.045, attack: 0.002 });
+          tone({ type: 'sine', freq: f * 2, duration: 0.1, gain: 0.045, delay: i * 0.045 + 0.01, attack: 0.002 });
+        });
+      }
+    },
     bossHit(tier = 1) {
       if (tier >= 3) {
         noiseBurst({ duration: 0.16, gain: 0.14, cutoff: 1450 });

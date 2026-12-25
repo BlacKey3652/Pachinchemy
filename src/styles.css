@@ -298,6 +298,7 @@ html.is-standalone {
   top: 0;
   bottom: 0;
   width: 0%;
+  opacity: 0;
   background: linear-gradient(90deg, #e2ddd4 0%, #ffffff 100%);
   box-shadow: inset -1px 0 4px rgba(255, 255, 255, 0.85);
   border-radius: 999px;
@@ -1417,7 +1418,7 @@ html.is-standalone {
   left: 0;
   right: 0;
   bottom: 0;
-  height: calc(var(--r4-h) + 10px + var(--safe-bottom-pad));
+  height: calc(var(--r4-h) + 11px + var(--safe-bottom-pad));
   padding: 4px var(--dock-pad) calc(5px + var(--safe-bottom-pad));
   background: #161310;
   border-top: 1px solid transparent;

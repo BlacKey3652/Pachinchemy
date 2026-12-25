@@ -674,6 +674,54 @@
       return `brackets=OK, hops=[W2,W3], gate=OK, p1Bar=OK, dropCd=0.08s`;
     });
 
+    // Test 18 (FB-047 + FB-049): Deferred clearGold claim & P2/P3 jackpot slot visual/audio/shake feedback
+    test('FB-047/049：結算過關金幣延後入帳、大獎槽事件標記與慶祝音效／畫面震動', () => {
+      const run = createRun({ seed: 1414 });
+      const startGold = run.gold;
+      const board = createBoard(CLASSIC_CABINET);
+      const world = new World(board, { seed: 1414 });
+      const hookBus = createHookBus(() => run.equippedCards, () => false);
+      const slotEvents = [];
+      const st = createStageController({
+        world, run, stageDef: run.stages[0], hookBus, rng: createRng(1414),
+        onVisualEvent: (ev) => {
+          if (ev.type === 'slotScore') slotEvents.push(ev);
+        }
+      });
+
+      // FB-047: Entering settle must NOT add clearGold to run.gold yet
+      st.debugJumpPhase('settle');
+      assert(run.gold === startGold, `結算當下不應立即加入 clearGold，預期 ${startGold}，實得 ${run.gold}`);
+      assert(st.state.settlement?.clearGold === TUNING.STAGE_CLEAR_GOLD.small, `settlement.clearGold 應記錄 ${TUNING.STAGE_CLEAR_GOLD.small}`);
+      assert(st.state.settlement?.rewardClaimed === false, 'settlement.rewardClaimed 應為 false');
+
+      // FB-049: Jackpot slot emits isJackpot & baseSlotValue in catalyst/fever; synth.jackpotHit & effects.addJackpotEffect work
+      const synth = createSynth();
+      assert(typeof synth.jackpotHit === 'function', 'synth 缺少 jackpotHit');
+      const fx = createEffects();
+      fx.addJackpotEffect(184, 496, true);
+      const off = fx.getShakeOffset();
+      assert(Number.isFinite(off.x) && Number.isFinite(off.y), '大獎震動偏移應有效');
+
+      // Verify slotScore payload carries isJackpot & baseSlotValue
+      const st2 = createStageController({
+        world: new World(board, { seed: 2424 }),
+        run: createRun({ seed: 2424 }),
+        stageDef: run.stages[0],
+        hookBus,
+        rng: createRng(2424),
+        onVisualEvent: (ev) => { if (ev.type === 'slotScore') slotEvents.push(ev); }
+      });
+      st2.debugJumpPhase('fever');
+      const jpGroup = st2.state.slots.jackpotGroup;
+      const jpBounds = board.slots.groupBounds[jpGroup];
+      st2.world.createBall('core', jpBounds.cx, board.slots.pocketTriggerY + 2, 0, 120, { base: 10, phase: 'field' });
+      st2.tick(1 / 60);
+      const jpEv = slotEvents.find((e) => e.phase === 'fever' && e.isJackpot === true);
+      assert(Boolean(jpEv) && jpEv.baseSlotValue >= 15, `大獎槽應發出 isJackpot=true 與 baseSlotValue>=15，實得 ${JSON.stringify(jpEv)}`);
+      return `clearGold延後=${st.state.settlement.clearGold}, jpBase=${jpEv.baseSlotValue}, jackpotHit=OK`;
+    });
+
     // Render report
     let passed = 0;
     for (const r of results) {

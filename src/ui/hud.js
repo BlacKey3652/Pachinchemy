@@ -68,6 +68,12 @@ export function createHudController({
     onRender: (txt) => { if (bossHpRemEl) bossHpRemEl.textContent = txt; }
   });
 
+  function hideDrainTrail() {
+    if (!hpDrainTrailEl) return;
+    hpDrainTrailEl.style.opacity = '0';
+    hpDrainTrailEl.style.width = '0%';
+  }
+
   function applyBarPercent(nextPct, immediateDrop = false) {
     const clamped = Math.max(0, Math.min(100, Number.isFinite(nextPct) ? nextPct : 0));
     const isDrop = clamped < barPct - 1e-4;
@@ -79,15 +85,20 @@ export function createHudController({
       hpFillEl.style.width = `${clamped.toFixed(3)}%`;
       void hpFillEl.offsetWidth;
       hpFillEl.classList.remove('no-transition');
-      if (hpDrainTrailEl) hpDrainTrailEl.style.width = `${trailPct.toFixed(3)}%`;
+      if (hpDrainTrailEl) {
+        hpDrainTrailEl.style.opacity = '1';
+        hpDrainTrailEl.style.width = `${trailPct.toFixed(3)}%`;
+      }
     } else if (isGain) {
-      // Positive increase (normal score gain or Boss heal): linear growth, trail follows with no white bar
-      trailPct = Math.max(trailPct, clamped);
+      // FB-048: Positive increase (score gain or Boss heal) must NEVER expose white trail ahead of #hpFill transition
       if (trailPct <= clamped + 0.05) {
         trailPct = clamped;
         drainDelay = 0;
+        hideDrainTrail();
+      } else if (hpDrainTrailEl) {
+        hpDrainTrailEl.style.opacity = '1';
+        hpDrainTrailEl.style.width = `${trailPct.toFixed(3)}%`;
       }
-      if (hpDrainTrailEl) hpDrainTrailEl.style.width = `${trailPct.toFixed(3)}%`;
       hpFillEl.style.width = `${clamped.toFixed(3)}%`;
     } else if (isDrop) {
       hpFillEl.style.width = `${clamped.toFixed(3)}%`;
@@ -102,7 +113,7 @@ export function createHudController({
     drainDelay = 0;
     hpFillEl.classList.add('no-transition');
     hpFillEl.style.width = `${clamped.toFixed(2)}%`;
-    if (hpDrainTrailEl) hpDrainTrailEl.style.width = `${clamped.toFixed(2)}%`;
+    hideDrainTrail();
     void hpFillEl.offsetWidth;
     hpFillEl.classList.remove('no-transition');
   }
@@ -436,8 +447,13 @@ export function createHudController({
         // Smooth ease-out drain (~0.36s feel)
         const rate = 1 - Math.exp(-dtSec * speedMult * 8.2);
         trailPct += (barPct - trailPct) * rate;
-        if (trailPct - barPct < 0.08) trailPct = barPct;
-        if (hpDrainTrailEl) hpDrainTrailEl.style.width = `${trailPct.toFixed(2)}%`;
+        if (trailPct - barPct < 0.08) {
+          trailPct = barPct;
+          hideDrainTrail();
+        } else if (hpDrainTrailEl) {
+          hpDrainTrailEl.style.opacity = '1';
+          hpDrainTrailEl.style.width = `${trailPct.toFixed(2)}%`;
+        }
       }
     }
   }

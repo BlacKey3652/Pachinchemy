@@ -178,12 +178,26 @@ const overlays = createOverlays({
     pausedByCutIn = Boolean(paused);
   },
   onProceedNextShop: () => {
+    const settle = stage?.state.settlement;
+    const pendingGold = (settle && !settle.rewardClaimed) ? (settle.clearGold || 0) : 0;
+    if (settle) settle.rewardClaimed = true;
+
     const hasMore = run.advanceToNextShop();
     if (!hasMore) {
+      if (pendingGold > 0) {
+        run.gold += pendingGold;
+        dock.syncWallet(true);
+      }
       overlays.showRunSummary(run.getSummary());
       return;
     }
     enterBuyPhase();
+    // FB-047: Award clearGold once shop & fixed wallet are visible so gold icon bounces + floats +N
+    if (pendingGold > 0) {
+      void document.getElementById('fixedWalletGoldItem')?.offsetWidth;
+      run.gold += pendingGold;
+      dock.syncWallet(true);
+    }
   },
   onRestartRun: (seed) => restartRun(seed),
   debugActions: {
@@ -490,6 +504,14 @@ function handleVisualEvent(ev) {
       } else {
         synth.slotScore(ev.score, ev.combo, ev.highFever);
       }
+      // FB-049: P2/P3 non-null jackpot slot triggers extra haptics, screen shake & celebratory chime
+      if (ev.isJackpot && !ev.isNullAlchemy && (ev.phase === 'catalyst' || ev.phase === 'fever')) {
+        const isHighJackpot = (ev.baseSlotValue || 0) >= 50;
+        effects.addJackpotEffect(ev.x, ev.y, isHighJackpot);
+        synth.jackpotHit(ev.baseSlotValue || 15, ev.highFever);
+        if (isHighJackpot) haptics.heavy();
+        else haptics.tap();
+      }
       break;
     }
     case 'phaseChange':
@@ -587,10 +609,23 @@ function enterBuyPhase() {
   isBoardModifyMode = false;
   overlays.clearBanners();
   fast3x = false;
+  dock.clearWalletPops();
   buildStageInstance();
   shopView.render(run.getCurrentStage());
   hud.setMapOpen(true);
   syncUI();
+}
+
+let walletPinCleanup = null;
+function releaseWalletPin() {
+  clearTimeout(walletPinTimer);
+  if (walletPinCleanup) {
+    walletPinCleanup();
+    walletPinCleanup = null;
+  }
+  dock.clearWalletPops();
+  phoneScreen.classList.remove('wallet-pinned');
+  dock.alignPocketsAndPlunger();
 }
 
 function enterPlayStage() {
@@ -603,13 +638,23 @@ function enterPlayStage() {
   launchControl.setFrozenPower(null);
   const wasBuyOpen = run.macroMode === 'buy' && drawerOpen;
 
-  // Pin the wallet cleanly at the bottom during Buy -> Play drawer slide so it never jumps/slides from above
+  // Pin the wallet cleanly at the bottom during Buy -> Play drawer slide; hand off on transitionend (FB-046)
   clearTimeout(walletPinTimer);
+  if (walletPinCleanup) {
+    walletPinCleanup();
+    walletPinCleanup = null;
+  }
+  dock.clearWalletPops();
   if (wasBuyOpen) {
     phoneScreen.classList.add('wallet-pinned');
-    walletPinTimer = setTimeout(() => {
-      phoneScreen.classList.remove('wallet-pinned');
-    }, 360);
+    const sliderEl = document.getElementById('cabinetSlider');
+    const onEnd = (e) => {
+      if (e.target !== sliderEl || e.propertyName !== 'transform') return;
+      releaseWalletPin();
+    };
+    sliderEl?.addEventListener('transitionend', onEnd);
+    walletPinCleanup = () => sliderEl?.removeEventListener('transitionend', onEnd);
+    walletPinTimer = setTimeout(releaseWalletPin, 420);
   } else {
     phoneScreen.classList.remove('wallet-pinned');
   }

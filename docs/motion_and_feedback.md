@@ -107,9 +107,9 @@ $$\text{fontPx} = \text{clamp}\Big(13 \times f(|\text{val}|) \times g(\text{wave
   4. **白條延遲消耗**：白條停頓 **`~0.32s`**（期間若有後續命中則刷新延遲並合併延伸為同一段總扣量白條），延遲結束後以 `~0.36s` `ease-out` 平滑縮短貼齊主條。
 - **一般／中關結算（相容禁忌賢者石扣分）**：
   - 採與 Boss 關相近之跳乘定格時間節奏後更新頂欄分數與進度條：
-  - **正分增長**：分數滾動增加＋進度條線性向右平滑增長（`#hpDrainTrail` 同步跟隨不露白條）。
+  - **正分增長**：分數滾動增加＋進度條線性向右平滑增長（`#hpDrainTrail` 維持隱藏，絕不搶先露於主條前端）。
   - **負分扣分（禁忌賢者石）**：於 Wave 3 反轉紫紅負分定格後，分數滾動下降＋進度條**直接打出白條（主金條立即縮短露出扣除段白條）→ 延遲縮短收尾**（無需飛光束）。
-- **Boss 關溢補回血（禁忌賢者石）**：維持原本正向線性增量邏輯（並視溢補結果擴展總血量上限），不露白條。
+- **Boss 關溢補回血（禁忌賢者石）**：維持原本正向線性增量邏輯（並視溢補結果擴展總血量上限），`#hpDrainTrail` 不露白條。
 
 ---
 
@@ -130,7 +130,7 @@ $$\text{fontPx} = \text{clamp}\Big(13 \times f(|\text{val}|) \times g(\text{wave
 ### 6.1 音效設計分層（WebAudio 合成 `src/audio/synth.js`）
 所有合成音經統一 `DynamicsCompressor`（`-10dB`, `4.5:1`）＋ `3.0×` 主增益輸出，確保手機喇叭清晰不破音：
 - **核心物理碰撞（高頻節流）**：`pinHit`（`24ms` 節流、依 X 座標微調金屬音高）、`ballHit`（`45ms` 節流）、`padHit`、`valveOpen`、`nudge`。
-- **爐心與計分回饋（高辨識度）**：`furnaceEnter`（低頻吸入主體＋柔和五度確認音）、`spawn`（三球種獨立吐球音）、`goldScore(combo)`（`987.77Hz` B5→E6 高頻兩段升階金幣音，取代金彈一般落袋音）、`slotScore(val, combo, highFever)`（依槽分與連擊遞升）、`elementLit`（四元素各自獨立音色）、`resonance`、`burstHit`、`bossHit(tier)`、`armorBreak`、`highFeverAwaken`、`stageClear`、`rewind`。
+- **爐心與計分回饋（高辨識度）**：`furnaceEnter`（低頻吸入主體＋柔和五度確認音）、`spawn`（三球種獨立吐球音）、`goldScore(combo)`（`987.77Hz` B5→E6 高頻兩段升階金幣音，取代金彈一般落袋音）、`slotScore(val, combo, highFever)`（依槽分與連擊遞升）、`jackpotHit(baseSlotValue, highFever)`（`P2`/`P3` 大獎槽 `15/20` 三和弦慶祝音與高額獎 `50/100` 五音升階號角，同步配對畫面震動＋金光波紋＋觸覺震動）、`elementLit`（四元素各自獨立音色）、`resonance`、`burstHit`、`bossHit(tier)`、`armorBreak`、`highFeverAwaken`、`stageClear`、`rewind`。
 - **介面操作與手感微響**：`tick`（拉桿每 `10%` 棘輪）、`plungerOverdriveTick`（超載固定頻率回饋）、`launch`、`cascadeHop`（Wave 2／Wave 3 節流升階輕脆跳乘音）、`mapTick`（地圖滑動顆粒感）、`cardOpen` / `cardClose` / `cardSwipe`（全版大卡開關與滑動）、`drawerCreak`（黃銅滑軌摩擦＋微細棘輪齒聲）。
 
 ### 6.2 觸覺震動分級規範（預留框架，待 `FB-018` 實機細調對齊）
