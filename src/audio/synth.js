@@ -153,19 +153,19 @@ export function createSynth() {
       lastPinAt = now;
       const v = Math.min(1, Math.max(0.18, impact / 380));
       const pos = Math.max(0, Math.min(1, x / 400));
-      const metal = 1420 + pos * 420;
-      const amp = 0.065 + Math.sqrt(v) * 0.085;
-      tone({ type: 'triangle', freq: metal * 1.07, endFreq: metal, duration: 0.058, gain: amp, attack: 0.0015 });
-      tone({ type: 'sine', freq: metal * 2.76, endFreq: metal * 2.68, duration: 0.04, gain: amp * 0.45, attack: 0.0015 });
+      const metal = 920 + pos * 260;
+      const amp = 0.032 + Math.sqrt(v) * 0.042;
+      tone({ type: 'sine', freq: metal * 1.05, endFreq: metal, duration: 0.052, gain: amp, attack: 0.0025 });
+      tone({ type: 'triangle', freq: metal * 1.95, endFreq: metal * 1.88, duration: 0.032, gain: amp * 0.28, attack: 0.0025 });
     },
     ballHit(impact = 140) {
       const now = performance.now();
       if (now - lastBallAt < 45) return;
       lastBallAt = now;
       const v = Math.min(1, Math.max(0.22, impact / 360));
-      const amp = 0.075 + v * 0.065;
-      tone({ type: 'triangle', freq: 2150 + v * 420, endFreq: 1550, duration: 0.044, gain: amp, attack: 0.0015 });
-      tone({ type: 'sine', freq: 3400, endFreq: 2600, duration: 0.024, gain: amp * 0.4, attack: 0.0015 });
+      const amp = 0.036 + v * 0.032;
+      tone({ type: 'sine', freq: 740 + v * 200, endFreq: 520, duration: 0.042, gain: amp, attack: 0.0025 });
+      tone({ type: 'triangle', freq: 1240 + v * 160, endFreq: 880, duration: 0.022, gain: amp * 0.3, attack: 0.0025 });
     },
     padHit() {
       tone({ type: 'sine', freq: 280, endFreq: 540, duration: 0.1, gain: 0.14 });
