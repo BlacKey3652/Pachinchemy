@@ -320,7 +320,6 @@ html.is-standalone {
 .hp-fill.boss {
   background: linear-gradient(90deg, #8e1e2d 0%, #d9384e 75%, #ff7a6b 100%);
   box-shadow: inset -2px 0 6px rgba(255, 225, 195, 0.65);
-  border-radius: 999px 3px 3px 999px;
 }
 .hp-track.boss-armored .hp-fill.boss {
   background: linear-gradient(90deg, #7a2335 0%, #ba3850 75%, #d6677a 100%);
@@ -1129,7 +1128,7 @@ html.is-standalone {
 .stage-icon-strip {
   position: absolute;
   left: 8px;
-  top: 72px;
+  top: 66px;
   z-index: 29;
   width: 44px;
   height: 40px;

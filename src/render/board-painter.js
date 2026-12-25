@@ -704,12 +704,21 @@ export function createBoardPainter(canvas, board) {
     const oy = cssH - BOARD_VIEW.h * scale - BOARD_VIEW.y * scale; // bottom-aligned xMidYMax!
 
     const shake = effects?.getShakeOffset?.() ?? { x: 0, y: 0 };
+    let chargeShakeX = 0;
+    let chargeShakeY = 0;
+    if (plunger?.pulling && plunger.power >= 75) {
+      const amp = plunger.power >= 95
+        ? 2.2
+        : 1.1 + ((plunger.power - 75) / 20) * 0.35;
+      chargeShakeX = (Math.random() - 0.5) * 2 * amp;
+      chargeShakeY = (Math.random() - 0.5) * 2 * amp * 0.65;
+    }
 
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, cssW, cssH);
 
     ctx.save();
-    ctx.translate(ox + shake.x, oy + shake.y);
+    ctx.translate(ox + shake.x + chargeShakeX, oy + shake.y + chargeShakeY);
     ctx.scale(scale, scale);
 
     ctx.drawImage(staticCanvas, 0, 0, logicalW, logicalH);
