@@ -8,6 +8,41 @@ import { createEmptySlots } from '../cards/registry.js';
 import { TUNING } from '../rules/tuning.js';
 import { getModifierByKey, pickBossHazard, pickMidModifier } from '../rules/modifiers.js';
 
+export const BACKPACK_SORT_MODES = Object.freeze(['kind', 'rarity', 'acquired']);
+const BP_KIND_ORDER = { card: 0, part: 1, potion: 2 };
+const BP_RARITY_ORDER = { LR: 0, UR: 1, SR: 2, R: 3, N: 4 };
+
+/**
+ * Pure 3-mode backpack sorter (FB-062):
+ * - 'kind' (default): card -> part -> potion, then rarity LR->N, then name
+ * - 'rarity': rarity LR->N, then kind, then name
+ * - 'acquired': newest acquiredSeq first (re-entering backpack refreshes acquiredSeq), then kind, then name
+ */
+export function sortBackpackCards(cards, mode = 'kind') {
+  if (!Array.isArray(cards)) return [];
+  return cards.slice().sort((a, b) => {
+    if (mode === 'acquired') {
+      const ad = (b.acquiredSeq || 0) - (a.acquiredSeq || 0);
+      if (ad !== 0) return ad;
+      const kd = (BP_KIND_ORDER[a.kind] ?? 9) - (BP_KIND_ORDER[b.kind] ?? 9);
+      if (kd !== 0) return kd;
+      return (a.name || '').localeCompare(b.name || '', 'zh-Hant');
+    }
+    if (mode === 'rarity') {
+      const rd = (BP_RARITY_ORDER[a.rarity] ?? 9) - (BP_RARITY_ORDER[b.rarity] ?? 9);
+      if (rd !== 0) return rd;
+      const kd = (BP_KIND_ORDER[a.kind] ?? 9) - (BP_KIND_ORDER[b.kind] ?? 9);
+      if (kd !== 0) return kd;
+      return (a.name || '').localeCompare(b.name || '', 'zh-Hant');
+    }
+    const kd = (BP_KIND_ORDER[a.kind] ?? 9) - (BP_KIND_ORDER[b.kind] ?? 9);
+    if (kd !== 0) return kd;
+    const rd = (BP_RARITY_ORDER[a.rarity] ?? 9) - (BP_RARITY_ORDER[b.rarity] ?? 9);
+    if (rd !== 0) return rd;
+    return (a.name || '').localeCompare(b.name || '', 'zh-Hant');
+  });
+}
+
 export function buildStages(rng, cabinet = CLASSIC_CABINET) {
   const stages = [];
   for (let i = 0; i < 15; i++) {
@@ -55,7 +90,11 @@ export function createRun(options = {}) {
     machineMultBonus: 0,
     equippedCards: createEmptySlots(cabinet.cardSlotCap ?? TUNING.CARD_SLOT_CAP),
     backpack: [],
+    alchemyInputs: [null, null],
+    alchemyOutput: null,
     uidCounter: 1,
+    acquiredSeqCounter: 0,
+    backpackSortMode: 'kind',
     shopOffers: [],
     shopPacks: [],
     shopGeneratedKey: null,
@@ -126,8 +165,22 @@ export function createRun(options = {}) {
       return TUNING.STAGE_RED_STONE_CAP;
     },
 
+    stampBackpackCard(cardInst) {
+      if (!cardInst) return;
+      this.acquiredSeqCounter = (this.acquiredSeqCounter || 0) + 1;
+      cardInst.acquiredSeq = this.acquiredSeqCounter;
+    },
+
+    cycleBackpackSortMode() {
+      const idx = BACKPACK_SORT_MODES.indexOf(this.backpackSortMode);
+      const next = BACKPACK_SORT_MODES[(idx + 1) % BACKPACK_SORT_MODES.length];
+      this.backpackSortMode = next;
+      return next;
+    },
+
     addCardToBackpack(cardInst) {
       if (!cardInst) return false;
+      this.stampBackpackCard(cardInst);
       this.backpack.push(cardInst);
       return true;
     },
@@ -147,7 +200,10 @@ export function createRun(options = {}) {
       this.backpack.splice(bpIdx, 1);
       const prev = this.equippedCards[targetSlotIdx];
       this.equippedCards[targetSlotIdx] = card;
-      if (prev) this.backpack.push(prev);
+      if (prev) {
+        this.stampBackpackCard(prev);
+        this.backpack.push(prev);
+      }
       return true;
     },
 
@@ -156,6 +212,7 @@ export function createRun(options = {}) {
       const card = this.equippedCards[slotIdx];
       if (!card) return false;
       this.equippedCards[slotIdx] = null;
+      this.stampBackpackCard(card);
       this.backpack.push(card);
       return true;
     },
@@ -187,6 +244,157 @@ export function createRun(options = {}) {
       return val;
     },
 
+    // ==================== FB-065: Interactive Card Alchemy Bench ====================
+    moveToAlchemyInput(fromSource, fromKey, targetAlchIdx) {
+      if (targetAlchIdx !== 0 && targetAlchIdx !== 1) return false;
+      const existing = this.alchemyInputs[targetAlchIdx];
+
+      if (fromSource === 'buy_backpack') {
+        const bpIdx = this.backpack.findIndex((c) => c.uid === fromKey);
+        if (bpIdx < 0) return false;
+        const card = this.backpack.splice(bpIdx, 1)[0];
+        this.alchemyInputs[targetAlchIdx] = card;
+        if (existing) {
+          this.stampBackpackCard(existing);
+          this.backpack.push(existing);
+        }
+        return true;
+      }
+
+      if (fromSource === 'equipped_slot') {
+        if (fromKey < 0 || fromKey >= this.cardSlotCap) return false;
+        const card = this.equippedCards[fromKey];
+        if (!card) return false;
+        this.alchemyInputs[targetAlchIdx] = card;
+        if (existing && existing.kind === 'card') {
+          this.equippedCards[fromKey] = existing;
+        } else {
+          this.equippedCards[fromKey] = null;
+          if (existing) {
+            this.stampBackpackCard(existing);
+            this.backpack.push(existing);
+          }
+        }
+        return true;
+      }
+
+      if (fromSource === 'alchemy_input') {
+        if (fromKey !== 0 && fromKey !== 1) return false;
+        if (fromKey === targetAlchIdx) return false;
+        this.alchemyInputs[targetAlchIdx] = this.alchemyInputs[fromKey];
+        this.alchemyInputs[fromKey] = existing;
+        return true;
+      }
+
+      return false;
+    },
+
+    moveFromAlchemyInputToBackpack(alchIdx) {
+      if (alchIdx !== 0 && alchIdx !== 1) return false;
+      const card = this.alchemyInputs[alchIdx];
+      if (!card) return false;
+      this.alchemyInputs[alchIdx] = null;
+      this.stampBackpackCard(card);
+      this.backpack.push(card);
+      return true;
+    },
+
+    moveFromAlchemyInputToSlot(alchIdx, targetSlotIdx) {
+      if (alchIdx !== 0 && alchIdx !== 1) return false;
+      if (targetSlotIdx < 0 || targetSlotIdx >= this.cardSlotCap) return false;
+      const card = this.alchemyInputs[alchIdx];
+      if (!card || card.kind !== 'card') return false;
+      const prev = this.equippedCards[targetSlotIdx];
+      this.equippedCards[targetSlotIdx] = card;
+      this.alchemyInputs[alchIdx] = prev || null;
+      return true;
+    },
+
+    claimAlchemyOutputToBackpack() {
+      const card = this.alchemyOutput;
+      if (!card) return null;
+      this.alchemyOutput = null;
+      this.stampBackpackCard(card);
+      this.backpack.push(card);
+      return card;
+    },
+
+    claimAlchemyOutputToSlot(targetSlotIdx) {
+      if (targetSlotIdx < 0 || targetSlotIdx >= this.cardSlotCap) return null;
+      const card = this.alchemyOutput;
+      if (!card || card.kind !== 'card') return null;
+      const prev = this.equippedCards[targetSlotIdx];
+      this.equippedCards[targetSlotIdx] = card;
+      this.alchemyOutput = null;
+      if (prev) {
+        this.stampBackpackCard(prev);
+        this.backpack.push(prev);
+      }
+      return { card, prev };
+    },
+
+    getAlchemyCard(source, key) {
+      if (source === 'alchemy_input') {
+        return (key === 0 || key === 1) ? this.alchemyInputs[key] : null;
+      }
+      if (source === 'alchemy_output') return this.alchemyOutput;
+      return null;
+    },
+
+    takeFromAlchemy(source, key) {
+      if (source === 'alchemy_input') {
+        if (key !== 0 && key !== 1) return null;
+        const card = this.alchemyInputs[key];
+        if (!card) return null;
+        this.alchemyInputs[key] = null;
+        return card;
+      }
+      if (source === 'alchemy_output') {
+        const card = this.alchemyOutput;
+        if (!card) return null;
+        this.alchemyOutput = null;
+        return card;
+      }
+      return null;
+    },
+
+    sellFromAlchemy(source, key) {
+      const card = this.takeFromAlchemy(source, key);
+      if (!card) return 0;
+      const val = card.sellValue ?? Math.floor((card.price || 0) * 0.5);
+      this.gold += val;
+      return val;
+    },
+
+    confirmAlchemy(catalog) {
+      if (!catalog || !this.alchemyInputs[0] || !this.alchemyInputs[1] || this.alchemyOutput) return null;
+      // Prototype test pipeline: consume any 2 inputs and output 1 reinforced_gear into take-only output slot 3
+      const out = catalog.createInstance('reinforced_gear', this.nextCardUid());
+      if (!out) return null;
+      this.alchemyInputs = [null, null];
+      this.alchemyOutput = out;
+      return out;
+    },
+
+    returnAlchemyCardsToBackpack() {
+      let returned = 0;
+      for (let i = 0; i < 2; i++) {
+        if (this.alchemyInputs[i]) {
+          this.stampBackpackCard(this.alchemyInputs[i]);
+          this.backpack.push(this.alchemyInputs[i]);
+          this.alchemyInputs[i] = null;
+          returned += 1;
+        }
+      }
+      if (this.alchemyOutput) {
+        this.stampBackpackCard(this.alchemyOutput);
+        this.backpack.push(this.alchemyOutput);
+        this.alchemyOutput = null;
+        returned += 1;
+      }
+      return returned;
+    },
+
     applyPotion(cardInst) {
       if (!cardInst || cardInst.kind !== 'potion') return -1;
       const g = cardInst.params?.targetGroup;
@@ -198,6 +406,7 @@ export function createRun(options = {}) {
 
     consumeRewindSpringForCurrentStage() {
       if (this.rewindSpring <= 0) return false;
+      this.returnAlchemyCardsToBackpack();
       this.rewindSpring -= 1;
       this.stageRetryCounts[this.currentStageIndex] = (this.stageRetryCounts[this.currentStageIndex] || 0) + 1;
       this.shopGenerationId += 1;
@@ -214,7 +423,9 @@ export function createRun(options = {}) {
     },
 
     exportSnapshot(boardPins = null) {
-      const serCard = (c) => (c ? { uid: c.uid, id: c.id, state: c.state ? { ...c.state } : {} } : null);
+      const serCard = (c) => (c
+        ? { uid: c.uid, id: c.id, state: c.state ? { ...c.state } : {}, acquiredSeq: c.acquiredSeq || 0 }
+        : null);
       return {
         seed: this.seed,
         currentStageIndex: this.currentStageIndex,
@@ -223,6 +434,8 @@ export function createRun(options = {}) {
         shopRerollCount: this.shopRerollCount,
         hazardRerollCount: this.hazardRerollCount,
         uidCounter: this.uidCounter,
+        acquiredSeqCounter: this.acquiredSeqCounter,
+        backpackSortMode: this.backpackSortMode,
         gold: this.gold,
         redStoneCurrency: this.redStoneCurrency,
         rewindSpring: this.rewindSpring,
@@ -231,6 +444,8 @@ export function createRun(options = {}) {
         machineMultBonus: this.machineMultBonus,
         equippedCards: this.equippedCards.map(serCard),
         backpack: this.backpack.map(serCard),
+        alchemyInputs: this.alchemyInputs.map(serCard),
+        alchemyOutput: serCard(this.alchemyOutput),
         boardPins: Array.isArray(boardPins) ? boardPins : null,
         stageModifierKeys: this.stages.map((s) => s.modifier?.key ?? null),
         history: this.history.map((h) => ({ ...h })),
@@ -256,6 +471,8 @@ export function createRun(options = {}) {
       this.shopRerollCount = snap.shopRerollCount | 0;
       this.hazardRerollCount = snap.hazardRerollCount | 0;
       this.uidCounter = Math.max(1, snap.uidCounter | 0);
+      this.acquiredSeqCounter = Math.max(0, snap.acquiredSeqCounter | 0);
+      this.backpackSortMode = BACKPACK_SORT_MODES.includes(snap.backpackSortMode) ? snap.backpackSortMode : 'kind';
       this.gold = Number.isFinite(snap.gold) ? snap.gold : TUNING.INITIAL_GOLD;
       this.redStoneCurrency = Number.isFinite(snap.redStoneCurrency) ? snap.redStoneCurrency : TUNING.INITIAL_RED_STONE_CURRENCY;
       this.rewindSpring = Number.isFinite(snap.rewindSpring) ? snap.rewindSpring : TUNING.INITIAL_REWIND_SPRING;
@@ -276,6 +493,12 @@ export function createRun(options = {}) {
       if (catalog && Array.isArray(snap.backpack)) {
         this.backpack = snap.backpack.map((raw) => catalog.deserializeInstance(raw)).filter(Boolean);
       }
+      if (catalog && Array.isArray(snap.alchemyInputs)) {
+        this.alchemyInputs = [0, 1].map((i) => (snap.alchemyInputs[i] ? catalog.deserializeInstance(snap.alchemyInputs[i]) : null));
+      } else {
+        this.alchemyInputs = [null, null];
+      }
+      this.alchemyOutput = (catalog && snap.alchemyOutput) ? catalog.deserializeInstance(snap.alchemyOutput) : null;
 
       this.history = Array.isArray(snap.history) ? snap.history.map((h) => ({ ...h })) : [];
       this.completed = Boolean(snap.completed);
@@ -300,6 +523,7 @@ export function createRun(options = {}) {
     },
 
     advanceToNextShop() {
+      this.returnAlchemyCardsToBackpack();
       if (this.currentStageIndex < this.stages.length - 1) {
         this.currentStageIndex += 1;
         this.shopGenerationId += 1;
@@ -319,6 +543,7 @@ export function createRun(options = {}) {
     },
 
     jumpToStage(stageIndex) {
+      this.returnAlchemyCardsToBackpack();
       const clamped = Math.max(0, Math.min(this.stages.length - 1, stageIndex | 0));
       this.currentStageIndex = clamped;
       this.shopGenerationId += 1;
@@ -358,7 +583,11 @@ export function createRun(options = {}) {
       this.machineMultBonus = 0;
       this.equippedCards = createEmptySlots(this.cardSlotCap);
       this.backpack = [];
+      this.alchemyInputs = [null, null];
+      this.alchemyOutput = null;
       this.uidCounter = 1;
+      this.acquiredSeqCounter = 0;
+      this.backpackSortMode = 'kind';
       this.shopOffers = [];
       this.shopPacks = [];
       this.shopGeneratedKey = null;

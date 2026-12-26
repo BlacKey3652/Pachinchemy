@@ -5,7 +5,7 @@ import { createBoard } from './engine/board.js';
 import { World } from './engine/world.js';
 import { CLASSIC_CABINET } from './cabinets/classic.js';
 import { createHookBus } from './cards/hooks.js';
-import { loadCardCatalog, getValidPinsForPart } from './cards/catalog.js';
+import { loadCardCatalog, getValidPinsForPart, getCardDynamicStat } from './cards/catalog.js';
 import { createStageController } from './rules/stage.js';
 import { createRun } from './run/run.js';
 import {
@@ -22,12 +22,12 @@ import { createEffects } from './render/effects.js';
 import { TUNING } from './rules/tuning.js';
 import { createHudController } from './ui/hud.js';
 import { createStatusBarController } from './ui/status-bar.js';
-import { createDockController } from './ui/dock.js';
+import { createDockController, formatMachineMult } from './ui/dock.js';
 import { createLaunchControl } from './ui/launch-control.js';
 import { createShopView } from './ui/shop-view.js';
 import { createOverlays } from './ui/overlays.js';
 import { createHaptics } from './ui/haptics.js';
-import { SVG_COIN, SVG_SAGE_GEM, SVG_REWIND_GEAR, WUXING_SVGS, bindLongPress } from './ui/icons.js';
+import { SVG_COIN, SVG_SAGE_GEM, SVG_REWIND_GEAR, WUXING_SVGS, UI_SVGS, bindLongPress, renderCardArtHtml } from './ui/icons.js';
 
 const phoneScreen = document.getElementById('phoneScreen');
 const phoneShell = document.getElementById('phoneShell');
@@ -227,6 +227,19 @@ const overlays = createOverlays({
       if (!inst) return;
       run.addCardToBackpack(inst);
       showToast(`已將《${inst.name}》加入背包`);
+      if (run.macroMode === 'buy') shopView.render(run.getCurrentStage());
+      else shopView.renderGameplayBackpack();
+      syncUI();
+    },
+    addAllCatalogCardsToBackpackCheat() {
+      let added = 0;
+      for (const def of catalog.all) {
+        const inst = catalog.createInstance(def.id, run.nextCardUid());
+        if (!inst) continue;
+        run.addCardToBackpack(inst);
+        added += 1;
+      }
+      showToast(`已追加全實裝卡（${added} 張）至背包`);
       if (run.macroMode === 'buy') shopView.render(run.getCurrentStage());
       else shopView.renderGameplayBackpack();
       syncUI();
@@ -517,12 +530,23 @@ function handleOpenCardInspect(meta) {
 
   const c = meta.card;
   if (!c) return;
-  const durBadge = c.duration ? `｜${c.duration === 'temporary' ? '臨時' : '永久'}` : '';
-  const sub = meta.source === 'shop_offer'
-    ? `售價 ${c.price} 金幣${durBadge}`
-    : (meta.source === 'buy_backpack' || meta.source === 'equipped_slot')
-      ? `售價 ${c.sellValue} 金幣${durBadge}`
-      : (c.isBullet ? '投料彈替換卡' : c.isFuse ? '防爆保險絲' : c.isScaling ? `已累積 +${Number(c.state?.multBonus || 0).toFixed(2)}` : '煉金卡');
+  const durLabel = c.duration ? (c.duration === 'temporary' ? '臨時' : '永久') : null;
+  const buildCardSub = () => {
+    const stat = getCardDynamicStat(c, { run, stage });
+    if (meta.source === 'shop_offer') {
+      return [stat?.subText, `售價 ${c.price} 金幣`, durLabel].filter(Boolean).join('|');
+    }
+    if (meta.source === 'buy_backpack' || meta.source === 'equipped_slot' || meta.source === 'alchemy_input' || meta.source === 'alchemy_output') {
+      return [stat?.subText, `售價 ${c.sellValue} 金幣`, durLabel].filter(Boolean).join('|');
+    }
+    if (stat) {
+      return [stat.subText, durLabel].filter(Boolean).join('|');
+    }
+    const fallback = c.isBullet ? '投料彈替換卡' : c.isFuse ? '防爆保險絲' : '煉金卡';
+    return [fallback, durLabel].filter(Boolean).join('|');
+  };
+  const hasLiveStat = Boolean(getCardDynamicStat(c, { run, stage }));
+  const sub = buildCardSub();
   const actions = [];
 
   if (meta.source === 'shop_offer') {
@@ -613,8 +637,9 @@ function handleOpenCardInspect(meta) {
     badge: `${c.rarity}・${c.catLabel}`,
     title: c.name,
     sub,
+    liveSubBuilder: hasLiveStat ? buildCardSub : null,
     desc: c.description,
-    artHtml: `<span>${c.icon || '🃏'}</span>`,
+    artHtml: renderCardArtHtml(c, 'large'),
     theme: c.kind === 'part' ? 'info' : c.kind === 'potion' ? 'currency' : 'ball',
     actions
   });
@@ -823,7 +848,82 @@ const shopView = createShopView({
     if (c) useConsumableCard(c, { fromTab: 'backpack', consumeFromBackpack: true });
   },
   onSellFromBackpack: sellCardFromBackpack,
-  onSellFromSlot: sellCardFromSlot
+  onSellFromSlot: sellCardFromSlot,
+  onMoveToAlchemyInput: (fromSource, fromKey, targetIdx) => {
+    if (!run.moveToAlchemyInput(fromSource, fromKey, targetIdx)) return;
+    if (fromSource === 'equipped_slot') stage?.refreshP0Cards?.();
+    haptics.tap();
+    shopView.render(run.getCurrentStage());
+    syncUI();
+  },
+  onMoveFromAlchemyToBackpack: (alchIdx) => {
+    if (!run.moveFromAlchemyInputToBackpack(alchIdx)) return;
+    haptics.tap();
+    shopView.render(run.getCurrentStage());
+    syncUI();
+  },
+  onMoveFromAlchemyToSlot: (alchIdx, slotIdx) => {
+    if (!run.moveFromAlchemyInputToSlot(alchIdx, slotIdx)) return;
+    stage?.refreshP0Cards?.();
+    haptics.tap();
+    shopView.render(run.getCurrentStage());
+    syncUI();
+  },
+  onClaimAlchemyOutputToBackpack: () => {
+    const c = run.claimAlchemyOutputToBackpack();
+    if (!c) return;
+    haptics.tap();
+    shopView.render(run.getCurrentStage());
+    syncUI();
+  },
+  onClaimAlchemyOutputToSlot: (slotIdx) => {
+    const res = run.claimAlchemyOutputToSlot(slotIdx);
+    if (!res) return;
+    stage?.refreshP0Cards?.();
+    haptics.tap();
+    shopView.render(run.getCurrentStage());
+    syncUI();
+  },
+  onUseFromAlchemy: (source, key) => {
+    const card = run.getAlchemyCard(source, key);
+    if (!card) return;
+    if (card.kind === 'part' && !getValidPinsForPart(card.id, board.pins).length) {
+      showToast('檯面上目前無合法目標釘！');
+      return;
+    }
+    const taken = run.takeFromAlchemy(source, key);
+    if (!taken) return;
+    useConsumableCard(taken, { fromTab: 'backpack', consumeFromBackpack: false });
+  },
+  onSellFromAlchemy: (source, key) => {
+    const earned = run.sellFromAlchemy(source, key);
+    if (earned > 0) {
+      synth.goldScore(1);
+      showToast(`賣出 +${earned} 金幣`);
+      shopView.render(run.getCurrentStage());
+      syncUI();
+    }
+  },
+  onConfirmAlchemy: () => {
+    const out = run.confirmAlchemy(catalog);
+    if (!out) return;
+    synth.cardOpen();
+    haptics.tap();
+    shopView.render(run.getCurrentStage());
+    shopView.playAlchemyOutputPop();
+    syncUI();
+    showToast(`鍊成產出《${out.name}》`);
+  },
+  onOpenRecipeBook: () => {
+    overlays.openInfoInspect({
+      badge: '鍊成配方書（原型示意）',
+      title: '卡牌鍊成配方',
+      sub: '兩張素材 | 產出成品',
+      desc: '將任意兩張素材拖入左側兩格素材槽並點擊「鍊成」，即可進行卡牌鍊成。\n\n※ 原型測試階段固定產出《強化齒輪》，正式多階精煉與專屬配方將於後續版本開放。',
+      artHtml: `<span class="inspect-svg" style="color:#f5c84c;">${UI_SVGS.book}</span>`,
+      theme: 'info'
+    });
+  }
 });
 
 const launchControl = createLaunchControl({
@@ -970,8 +1070,11 @@ function handleVisualEvent(ev) {
       });
       break;
     case 'elementArrayBoost':
+      dock.syncMachineMult(stage?.params.machineMult ?? TUNING.MACHINE_MULT);
+      dock.syncCardDynamicBadge(ev.slotIndex, run.equippedCards[ev.slotIndex], ev.delta ?? 0.01);
       dock.pulseCardSlot(ev.slotIndex);
       dock.pulseGauge('mult', ev.delta ?? 0.01);
+      overlays.refreshLiveInspect();
       break;
     case 'splitArrayTrigger':
       synth.highFeverAwaken();
@@ -1244,6 +1347,7 @@ function enterPlayStage() {
     phoneScreen.classList.remove('wallet-pinned');
   }
 
+  run.returnAlchemyCardsToBackpack();
   run.macroMode = 'play';
   drawerOpen = false;
   pausedByDrawer = false;
@@ -1436,7 +1540,6 @@ function buildFeedBallSlides() {
 }
 
 function buildSlotAndMultSlides() {
-  const m = stage?.params.machineMult ?? TUNING.MACHINE_MULT;
   const slots = TUNING.WUXING_SLOTS.map((meta, g) => ({
     badge: '五行化合槽',
     title: `${meta.name}化合槽`,
@@ -1445,12 +1548,15 @@ function buildSlotAndMultSlides() {
     artHtml: `<span class="inspect-svg" style="color:${meta.color};">${WUXING_SVGS[g]}</span>`,
     theme: 'info'
   }));
+  const readMultStr = () => formatMachineMult(stage?.params.machineMult ?? TUNING.MACHINE_MULT);
   slots.push({
     badge: '基礎倍率',
     title: '機台基礎倍率',
-    sub: `當前倍率 ×${Number(m).toFixed(1)}`,
+    sub: `當前倍率 ${readMultStr()}`,
+    liveSubBuilder: () => `當前倍率 ${readMultStr()}`,
     desc: '每顆彈珠落入底部化合槽結算當下即時讀取並乘入分數，受煉金卡效果即時增減。',
-    artHtml: `<span style="font-size:32px;font-weight:900;color:#f5c84c;">×${Number(m).toFixed(1)}</span>`,
+    artHtml: `<span style="font-size:32px;font-weight:900;color:#f5c84c;">${readMultStr()}</span>`,
+    liveArtBuilder: () => `<span style="font-size:32px;font-weight:900;color:#f5c84c;">${readMultStr()}</span>`,
     theme: 'currency'
   });
   return slots;

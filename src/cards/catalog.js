@@ -57,6 +57,28 @@ const WAVE1_SET = new Set(WAVE1_CARD_IDS);
 
 const MODIFY_CATS = new Set(['hardware', 'fuse', 'bullet']);
 
+/**
+ * Shared dynamic-stat accessor for numeric/scaling cards (FB-059 / FB-060).
+ * Always returns a live stat descriptor (including 0 values like `+0.00`) so small card badges
+ * and large inspection segmented sub-bars stay consistent across all scaling/numeric cards.
+ */
+export function getCardDynamicStat(card, ctx = null) {
+  if (!card) return null;
+  if (card.id === 'element_array') {
+    const val = Number(card.state?.multBonus || 0);
+    const formatted = `+${val.toFixed(2)}`;
+    return {
+      key: 'multBonus',
+      label: '目前倍率',
+      value: val,
+      badgeText: formatted,
+      subText: `目前倍率 ${formatted}`
+    };
+  }
+  void ctx;
+  return null;
+}
+
 export function getActiveFeedBulletCard(equippedCards, sealedSlotIndex = -1) {
   if (!Array.isArray(equippedCards)) return null;
   let active = null;
@@ -174,7 +196,12 @@ export async function loadCardCatalog(jsonUrl = null) {
     potion: all.filter((d) => d.kind === 'potion')
   };
 
-  function createInstance(id, uid = `c-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`, savedState = null) {
+  function createInstance(
+    id,
+    uid = `c-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    savedState = null,
+    acquiredSeq = 0
+  ) {
     const def = byId.get(id);
     if (!def) return null;
     const defaultState = id === 'element_array' ? { multBonus: 0 } : {};
@@ -195,7 +222,8 @@ export async function loadCardCatalog(jsonUrl = null) {
       isScaling: def.isScaling,
       params: def.params ? structuredClone(def.params) : {},
       description: def.description,
-      state: savedState ? { ...defaultState, ...savedState } : { ...defaultState }
+      state: savedState ? { ...defaultState, ...savedState } : { ...defaultState },
+      acquiredSeq: Number.isFinite(acquiredSeq) ? acquiredSeq : 0
     };
   }
 
@@ -204,13 +232,14 @@ export async function loadCardCatalog(jsonUrl = null) {
     return {
       uid: inst.uid,
       id: inst.id,
-      state: inst.state ? { ...inst.state } : {}
+      state: inst.state ? { ...inst.state } : {},
+      acquiredSeq: inst.acquiredSeq || 0
     };
   }
 
   function deserializeInstance(raw) {
     if (!raw || !raw.id) return null;
-    return createInstance(raw.id, raw.uid, raw.state || null);
+    return createInstance(raw.id, raw.uid, raw.state || null, raw.acquiredSeq || 0);
   }
 
   return {

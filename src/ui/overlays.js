@@ -7,8 +7,9 @@
  */
 import { BOSS_HAZARDS, MID_MODIFIERS } from '../rules/modifiers.js';
 import { TUNING } from '../rules/tuning.js';
+import { getCardDynamicStat } from '../cards/catalog.js';
 import { HAPTIC_SWITCH_ID } from './haptics.js';
-import { SVG_TARGET, SVG_BLOOD_DROP, SVG_CHECK_OK, SVG_WARN_TRI, SVG_FUSE_FLAME, SVG_TROPHY, WUXING_SVGS, bindLongPress } from './icons.js';
+import { SVG_TARGET, SVG_BLOOD_DROP, SVG_CHECK_OK, SVG_WARN_TRI, SVG_FUSE_FLAME, SVG_TROPHY, WUXING_SVGS, bindLongPress, renderCardArtHtml } from './icons.js';
 
 export function createOverlays({
   run,
@@ -259,18 +260,19 @@ export function createOverlays({
     openMenu();
   });
 
-  function renderSlideHtml(s, idx, showSwipeHint) {
+  function formatInspectSubHtml(sub) {
+    return sub
+      ? String(sub).replace(/\s*[｜|]\s*/g, '<span class="sub-sep">|</span>')
+      : '';
+  }
+
+  function renderSlideHtml(s, idx) {
     const theme = s.theme || 'info';
     const artBlock = s.hideArt ? '' : `<div class="inspect-art">${s.artHtml ?? ''}</div>`;
     const bodyBlock = s.bodyHtml
       ? s.bodyHtml
       : `<div class="inspect-desc">${s.desc || ''}</div>`;
-    const hint = s.actions?.length
-      ? ''
-      : (showSwipeHint ? '左右滑動切換同組・點擊關閉' : '點擊任意處關閉');
-    const subHtml = s.sub
-      ? String(s.sub).replace(/\s*[｜|]\s*/g, '<span class="sub-sep">|</span>')
-      : '';
+    const subHtml = formatInspectSubHtml(s.sub);
     const actionsHtml = s.actions?.length
       ? `<div class="inspect-actions">${s.actions.map((a, i) => `<button type="button" class="inspect-act-btn ${a.cls || ''}" data-act-idx="${i}" ${a.disabled ? 'disabled' : ''}>${a.label}</button>`).join('')}</div>`
       : '';
@@ -283,10 +285,39 @@ export function createOverlays({
           ${subHtml ? `<div class="inspect-sub">${subHtml}</div>` : ''}
           ${bodyBlock}
           ${actionsHtml}
-          ${hint ? `<div class="inspect-hint">${hint}</div>` : ''}
         </div>
       </div>
     `;
+  }
+
+  function refreshLiveInspect() {
+    if (!inspectBackdrop.classList.contains('show') || !cSlides.length || !inspectTrack) return;
+    cSlides.forEach((s, idx) => {
+      if (typeof s.liveSubBuilder !== 'function' && typeof s.liveArtBuilder !== 'function') return;
+      const slideEl = inspectTrack.querySelector(`.inspect-slide[data-idx="${idx}"]`);
+      if (!slideEl) return;
+      if (typeof s.liveSubBuilder === 'function') {
+        const nextSub = s.liveSubBuilder();
+        if (nextSub !== s.sub) {
+          s.sub = nextSub;
+          const subEl = slideEl.querySelector('.inspect-sub');
+          if (subEl) {
+            subEl.innerHTML = formatInspectSubHtml(nextSub);
+            subEl.classList.remove('live-pop');
+            void subEl.offsetWidth;
+            subEl.classList.add('live-pop');
+          }
+        }
+      }
+      if (typeof s.liveArtBuilder === 'function') {
+        const nextArt = s.liveArtBuilder();
+        if (nextArt !== s.artHtml) {
+          s.artHtml = nextArt;
+          const artEl = slideEl.querySelector('.inspect-art');
+          if (artEl) artEl.innerHTML = nextArt;
+        }
+      }
+    });
   }
 
   function openInspectCarousel(slides, initialIndex = 0) {
@@ -406,11 +437,16 @@ export function createOverlays({
     if (showRewards) {
       const rowEl = settleCard.querySelector('#settleRewardRow');
       rewardChoices.forEach((c, idx) => {
+        const stat = getCardDynamicStat(c);
+        const badgeHtml = stat
+          ? `<span class="sc-scale-badge"><span class="sc-scale-val">${stat.badgeText}</span></span>`
+          : '';
         const el = document.createElement('div');
         el.className = `shop-card r-${c.rarity} settle-reward-card`;
         el.innerHTML = `
           <span class="sc-cat-dot ${c.catGroup === 'array' ? 'array' : ''}"></span>
-          <span class="shop-ico">${c.icon || '🃏'}</span>
+          ${badgeHtml}
+          <span class="shop-ico">${renderCardArtHtml(c, 'card')}</span>
           <span class="shop-name">${c.name}</span>
         `;
         el.addEventListener('click', () => {
@@ -421,14 +457,18 @@ export function createOverlays({
         });
         bindLongPress(el, {
           delayMs: 500,
-          onTrigger: () => openInfoInspect({
-            badge: `${c.rarity}・${c.catLabel || '煉金卡'}`,
-            title: c.name,
-            sub: c.isBullet ? '投料彈替換卡' : c.isFuse ? '防爆保險絲' : c.isScaling ? '成長型卡牌' : '卡槽煉金卡',
-            desc: c.description,
-            artHtml: `<span>${c.icon || '🃏'}</span>`,
-            theme: 'info'
-          })
+          onTrigger: () => {
+            const curStat = getCardDynamicStat(c);
+            const fallbackSub = c.isBullet ? '投料彈替換卡' : c.isFuse ? '防爆保險絲' : '卡槽煉金卡';
+            openInfoInspect({
+              badge: `${c.rarity}・${c.catLabel || '煉金卡'}`,
+              title: c.name,
+              sub: curStat ? curStat.subText : fallbackSub,
+              desc: c.description,
+              artHtml: renderCardArtHtml(c, 'large'),
+              theme: 'info'
+            });
+          }
         });
         rowEl.appendChild(el);
       });
@@ -533,6 +573,9 @@ export function createOverlays({
             <select class="dbg-select" id="dbgCardSelect">${cardCheatOptions}</select>
             <button class="dbg-btn active" id="btnDbgAddCard" type="button">＋ 加入背包</button>
           </div>
+          <div class="dbg-row">
+            <button class="dbg-btn" id="btnDbgAddAllCards" type="button">＋ 全實裝卡各 1 張（${catalogCards.length} 張）</button>
+          </div>
         </div>
 
         <div class="dbg-section">
@@ -631,6 +674,9 @@ export function createOverlays({
     menuCard.querySelector('#btnDbgAddCard')?.addEventListener('click', () => {
       const sel = menuCard.querySelector('#dbgCardSelect');
       if (sel?.value) debugActions.addCardToBackpackCheat?.(sel.value);
+    });
+    menuCard.querySelector('#btnDbgAddAllCards')?.addEventListener('click', () => {
+      debugActions.addAllCatalogCardsToBackpackCheat?.();
     });
     menuCard.querySelector('#btnRetryStage')?.addEventListener('click', () => {
       closeMenu();
@@ -737,6 +783,7 @@ export function createOverlays({
   return {
     openInspectCarousel,
     openInfoInspect,
+    refreshLiveInspect,
     openConfirmModal,
     openStageInspect,
     showSettlement,

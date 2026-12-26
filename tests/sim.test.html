@@ -52,10 +52,10 @@
     import { generateStageSlots, rollJackpotValue } from '../src/rules/fever.js';
     import { createStageController } from '../src/rules/stage.js';
     import { evaluateElementInteraction } from '../src/rules/element_interactions.js';
-    import { createRun } from '../src/run/run.js';
-    import { loadCardCatalog, WAVE1_CARD_IDS, getValidPinsForPart } from '../src/cards/catalog.js';
+    import { createRun, sortBackpackCards } from '../src/run/run.js';
+    import { loadCardCatalog, WAVE1_CARD_IDS, getValidPinsForPart, getCardDynamicStat } from '../src/cards/catalog.js';
     import { getShopRerollCost, getHazardRerollCost, generateShopOffers, generatePackChoices, generateSettlementRewards } from '../src/run/shop.js';
-    import { SVG_COIN, SVG_SAGE_GEM, SVG_REWIND_GEAR, SVG_TARGET, SVG_BLOOD_DROP, WUXING_SVGS } from '../src/ui/icons.js';
+    import { SVG_COIN, SVG_SAGE_GEM, SVG_REWIND_GEAR, SVG_TARGET, SVG_BLOOD_DROP, WUXING_SVGS, renderCardArtHtml } from '../src/ui/icons.js';
     import { createEffects, computeScoreFontPx, formatScoreText } from '../src/render/effects.js';
     import { createSynth } from '../src/audio/synth.js';
     import { createNumberRoller } from '../src/ui/number-roller.js';
@@ -738,7 +738,7 @@
 
     // Test 19: Wave-1 20-card catalog & APP_VERSION
     test('v0.1.5 / FB-051/052：20 張第一波卡牌載入、定價/回收價與四碼版本號', () => {
-      assert(TUNING.APP_VERSION === 'v0.1.5.1' && /^v0\.1\.5\.\d+$/.test(TUNING.APP_VERSION), `APP_VERSION 應為 v0.1.5.1，實得 ${TUNING.APP_VERSION}`);
+      assert(TUNING.APP_VERSION === 'v0.1.5.2' && /^v0\.1\.5\.\d+$/.test(TUNING.APP_VERSION), `APP_VERSION 應為 v0.1.5.2，實得 ${TUNING.APP_VERSION}`);
       assert(WAVE1_CARD_IDS.length === 20, `預期 20 張第一波卡牌，實得 ${WAVE1_CARD_IDS.length}`);
       assert(catalog.all.length === 20, `catalog.all 應載入 20 張，實得 ${catalog.all.length}`);
       assert(catalog.byKind.card.length === 9, `卡槽煉金卡應有 9 張，實得 ${catalog.byKind.card.length}`);
@@ -911,6 +911,149 @@
       assert(run.shopOffers.length === 0 && run.shopPacks.length === 0 && run.shopGeneratedKey === null, '逆時發條重試應清空舊貨架');
       assert(run.shopRerollCount === 0 && run.hazardRerollCount === 0, '逆時發條重試應重置刷新計數器');
       return `advanceCleared=OK, rewindCleared=OK, rerollReset=0`;
+    });
+
+    // Test 26: Multi element_array boost, getCardDynamicStat (0 & live), single unequip deduction & aligned card art (FB-059/060/063)
+    test('v0.1.5.2 / FB-059/060/063：複數元素鍊成陣共鳴即時累計、單張卸下獨立扣除、數值介面與對齊圖示', () => {
+      const run = createRun({ seed: 5960 });
+      const ea1 = catalog.createInstance('element_array', 'ea-a');
+      const ea2 = catalog.createInstance('element_array', 'ea-b');
+      assert(getCardDynamicStat(ea1)?.badgeText === '+0.00', '初始 0 值應回傳 +0.00 徽章文字');
+      assert(getCardDynamicStat(ea1)?.subText === '目前倍率 +0.00', '大卡動態副標應為 目前倍率 +0.00');
+      run.equippedCards[0] = ea1;
+      run.equippedCards[1] = ea2;
+      const board = createBoard(CLASSIC_CABINET);
+      const world = new World(board, { seed: 5960 });
+      let st = null;
+      const boostEvents = [];
+      const hookBus = createHookBus(() => run.equippedCards, (i) => st?.isSlotSealed(i) ?? false);
+      st = createStageController({
+        world,
+        run,
+        stageDef: run.stages[0],
+        hookBus,
+        rng: createRng(5960),
+        onVisualEvent: (ev) => { if (ev.type === 'elementArrayBoost') boostEvents.push(ev); }
+      });
+      // Activate 3 elements first, then collide 4th element pin through world physics to fire resonance
+      st.elements.activate('fire', 1, true, () => {});
+      st.elements.activate('water', 1, true, () => {});
+      st.elements.activate('air', 1, true, () => {});
+      const earthPin = board.pins.find((p) => p.element === 'earth');
+      st.startLaunch(0.5);
+      world.createBall('lead', earthPin.x, earthPin.y - earthPin.r - 4.8, 0, 140, { base: 1, phase: 'field' });
+      for (let i = 0; i < 12; i++) st.tick(1 / 60);
+
+      assert(boostEvents.length === 2, `2 張元素鍊成陣應各自發出 boost 事件，實得 ${boostEvents.length}`);
+      assert(ea1.state.multBonus === 0.01 && ea2.state.multBonus === 0.01, `兩張應各自 +0.01，實得 ${ea1.state.multBonus}/${ea2.state.multBonus}`);
+      assert(st.params.machineMult === 1.02, `機台倍率應即時為 1.02，實得 ${st.params.machineMult}`);
+      assert(getCardDynamicStat(ea1)?.badgeText === '+0.01', '觸發後 getCardDynamicStat 應即時為 +0.01');
+
+      // Unequipping ea1 deducts only ea1 (+0.01) while keeping ea2 (+0.01) and retaining ea1 state
+      ea1.state.multBonus = 0.03;
+      st.debugJumpPhase('ready');
+      st.refreshP0Cards();
+      assert(st.params.machineMult === 1.04, `重新整理後雙卡倍率應為 1.04，實得 ${st.params.machineMult}`);
+      run.unequipSlot(0);
+      st.refreshP0Cards();
+      assert(st.params.machineMult === 1.01, `卸下單張後應只剩 ea2 的 1.01，實得 ${st.params.machineMult}`);
+      assert(ea1.state.multBonus === 0.03, '卸下至背包的 ea1 應完整保留 +0.03');
+
+      // Aligned card art rendering checks (FB-063)
+      assert(renderCardArtHtml(catalog.createInstance('gold_bullet')).includes('orb-gold'), '金彈應使用 orb-gold');
+      assert(renderCardArtHtml(catalog.createInstance('heavy_lead')).includes('orb-heavy-lead'), '重鉛彈應使用 orb-heavy-lead');
+      assert(renderCardArtHtml(catalog.createInstance('forbidden_stone')).includes('orb-forbidden'), '禁忌賢者石應使用 orb-forbidden');
+      assert(renderCardArtHtml(catalog.createInstance('potion_fire')).includes('card-art-potion'), '火之藥水應使用藥水瓶＋五行 SVG');
+      assert(renderCardArtHtml(catalog.createInstance('reinforced_gear')).includes('art-gear'), '強化齒輪應使用齒輪 SVG');
+      return `multiBoost=1.02, singleUnequip=1.01, artAligned=OK`;
+    });
+
+    // Test 27: 3-mode backpack sort & re-enter acquisition refresh + snapshot persistence (FB-062)
+    test('v0.1.5.2 / FB-062：背包 3 模排序（品類／稀有度／入手）、移出再移入刷新序號與快照保存', () => {
+      const run = createRun({ seed: 6262 });
+      const cPotion = catalog.createInstance('potion_earth', run.nextCardUid()); // N potion
+      const cPart = catalog.createInstance('reinforced_gear', run.nextCardUid()); // SR part
+      const cCardN = catalog.createInstance('fuse', run.nextCardUid()); // N card
+      const cCardSR = catalog.createInstance('forbidden_stone', run.nextCardUid()); // SR card
+      run.addCardToBackpack(cPotion);  // seq 1
+      run.addCardToBackpack(cPart);    // seq 2
+      run.addCardToBackpack(cCardN);   // seq 3
+      run.addCardToBackpack(cCardSR);  // seq 4
+
+      assert(run.backpackSortMode === 'kind', '預設應為 kind');
+      const byKind = sortBackpackCards(run.backpack, 'kind').map((c) => c.id);
+      assert(byKind[0] === 'forbidden_stone' && byKind[1] === 'fuse' && byKind[2] === 'reinforced_gear' && byKind[3] === 'potion_earth', `品類排序不符：${byKind.join(',')}`);
+
+      assert(run.cycleBackpackSortMode() === 'rarity', '循環 1 應為 rarity');
+      const byRarity = sortBackpackCards(run.backpack, 'rarity').map((c) => c.id);
+      assert(byRarity[0] === 'forbidden_stone' && byRarity[1] === 'reinforced_gear', `稀有度排序 SR 應優先：${byRarity.join(',')}`);
+
+      assert(run.cycleBackpackSortMode() === 'acquired', '循環 2 應為 acquired');
+      const byAcq1 = sortBackpackCards(run.backpack, 'acquired').map((c) => c.id);
+      assert(byAcq1[0] === 'forbidden_stone' && byAcq1[3] === 'potion_earth', `入手順序應最新在前：${byAcq1.join(',')}`);
+
+      // Move fuse out to slot 0, then unequip back to backpack -> refreshes acquiredSeq to front!
+      run.equipFromBackpack(cCardN.uid, 0);
+      run.unequipSlot(0);
+      const byAcq2 = sortBackpackCards(run.backpack, 'acquired').map((c) => c.id);
+      assert(byAcq2[0] === 'fuse', `移出再移回背包應刷新取得順序至最前，實得 ${byAcq2.join(',')}`);
+
+      // Snapshot round-trip preserves acquiredSeq & backpackSortMode
+      const snap = run.exportSnapshot();
+      const run2 = createRun({ seed: 9999 });
+      run2.restoreSnapshot(snap, catalog);
+      assert(run2.backpackSortMode === 'acquired', '快照應還原背包排序模式');
+      const restoredFirst = sortBackpackCards(run2.backpack, run2.backpackSortMode)[0];
+      assert(restoredFirst?.id === 'fuse', '快照還原後入手順序最前應仍為 fuse');
+      assert(run.cycleBackpackSortMode() === 'kind', '循環 3 應回到 kind');
+      return `kind/rarity/acquired=OK, reenterRefresh=fuse, snapRoundTrip=OK`;
+    });
+
+    // Test 28: Interactive Card Alchemy Bench (FB-065)
+    test('v0.1.5.2 / FB-065：卡牌鍊成台雙向拖拉、固定產出強化齒輪、取走刷新序號、離店自動退回與快照保存', () => {
+      const run = createRun({ seed: 6565 });
+      const cA = catalog.createInstance('fuse', run.nextCardUid());
+      const cB = catalog.createInstance('potion_earth', run.nextCardUid());
+      const cC = catalog.createInstance('gold_bullet', run.nextCardUid());
+      const cD = catalog.createInstance('heavy_lead', run.nextCardUid());
+      run.addCardToBackpack(cA);
+      run.addCardToBackpack(cB);
+      run.addCardToBackpack(cC);
+      run.equippedCards[0] = cD;
+
+      // Move from backpack & equipped slot into alchemy inputs, swap 0 <-> 1
+      assert(run.moveToAlchemyInput('buy_backpack', cA.uid, 0) === true, '背包卡應可拖入素材槽 0');
+      assert(run.moveToAlchemyInput('equipped_slot', 0, 1) === true, '裝備槽卡應可拖入素材槽 1');
+      assert(run.equippedCards[0] === null, '裝備槽拖出後應為空');
+      assert(run.moveToAlchemyInput('alchemy_input', 0, 1) === true, '素材槽 0 與 1 應可互換');
+      assert(run.alchemyInputs[0].uid === cD.uid && run.alchemyInputs[1].uid === cA.uid, '互換後順序應對調');
+
+      // Confirm alchemy -> consumes both inputs and produces 1 reinforced_gear
+      const out = run.confirmAlchemy(catalog);
+      assert(out && out.id === 'reinforced_gear', `原型鍊成應固定產出 reinforced_gear，實得 ${out?.id}`);
+      assert(run.alchemyInputs[0] === null && run.alchemyInputs[1] === null, '鍊成後素材槽應清空');
+      assert(run.alchemyOutput?.uid === out.uid, '產出物應位於 alchemyOutput');
+      assert(run.confirmAlchemy(catalog) === null, '產出槽已有成品時不應重複鍊成');
+
+      // Claim output to backpack -> refreshes acquiredSeq to front
+      run.claimAlchemyOutputToBackpack();
+      assert(run.alchemyOutput === null, '取走後產出槽應清空');
+      const acqTop = sortBackpackCards(run.backpack, 'acquired')[0];
+      assert(acqTop?.id === 'reinforced_gear', '取走成品至背包應排至入手順序最前');
+
+      // Leftover cards round-trip via snapshot & auto-return on leave
+      run.moveToAlchemyInput('buy_backpack', cB.uid, 0);
+      run.moveToAlchemyInput('buy_backpack', cC.uid, 1);
+      const snap = run.exportSnapshot();
+      const run2 = createRun({ seed: 1111 });
+      run2.restoreSnapshot(snap, catalog);
+      assert(run2.alchemyInputs[0]?.uid === cB.uid && run2.alchemyInputs[1]?.uid === cC.uid, '快照應保留鍊成台內卡片');
+
+      const returnedCount = run.returnAlchemyCardsToBackpack();
+      assert(returnedCount === 2, `應自動退回 2 張卡片，實得 ${returnedCount}`);
+      assert(run.alchemyInputs[0] === null && run.alchemyInputs[1] === null && run.alchemyOutput === null, '退回後三格應全空');
+      assert(run.backpack.some((x) => x.uid === cB.uid) && run.backpack.some((x) => x.uid === cC.uid), '退回卡片應存在於背包');
+      return `swap=OK, output=reinforced_gear, claimSeq=OK, snap=OK, autoReturn=2`;
     });
 
     // Render report

@@ -66,8 +66,65 @@ export const UI_SVGS = Object.freeze({
   calm: `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8.5 12.2l2.4 2.4 4.8-5.1" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
   pack_card: `<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="11" height="15" rx="2" fill="rgba(255,255,255,0.1)" stroke="currentColor" stroke-width="1.9" transform="rotate(-7 9.5 12.5)"/><rect x="9" y="4" width="11" height="15" rx="2" fill="#1e1812" stroke="currentColor" stroke-width="2"/><polygon points="14.5,7.5 17,11.5 14.5,15.5 12,11.5" fill="currentColor"/></svg>`,
   pack_part: `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>`,
-  pack_potion: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 3h5M10.5 3v5.5L5.5 17a2.5 2.5 0 0 0 2.1 3.8h8.8A2.5 2.5 0 0 0 18.5 17l-5-8.5V3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M7.6 15.2h8.8l1.1 2a1.2 1.2 0 0 1-1.1 1.8H7.6a1.2 1.2 0 0 1-1.1-1.8l1.1-2Z" fill="currentColor" opacity="0.72"/></svg>`
+  pack_potion: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 3h5M10.5 3v5.5L5.5 17a2.5 2.5 0 0 0 2.1 3.8h8.8A2.5 2.5 0 0 0 18.5 17l-5-8.5V3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M7.6 15.2h8.8l1.1 2a1.2 1.2 0 0 1-1.1 1.8H7.6a1.2 1.2 0 0 1-1.1-1.8l1.1-2Z" fill="currentColor" opacity="0.72"/></svg>`,
+  sort: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M8 5l-3.2 3.4M8 5l3.2 3.4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M16 19V5M16 19l-3.2-3.4M16 19l3.2-3.4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+  book: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 5.5A2.5 2.5 0 0 1 7 3h11.5v16.5H7a2.5 2.5 0 0 0-2.5 2V5.5Z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/><path d="M4.5 19.5A2.5 2.5 0 0 1 7 17h11.5M9 7.5h6M9 11h4.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>`
 });
+
+// Pure-line Wuxing path data (shared with WUXING_SVGS) for embedding inside potion flasks (FB-063)
+const WUXING_POTION_META = Object.freeze({
+  potion_earth: { color: '#d8a657', path: 'M12 4.4V19.2 M6 11.8H18 M4 19.2H20' },
+  potion_metal: { color: '#e8e3d5', path: 'M4.6 11.8L12 4.4L19.4 11.8 M7.6 14.8L12 19.2L16.4 14.8 M5.2 19.2H18.8' },
+  potion_water: { color: '#67c9f0', path: 'M12 4.4V19.2 M6 11.8H12 M12 11.8L18 5.8 M12 11.8L6 17.8 M12 11.8L18 17.8' },
+  potion_wood:  { color: '#7cd47c', path: 'M12 4.4V19.2 M6 11.8H18 M12 11.8L6 17.8 M12 11.8L18 17.8' },
+  potion_fire:  { color: '#ff7c5c', path: 'M12 4.4V11.8 M12 11.8L6 5.8 M12 11.8L18 5.8 M12 11.8L6 17.8 M12 11.8L18 17.8' }
+});
+
+const CARD_ORB_MAP = Object.freeze({
+  gold_bullet: 'orb-gold',
+  heavy_lead: 'orb-heavy-lead',
+  forbidden_stone: 'orb-forbidden',
+  part_fire_stone: 'orb-el-fire',
+  part_water_stone: 'orb-el-water',
+  part_air_stone: 'orb-el-air',
+  part_earth_stone: 'orb-el-earth'
+});
+
+const SVG_REINFORCED_GEAR = `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="${REWIND_GEAR_OUTER_D} M12 7.5a4.5 4.5 0 1 0 0 9 4.5 4.5 0 1 0 0-9Z"/><circle cx="12" cy="12" r="2.1" fill="currentColor" opacity="0.65"/></svg>`;
+
+function renderWuxingPotionSvg(color, pathD) {
+  return `<svg viewBox="0 0 36 36" aria-hidden="true">
+    <rect x="14.2" y="2.4" width="7.6" height="3.2" rx="1.2" fill="#c79a5b" stroke="#f0d5a4" stroke-width="0.9"/>
+    <path d="M14.8 5.6v4.6c-4.7 1.5-8.1 5.9-8.1 11.1a11.3 11.3 0 0 0 22.6 0c0-5.2-3.4-9.6-8.1-11.1V5.6Z" fill="${color}" fill-opacity="0.16"/>
+    <path d="M7.6 22.4a10.4 10.4 0 0 0 20.8 0c-3.6 1.2-6.8-1.4-10.4 0s-6.8-1.2-10.4 0Z" fill="${color}" fill-opacity="0.30"/>
+    <path d="M13.2 5.6h9.6 M14.8 5.6v4.6c-4.7 1.5-8.1 5.9-8.1 11.1a11.3 11.3 0 0 0 22.6 0c0-5.2-3.4-9.6-8.1-11.1V5.6" fill="none" stroke="rgba(244,234,214,0.86)" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/>
+    <g transform="translate(9.6 13.8) scale(0.70)">
+      <path d="${pathD}" fill="none" stroke="${color}" stroke-width="2.55" stroke-linecap="round" stroke-linejoin="round"/>
+    </g>
+  </svg>`;
+}
+
+/**
+ * Shared card art renderer aligned with in-game orb / Wuxing / SVG visual specs (FB-063).
+ * Used uniformly across equipped slots, shop offers, backpack, pack choices, settlement rewards,
+ * drag ghost, and large inspection cards.
+ */
+export function renderCardArtHtml(card, size = 'card') {
+  if (!card) return '';
+  const sz = size === 'large' ? 'lg' : 'sm';
+  const orbCls = CARD_ORB_MAP[card.id];
+  if (orbCls) {
+    return `<span class="card-art-orb ${orbCls} ${sz}" aria-hidden="true"></span>`;
+  }
+  const potion = WUXING_POTION_META[card.id];
+  if (potion) {
+    return `<span class="card-art-potion ${sz}" style="--potion-col:${potion.color};" aria-hidden="true">${renderWuxingPotionSvg(potion.color, potion.path)}</span>`;
+  }
+  if (card.id === 'reinforced_gear') {
+    return `<span class="card-art-svg art-gear ${sz}" aria-hidden="true">${SVG_REINFORCED_GEAR}</span>`;
+  }
+  return `<span class="card-art-emoji ${sz}">${card.icon || '🃏'}</span>`;
+}
 
 /**
  * Reusable drag-safe long-press binder.

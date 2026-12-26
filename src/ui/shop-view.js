@@ -2,11 +2,16 @@
  * §3.7 Dual-page buy drawer (Shop + Stage Info <-> Backpack + Alchemy Bench),
  * booster pack 3-choose-1 overlay, read-only gameplay backpack, and 1:1 pointer drag controller.
  */
-import { SVG_TARGET, SVG_BLOOD_DROP, SVG_COIN, SVG_SAGE_GEM, UI_SVGS } from './icons.js';
+import { SVG_TARGET, SVG_BLOOD_DROP, SVG_COIN, SVG_SAGE_GEM, UI_SVGS, renderCardArtHtml } from './icons.js';
 import { getShopRerollCost, getHazardRerollCost } from '../run/shop.js';
+import { getCardDynamicStat } from '../cards/catalog.js';
+import { sortBackpackCards } from '../run/run.js';
 
-const KIND_ORDER = { card: 0, part: 1, potion: 2 };
-const RARITY_ORDER = { LR: 0, UR: 1, SR: 2, R: 3, N: 4 };
+const SORT_MODE_LABELS = Object.freeze({
+  kind: '品類',
+  rarity: '稀有度',
+  acquired: '入手'
+});
 
 export function buildCardFaceHtml(card) {
   if (!card) return '';
@@ -16,14 +21,15 @@ export function buildCardFaceHtml(card) {
   const catDot = card.kind === 'card'
     ? `<span class="sc-cat-dot ${card.catGroup === 'array' ? 'array' : ''}"></span>`
     : '';
-  const scaleTag = (card.id === 'element_array' && (card.state?.multBonus || 0) > 0)
-    ? `<span class="sc-scale-badge">+${Number(card.state.multBonus).toFixed(2)}</span>`
+  const stat = getCardDynamicStat(card);
+  const scaleTag = stat
+    ? `<span class="sc-scale-badge"><span class="sc-scale-val">${stat.badgeText}</span></span>`
     : '';
   return `
     ${catDot}
     ${durTag}
     ${scaleTag}
-    <span class="shop-ico">${card.icon || '🃏'}</span>
+    <span class="shop-ico">${renderCardArtHtml(card, 'card')}</span>
     <span class="shop-name">${card.name}</span>
   `;
 }
@@ -53,7 +59,16 @@ export function createShopView({
   onSwapSlots,
   onUseBackpackCard,
   onSellFromBackpack,
-  onSellFromSlot
+  onSellFromSlot,
+  onMoveToAlchemyInput,
+  onMoveFromAlchemyToBackpack,
+  onMoveFromAlchemyToSlot,
+  onClaimAlchemyOutputToBackpack,
+  onClaimAlchemyOutputToSlot,
+  onUseFromAlchemy,
+  onSellFromAlchemy,
+  onConfirmAlchemy,
+  onOpenRecipeBook
 }) {
   const buyShopPane = document.getElementById('buyShopPane');
   const buyBackpackPane = document.getElementById('buyBackpackPane');
@@ -65,10 +80,16 @@ export function createShopView({
   const buyPackOverlay = document.getElementById('buyPackOverlay');
   const packOpenTitle = document.getElementById('packOpenTitle');
   const packOpenCards = document.getElementById('packOpenCards');
-  const packOpenSub = document.getElementById('packOpenSub');
   const btnSkipPack = document.getElementById('btnSkipPack');
   const buyBpGrid = document.getElementById('buyBpGrid');
   const playBpGrid = document.getElementById('playBpGrid');
+  const btnBuyBpSort = document.getElementById('btnBuyBpSort');
+  const btnPlayBpSort = document.getElementById('btnPlayBpSort');
+  const alchemySlot0 = document.getElementById('alchemySlot0');
+  const alchemySlot1 = document.getElementById('alchemySlot1');
+  const alchemyOutputSlot = document.getElementById('alchemyOutputSlot');
+  const btnConfirmAlchemy = document.getElementById('btnConfirmAlchemy');
+  const btnRecipeBook = document.getElementById('btnRecipeBook');
   const buyBottomBar = document.getElementById('buyBottomBar');
   const btnPreviewBoard = document.getElementById('btnPreviewBoard');
   const previewBtnIco = document.getElementById('previewBtnIco');
@@ -87,12 +108,12 @@ export function createShopView({
   // Inject static inline SVG icons once
   const nextStageBtnIco = document.getElementById('nextStageBtnIco');
   const closeBpBtnIco = document.getElementById('closeBpBtnIco');
-  const alchemyIcoHdr = document.getElementById('alchemyIcoHdr');
-  const alchemyIcoRes = document.getElementById('alchemyIcoRes');
+  const recipeBookBtnIco = document.getElementById('recipeBookBtnIco');
+  const alchemyConfirmIco = document.getElementById('alchemyConfirmIco');
   if (nextStageBtnIco) nextStageBtnIco.innerHTML = UI_SVGS.play;
   if (closeBpBtnIco) closeBpBtnIco.innerHTML = UI_SVGS.down;
-  if (alchemyIcoHdr) alchemyIcoHdr.innerHTML = UI_SVGS.flask;
-  if (alchemyIcoRes) alchemyIcoRes.innerHTML = UI_SVGS.flask;
+  if (recipeBookBtnIco) recipeBookBtnIco.innerHTML = UI_SVGS.book;
+  if (alchemyConfirmIco) alchemyConfirmIco.innerHTML = UI_SVGS.flask;
 
   let buyTab = 'shop'; // 'shop' | 'backpack'
   let closeBackpackCb = null;
@@ -100,14 +121,32 @@ export function createShopView({
   let activeCardDrag = null;
 
   function sortedBackpack() {
-    return run.backpack.slice().sort((a, b) => {
-      const kd = (KIND_ORDER[a.kind] ?? 9) - (KIND_ORDER[b.kind] ?? 9);
-      if (kd !== 0) return kd;
-      const rd = (RARITY_ORDER[a.rarity] ?? 9) - (RARITY_ORDER[b.rarity] ?? 9);
-      if (rd !== 0) return rd;
-      return (a.name || '').localeCompare(b.name || '', 'zh-Hant');
+    return sortBackpackCards(run.backpack, run.backpackSortMode || 'kind');
+  }
+
+  function syncSortButtons() {
+    const mode = run.backpackSortMode || 'kind';
+    const lbl = SORT_MODE_LABELS[mode] || '品類';
+    const html = `<span class="ui-svg-ico sm">${UI_SVGS.sort}</span><span>${lbl}</span>`;
+    [btnBuyBpSort, btnPlayBpSort].forEach((btn) => {
+      if (!btn) return;
+      btn.innerHTML = html;
+      btn.dataset.sortMode = mode;
+      btn.title = `切換背包排序（目前：${lbl}）`;
     });
   }
+
+  function handleCycleSort(e) {
+    e?.stopPropagation();
+    run.cycleBackpackSortMode?.();
+    syncSortButtons();
+    renderBuyBackpackGrid();
+    renderGameplayBackpack();
+  }
+
+  btnBuyBpSort?.addEventListener('click', handleCycleSort);
+  btnPlayBpSort?.addEventListener('click', handleCycleSort);
+  syncSortButtons();
 
   function resetPreviewBtnVisual() {
     if (!btnPreviewBoard) return;
@@ -137,6 +176,7 @@ export function createShopView({
     dropZoneSell?.classList.remove('drop-hover');
     buyUpper?.classList.remove('drop-hot', 'drop-hover');
     document.querySelectorAll('#rowCards .slot-card').forEach((s) => s.classList.remove('drop-hot', 'drop-hover'));
+    document.querySelectorAll('.alchemy-sock').forEach((s) => s.classList.remove('drop-hot', 'drop-hover'));
   }
 
   function attachCardGesture(el, meta) {
@@ -191,14 +231,19 @@ export function createShopView({
           if (buyTabBpCount) buyTabBpCount.style.display = 'none';
           document.querySelectorAll('#rowCards .slot-card.is-empty').forEach((s) => s.classList.add('drop-hot'));
         }
-      } else if (meta.source === 'buy_backpack' || meta.source === 'equipped_slot') {
+      } else if (
+        meta.source === 'buy_backpack' ||
+        meta.source === 'equipped_slot' ||
+        meta.source === 'alchemy_input' ||
+        meta.source === 'alchemy_output'
+      ) {
         const c = meta.card;
         if (run.macroMode === 'buy') {
           buyBottomBar?.classList.add('drag-actions-mode');
           if (dropZoneSell) {
             dropZoneSell.innerHTML = `<span class="ui-svg-ico sm">${SVG_COIN}</span><span>賣出 (+${c.sellValue})</span>`;
           }
-          if (meta.source === 'buy_backpack' && (c.kind === 'part' || c.kind === 'potion')) {
+          if (meta.source !== 'equipped_slot' && (c.kind === 'part' || c.kind === 'potion')) {
             dropZoneUse?.classList.remove('hidden');
             if (dropZoneUse) {
               dropZoneUse.innerHTML = `<span class="ui-svg-ico sm">${UI_SVGS.bolt}</span><span>${c.kind === 'part' ? '使用選釘' : '立即使用'}</span>`;
@@ -213,8 +258,16 @@ export function createShopView({
             s.classList.add('drop-hot');
           });
         }
-        if (meta.source === 'equipped_slot' && run.macroMode === 'buy' && buyTab === 'backpack') {
+        if (meta.source !== 'buy_backpack' && run.macroMode === 'buy' && buyTab === 'backpack') {
           buyUpper?.classList.add('drop-hot');
+        }
+        // FB-065: Highlight Alchemy Input Slots 0 & 1 ONLY (output slot is strictly take-only!)
+        if (run.macroMode === 'buy' && buyTab === 'backpack' && meta.source !== 'alchemy_output') {
+          [alchemySlot0, alchemySlot1].forEach((sock, idx) => {
+            if (!sock) return;
+            if (meta.source === 'alchemy_input' && meta.alchIdx === idx) return;
+            sock.classList.add('drop-hot');
+          });
         }
       }
     };
@@ -230,6 +283,7 @@ export function createShopView({
       dropZoneSell?.classList.remove('drop-hover');
       buyUpper?.classList.remove('drop-hover');
       document.querySelectorAll('#rowCards .slot-card').forEach((s) => s.classList.remove('drop-hover'));
+      document.querySelectorAll('.alchemy-sock').forEach((s) => s.classList.remove('drop-hover'));
 
       if (meta.source === 'shop_offer' || meta.source === 'shop_pack' || meta.source === 'pack_choice') {
         if (btnToggleBuyTab?.classList.contains('buy-drop-hot') && pointInEl(x, y, btnToggleBuyTab)) {
@@ -241,17 +295,30 @@ export function createShopView({
         document.querySelectorAll('#rowCards .slot-card.drop-hot').forEach((s) => {
           if (pointInEl(x, y, s)) s.classList.add('drop-hover');
         });
-      } else if (meta.source === 'buy_backpack' || meta.source === 'equipped_slot') {
+      } else if (
+        meta.source === 'buy_backpack' ||
+        meta.source === 'equipped_slot' ||
+        meta.source === 'alchemy_input' ||
+        meta.source === 'alchemy_output'
+      ) {
         if (run.macroMode === 'buy' && dropZoneUse && !dropZoneUse.classList.contains('hidden') && pointInEl(x, y, dropZoneUse)) {
           dropZoneUse.classList.add('drop-hover');
         } else if (run.macroMode === 'buy' && dropZoneSell && pointInEl(x, y, dropZoneSell)) {
           dropZoneSell.classList.add('drop-hover');
-        } else if (buyUpper?.classList.contains('drop-hot') && pointInEl(x, y, buyUpper)) {
-          buyUpper.classList.add('drop-hover');
         } else {
-          document.querySelectorAll('#rowCards .slot-card.drop-hot').forEach((s) => {
-            if (pointInEl(x, y, s)) s.classList.add('drop-hover');
+          let hitAlch = false;
+          document.querySelectorAll('.alchemy-sock.drop-hot').forEach((s) => {
+            if (!hitAlch && pointInEl(x, y, s)) { s.classList.add('drop-hover'); hitAlch = true; }
           });
+          if (!hitAlch) {
+            if (buyUpper?.classList.contains('drop-hot') && pointInEl(x, y, buyUpper)) {
+              buyUpper.classList.add('drop-hover');
+            } else {
+              document.querySelectorAll('#rowCards .slot-card.drop-hot').forEach((s) => {
+                if (pointInEl(x, y, s)) s.classList.add('drop-hover');
+              });
+            }
+          }
         }
       }
     };
@@ -269,6 +336,7 @@ export function createShopView({
 
       dragging = false;
       const hoveredSlot = document.querySelector('#rowCards .slot-card.drop-hover');
+      const hoveredAlch = document.querySelector('.alchemy-sock.drop-hover');
       const overBuyBtn = btnToggleBuyTab?.classList.contains('buy-drop-hover');
       const overPreviewUse = btnPreviewBoard?.classList.contains('use-drop-hover');
       const overUse = dropZoneUse?.classList.contains('drop-hover');
@@ -289,11 +357,24 @@ export function createShopView({
       } else if (meta.source === 'buy_backpack') {
         if (overUse) onUseBackpackCard?.(meta.card.uid);
         else if (overSell) onSellFromBackpack?.(meta.card.uid);
+        else if (hoveredAlch) onMoveToAlchemyInput?.('buy_backpack', meta.card.uid, Number(hoveredAlch.dataset.alchIdx));
         else if (hoveredSlot) onEquipFromBackpack?.(meta.card.uid, Number(hoveredSlot.dataset.slotIdx));
       } else if (meta.source === 'equipped_slot') {
         if (overSell) onSellFromSlot?.(meta.slotIdx);
+        else if (hoveredAlch) onMoveToAlchemyInput?.('equipped_slot', meta.slotIdx, Number(hoveredAlch.dataset.alchIdx));
         else if (overUnequip) onUnequipSlot?.(meta.slotIdx);
         else if (hoveredSlot) onSwapSlots?.(meta.slotIdx, Number(hoveredSlot.dataset.slotIdx));
+      } else if (meta.source === 'alchemy_input') {
+        if (overUse) onUseFromAlchemy?.('alchemy_input', meta.alchIdx);
+        else if (overSell) onSellFromAlchemy?.('alchemy_input', meta.alchIdx);
+        else if (hoveredAlch) onMoveToAlchemyInput?.('alchemy_input', meta.alchIdx, Number(hoveredAlch.dataset.alchIdx));
+        else if (overUnequip) onMoveFromAlchemyToBackpack?.(meta.alchIdx);
+        else if (hoveredSlot) onMoveFromAlchemyToSlot?.(meta.alchIdx, Number(hoveredSlot.dataset.slotIdx));
+      } else if (meta.source === 'alchemy_output') {
+        if (overUse) onUseFromAlchemy?.('alchemy_output', 0);
+        else if (overSell) onSellFromAlchemy?.('alchemy_output', 0);
+        else if (overUnequip) onClaimAlchemyOutputToBackpack?.();
+        else if (hoveredSlot) onClaimAlchemyOutputToSlot?.(Number(hoveredSlot.dataset.slotIdx));
       }
     };
 
@@ -327,14 +408,24 @@ export function createShopView({
     el.addEventListener('lostpointercapture', (e) => finishDrag(e.clientX, e.clientY, true));
   }
 
+  function renderBuyBackpackGrid() {
+    if (!buyBpGrid) return;
+    buyBpGrid.innerHTML = '';
+    const items = sortedBackpack();
+    for (const c of items) {
+      const el = document.createElement('div');
+      el.className = `shop-card r-${c.rarity}`;
+      el.innerHTML = buildCardFaceHtml(c);
+      attachCardGesture(el, { source: 'buy_backpack', card: c, canDrag: true });
+      buyBpGrid.appendChild(el);
+    }
+  }
+
   function renderGameplayBackpack() {
+    syncSortButtons();
     if (!playBpGrid) return;
     playBpGrid.innerHTML = '';
     const items = sortedBackpack();
-    if (!items.length) {
-      playBpGrid.innerHTML = `<div class="bp-empty-note">背包內無庫存卡牌</div>`;
-      return;
-    }
     for (const c of items) {
       const el = document.createElement('div');
       el.className = `shop-card r-${c.rarity}`;
@@ -343,6 +434,55 @@ export function createShopView({
       attachCardGesture(el, { source: 'play_backpack', card: c, canDrag: false });
       playBpGrid.appendChild(el);
     }
+  }
+
+  function renderAlchemyBench() {
+    const inputs = run.alchemyInputs || [null, null];
+    [alchemySlot0, alchemySlot1].forEach((sock, idx) => {
+      if (!sock) return;
+      const c = inputs[idx];
+      sock.innerHTML = '';
+      sock.classList.toggle('has-card', Boolean(c));
+      if (c) {
+        const cardEl = document.createElement('div');
+        cardEl.className = `shop-card r-${c.rarity}`;
+        cardEl.innerHTML = buildCardFaceHtml(c);
+        attachCardGesture(cardEl, { source: 'alchemy_input', alchIdx: idx, card: c, canDrag: true });
+        sock.appendChild(cardEl);
+      }
+    });
+
+    if (alchemyOutputSlot) {
+      alchemyOutputSlot.innerHTML = '';
+      const outCard = run.alchemyOutput;
+      const readyPreview = !outCard && Boolean(inputs[0] && inputs[1]);
+      alchemyOutputSlot.classList.toggle('has-card', Boolean(outCard));
+      alchemyOutputSlot.classList.toggle('ready-preview', readyPreview);
+      if (outCard) {
+        const cardEl = document.createElement('div');
+        cardEl.className = `shop-card r-${outCard.rarity}`;
+        cardEl.innerHTML = buildCardFaceHtml(outCard);
+        attachCardGesture(cardEl, { source: 'alchemy_output', card: outCard, canDrag: true });
+        alchemyOutputSlot.appendChild(cardEl);
+      } else if (readyPreview) {
+        alchemyOutputSlot.innerHTML = `<span class="ui-svg-ico lg">${UI_SVGS.flask}</span>`;
+      } else {
+        alchemyOutputSlot.innerHTML = `<span class="ui-svg-ico lg" style="opacity:0.4;">${UI_SVGS.flask}</span>`;
+      }
+    }
+
+    if (btnConfirmAlchemy) {
+      const canConfirm = Boolean(inputs[0] && inputs[1] && !run.alchemyOutput);
+      btnConfirmAlchemy.disabled = !canConfirm;
+      btnConfirmAlchemy.classList.toggle('is-ready', canConfirm);
+    }
+  }
+
+  function playAlchemyOutputPop() {
+    if (!alchemyOutputSlot) return;
+    alchemyOutputSlot.classList.remove('output-pop');
+    void alchemyOutputSlot.offsetWidth;
+    alchemyOutputSlot.classList.add('output-pop');
   }
 
   function render(stageDef) {
@@ -363,7 +503,6 @@ export function createShopView({
         const cardEl = document.createElement('div');
         if (offer.sold) {
           cardEl.className = 'shop-card is-sold';
-          cardEl.innerHTML = `<span class="sold-lbl">已售出</span>`;
         } else {
           cardEl.className = `shop-card r-${offer.card.rarity}`;
           cardEl.innerHTML = buildCardFaceHtml(offer.card);
@@ -403,33 +542,34 @@ export function createShopView({
       });
 
       const rCost = getShopRerollCost(run.shopRerollCount);
+      const unaff = run.redStoneCurrency < rCost;
       const rfWrap = document.createElement('div');
       rfWrap.className = 'shop-offer-wrap';
       const rfBtn = document.createElement('button');
       rfBtn.type = 'button';
       rfBtn.id = 'btnRerollShop';
-      rfBtn.className = `refresh-vert-btn${run.redStoneCurrency < rCost ? ' unaffordable' : ''}`;
+      rfBtn.className = `refresh-vert-btn${unaff ? ' unaffordable' : ''}`;
       rfBtn.title = '花費賢者之石刷新商店';
-      rfBtn.innerHTML = `
-        <span class="rf-ico">${UI_SVGS.refresh}</span>
-        <span class="rf-cost"><span class="ico-sage-gem">${SVG_SAGE_GEM}</span><span>${rCost}</span></span>
-      `;
+      rfBtn.innerHTML = `<span class="rf-ico">${UI_SVGS.refresh}</span>`;
       rfBtn.addEventListener('click', () => onRerollShop?.());
+
+      const rfCostBar = document.createElement('span');
+      rfCostBar.id = 'btnRerollShopCost';
+      rfCostBar.className = `price-pill is-stone${unaff ? ' unaffordable' : ''}`;
+      rfCostBar.title = '花費賢者之石刷新商店';
+      rfCostBar.innerHTML = `<span class="ico-sage-gem">${SVG_SAGE_GEM}</span><span>${rCost}</span>`;
+      rfCostBar.addEventListener('click', () => onRerollShop?.());
+
       rfWrap.appendChild(rfBtn);
+      rfWrap.appendChild(rfCostBar);
       shopRow2Grid.appendChild(rfWrap);
     }
 
-    // 3. Upper A: Pack Open 3-Choose-1 Overlay
+    // 3. Upper A: Pack Open 3-Choose-1 Overlay (minimal text!)
     if (buyPackOverlay) {
       if (run.openPack && isShop) {
         buyPackOverlay.classList.add('show');
-        const pKind = run.openPack.packKind;
-        if (packOpenTitle) packOpenTitle.textContent = `${run.openPack.packName}・三選一`;
-        if (packOpenSub) {
-          packOpenSub.textContent = (pKind === 'part' || pKind === 'potion')
-            ? '拖向左下檯面或點選即立即使用（不可取消）'
-            : '拖向右下背包、上方空槽或點選收錄';
-        }
+        if (packOpenTitle) packOpenTitle.textContent = run.openPack.packName;
         if (packOpenCards) {
           packOpenCards.innerHTML = '';
           run.openPack.cards.forEach((c, idx) => {
@@ -481,22 +621,10 @@ export function createShopView({
     }
 
     // 5. Upper B: Buy-phase scrolling 4-col backpack
-    if (buyBpGrid) {
-      buyBpGrid.innerHTML = '';
-      const items = sortedBackpack();
-      if (!items.length) {
-        buyBpGrid.innerHTML = `<div class="bp-empty-note">背包目前空空如也，可從商店拖曳卡片購買</div>`;
-      } else {
-        for (const c of items) {
-          const el = document.createElement('div');
-          el.className = `shop-card r-${c.rarity}`;
-          el.innerHTML = buildCardFaceHtml(c);
-          attachCardGesture(el, { source: 'buy_backpack', card: c, canDrag: true });
-          buyBpGrid.appendChild(el);
-        }
-      }
-    }
-
+    syncSortButtons();
+    renderBuyBackpackGrid();
+    // 6. Lower B: Interactive Card Alchemy Bench (FB-065)
+    renderAlchemyBench();
     renderGameplayBackpack();
   }
 
@@ -507,12 +635,15 @@ export function createShopView({
     render(run.getCurrentStage());
   });
   btnSkipPack?.addEventListener('click', () => onSkipPack?.());
+  btnConfirmAlchemy?.addEventListener('click', () => onConfirmAlchemy?.());
+  btnRecipeBook?.addEventListener('click', () => onOpenRecipeBook?.());
   previewReturnZone?.addEventListener('click', () => returnShopCb?.());
   btnCloseBackpack?.addEventListener('click', () => closeBackpackCb?.());
 
   return {
     render,
     renderGameplayBackpack,
+    playAlchemyOutputPop,
     attachCardGesture,
     setBuyTab(tab) {
       buyTab = tab === 'backpack' ? 'backpack' : 'shop';

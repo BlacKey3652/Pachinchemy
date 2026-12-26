@@ -1398,7 +1398,7 @@
     display: flex;
     flex-wrap: nowrap;
     justify-content: center;
-    gap: 6px;
+    gap: 11px;
   }
   .shop-grid-3 {
     display: grid;
@@ -1478,34 +1478,45 @@
     line-height: 1.15;
   }
   .shop-offer-wrap {
+    width: var(--card-w, 72px);
+    flex: 0 0 var(--card-w, 72px);
     display: flex;
     flex-direction: column;
-    align-items: center;
-    gap: 3px;
+    align-items: stretch;
+    gap: 5px;
   }
   .price-pill {
+    width: 100%;
+    height: 22px;
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: 3px;
-    font-size: 10.5px;
+    gap: 4px;
+    font-size: 11px;
     font-weight: 800;
     color: var(--gold);
     background: rgba(245,200,76,0.12);
-    border: 1px solid rgba(245,200,76,0.35);
-    border-radius: 999px;
-    padding: 1px 6px;
+    border: 1px solid rgba(245,200,76,0.36);
+    border-radius: 6px;
+    padding: 0 4px;
     font-variant-numeric: tabular-nums;
-    line-height: 1.25;
+    line-height: 1;
   }
+  .price-pill.is-stone {
+    color: #ff8ea1;
+    background: rgba(240,90,114,0.14);
+    border-color: rgba(240,90,114,0.42);
+    cursor: pointer;
+  }
+  .price-pill.is-stone:hover { background: rgba(240,90,114,0.24); border-color: #ff8ea1; }
   .price-pill.unaffordable {
     color: #ff808f;
     border-color: rgba(227,74,95,0.45);
     background: rgba(227,74,95,0.12);
   }
-  .price-pill .ico-coin, .mini-cost-btn .ico-sage-gem {
-    width: 11px;
-    height: 11px;
+  .price-pill .ico-coin, .price-pill .ico-sage-gem, .mini-cost-btn .ico-sage-gem {
+    width: 12px;
+    height: 12px;
   }
   .mini-cost-btn.unaffordable {
     opacity: 0.55;
@@ -1517,15 +1528,16 @@
     width: var(--card-w, 72px);
     height: var(--card-h, 80px);
     flex: 0 0 var(--card-w, 72px);
+    box-sizing: border-box;
     background: linear-gradient(155deg, #2d2318, #1a1510);
     border: 1.5px solid var(--brass-dim);
     border-radius: 8px;
-    padding: 6px 4px 5px;
+    padding: 4px 3px 3px;
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: space-between;
-    gap: 2px;
+    gap: 1px;
     cursor: grab;
     user-select: none;
     touch-action: none;
@@ -1542,32 +1554,33 @@
   .pack-svg-ico {
     width: 28px;
     height: 28px;
+    flex: 1;
     display: inline-flex;
     align-items: center;
     justify-content: center;
     color: #e6c47a;
-    margin-top: 4px;
   }
   .pack-svg-ico.part { color: #f3a661; }
   .pack-svg-ico.potion { color: #7cd47c; }
-  .pack-svg-ico svg { width: 100%; height: 100%; display: block; }
+  .pack-svg-ico svg { width: 28px; height: 28px; display: block; }
 
-  /* 2x4 Aligned Upper Shop Grid (Row 1: 4 Singles | Row 2: 3 Compact Packs + 1 Vertical Refresh Button) */
+  /* 2x4 Aligned Upper Shop Grid (Row 1: 4 Singles | Row 2: 3 Same-Size Packs + 1 Shop Refresh Button w/ Aligned Bottom Currency Bar) */
   .shop-pane-clean {
     justify-content: center;
-    gap: 10px !important;
+    gap: 16px !important;
   }
   .shop-row2-grid {
     display: flex;
     flex-wrap: nowrap;
     justify-content: center;
     align-items: flex-start;
-    gap: 6px;
+    gap: 11px;
   }
   .refresh-vert-btn {
     width: var(--card-w, 72px);
     height: var(--card-h, 80px);
     flex: 0 0 var(--card-w, 72px);
+    box-sizing: border-box;
     background: linear-gradient(180deg, #2a221a, #1b1510);
     border: 1.5px solid var(--brass-dim);
     border-radius: 8px;
@@ -1576,8 +1589,8 @@
     display: flex;
     flex-direction: column;
     align-items: center;
-    justify-content: space-between;
-    padding: 10px 4px 7px;
+    justify-content: center;
+    padding: 6px;
     transition: transform 0.12s ease, border-color 0.15s ease, background 0.15s ease;
   }
   .refresh-vert-btn:hover { background: #362b20; border-color: var(--gold); }
@@ -1588,8 +1601,8 @@
     color: #ff99a6;
   }
   .refresh-vert-btn .rf-ico {
-    width: 28px;
-    height: 28px;
+    width: 32px;
+    height: 32px;
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -1616,6 +1629,7 @@
     height: 54px;
     flex: 0 0 48px;
     padding: 6px 3px 5px;
+    justify-content: space-between;
     border-radius: 8px;
   }
   .refresh-vert-btn.compact-hz .rf-ico { width: 22px; height: 22px; }
@@ -1676,29 +1690,14 @@
   }
   .buy-pane.active { display: flex; }
   .buy-upper.drop-hot {
-    border-color: rgba(82,199,242,0.8);
-    box-shadow: inset 0 0 14px rgba(82,199,242,0.16);
+    border-color: rgba(82,199,242,0.85);
+    box-shadow: inset 0 0 16px rgba(82,199,242,0.18);
   }
   .buy-upper.drop-hover {
     border-color: #7ee3ff;
-    background: rgba(82,199,242,0.09);
+    background: rgba(82,199,242,0.1);
+    box-shadow: inset 0 0 22px rgba(82,199,242,0.28);
   }
-  .unequip-hint {
-    display: none;
-    position: absolute;
-    inset: 6px;
-    border-radius: 8px;
-    border: 1.5px dashed rgba(82,199,242,0.85);
-    background: rgba(14, 24, 30, 0.72);
-    color: #9ce8ff;
-    font-size: 13px;
-    font-weight: 800;
-    align-items: center;
-    justify-content: center;
-    pointer-events: none;
-    z-index: 6;
-  }
-  .buy-upper.drop-hot .unequip-hint { display: flex; }
 
   /* Pack Open Multi-Choice Overlay inside Upper Shop Zone */
   .pack-open-overlay {
@@ -1727,177 +1726,443 @@
     gap: 10px;
     flex: 1;
   }
-  .pack-open-sub {
-    font-size: 10px;
-    color: var(--muted);
-  }
 
   .buy-lower {
-    flex: 0 0 144px;
+    flex: 0 0 calc(var(--card-h, 82px) + 84px);
     background: linear-gradient(180deg, rgba(31,25,19,0.92), rgba(20,16,13,0.95));
     border: 1px solid #3f3224;
     border-radius: 10px;
-    padding: 8px 10px;
+    padding: 8px 8px 10px;
     display: flex;
     flex-direction: column;
     justify-content: space-between;
     overflow: hidden;
   }
-  .stage-info-top {
-    display: flex;
+  /* ==================== LOWER A: 3 MINIMAL NEXT-STAGE LAYOUT PROPOSALS (A / B / C) ==================== */
+  .stg-reward-pill {
+    display: inline-flex;
     align-items: center;
-    justify-content: space-between;
-    gap: 6px;
+    gap: 3px;
+    font-size: 11px;
+    font-weight: 800;
+    color: var(--gold);
+    font-variant-numeric: tabular-nums;
   }
-  .stage-info-badge {
+  .stg-reward-pill .ico-coin { width: 12px; height: 12px; }
+  .stg-target-big {
     display: inline-flex;
     align-items: center;
     gap: 5px;
-    font-size: 11.5px;
+    font-size: 21px;
     font-weight: 900;
-    color: #f6e7c6;
-  }
-  .stage-type-pill {
-    font-size: 9.5px;
-    font-weight: 800;
-    padding: 1px 6px;
-    border-radius: 999px;
-    background: rgba(212,164,84,0.16);
-    border: 1px solid rgba(212,164,84,0.42);
-    color: #f2cf82;
-  }
-  .stage-type-pill.is-boss {
-    background: rgba(227,74,95,0.2);
-    border-color: rgba(227,74,95,0.58);
-    color: #ff99a8;
-  }
-  .stage-type-pill.is-mid {
-    background: rgba(243,156,79,0.18);
-    border-color: rgba(243,156,79,0.5);
-    color: #ffc285;
-  }
-  .stage-info-target {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    font-size: 12px;
-    font-weight: 900;
-    color: #fff2d6;
+    color: #fff6e0;
     font-variant-numeric: tabular-nums;
+    letter-spacing: 0.3px;
+    line-height: 1;
   }
-  .stage-mod-card {
+  .stg-target-big .ui-ico-inline { width: 18px; height: 18px; }
+  .stg-hz-name {
+    font-size: 11.5px;
+    font-weight: 800;
+    color: #ffb8b0;
+    letter-spacing: 0.3px;
+  }
+  .stg-armor-tag {
+    font-size: 9.5px;
+    font-weight: 900;
+    padding: 1px 5px;
+    border-radius: 5px;
+    background: rgba(120, 210, 240, 0.16);
+    border: 1px solid rgba(120, 210, 240, 0.45);
+    color: #9ce8ff;
+  }
+
+  /* Proposal A: 3-Segment Minimal Showcase (Left Big Orb/Boss | Center Big Target + Short Name | Right Vertical Refresh) */
+  .stg-a-wrap {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    justify-content: space-between;
+    padding: 2px 4px;
+  }
+  .stg-a-body {
+    flex: 1;
     display: flex;
     align-items: center;
-    gap: 8px;
-    background: rgba(0,0,0,0.34);
-    border: 1px solid rgba(227,74,95,0.32);
-    border-radius: 8px;
-    padding: 7px 8px;
-    cursor: pointer;
-    flex: 1;
-    margin-top: 6px;
-    min-height: 0;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 4px 2px 0;
   }
-  .stage-mod-card.is-calm {
-    border-color: rgba(155,146,132,0.25);
-    cursor: default;
-  }
-  .stage-mod-card:not(.is-calm):hover { border-color: rgba(255,130,145,0.65); }
-  .stage-mod-ico {
-    width: 34px;
-    height: 34px;
-    flex: 0 0 34px;
-    border-radius: 8px;
-    background: rgba(227,74,95,0.14);
-    border: 1px solid rgba(227,74,95,0.35);
+  .stg-a-orb {
+    width: 60px;
+    height: 60px;
+    flex: 0 0 60px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 32% 28%, #3c2b22, #18110e);
+    border: 2px solid #8a6c42;
     display: flex;
     align-items: center;
     justify-content: center;
-    font-size: 19px;
+    font-size: 28px;
+    cursor: pointer;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.45);
+    transition: transform 0.12s ease, border-color 0.15s ease;
   }
-  .stage-mod-card.is-calm .stage-mod-ico {
-    background: rgba(255,255,255,0.05);
-    border-color: rgba(255,255,255,0.12);
-    color: var(--muted);
+  .stg-a-orb:hover { transform: scale(1.04); border-color: var(--gold); }
+  .stg-a-orb.is-mid { border-color: #f39c4f; box-shadow: 0 0 14px rgba(243,156,79,0.28); }
+  .stg-a-orb.is-boss {
+    border-color: #e34a5f;
+    background: radial-gradient(circle at 32% 28%, #5e1d27, #1c080b);
+    box-shadow: 0 0 18px rgba(227,74,95,0.42);
   }
-  .stage-mod-body {
+  .stg-a-orb.is-calm { cursor: default; border-color: #5a5247; color: #8c8274; }
+  .stg-a-orb.is-calm:hover { transform: none; border-color: #5a5247; }
+  .stg-a-mid {
     flex: 1;
-    min-width: 0;
     display: flex;
     flex-direction: column;
-    gap: 2px;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    cursor: pointer;
   }
-  .stage-mod-name {
-    font-size: 12px;
-    font-weight: 800;
-    color: #ffb8b0;
+  .stg-a-mid.is-calm { cursor: default; }
+
+  /* Proposal B: Top HUD-Mirror Strip + Bottom Dedicated Hazard Capsule Row */
+  .stg-b-wrap {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 2px 2px;
+  }
+  .stg-b-hud {
     display: flex;
     align-items: center;
-    gap: 4px;
+    justify-content: space-between;
+    background: rgba(0,0,0,0.3);
+    border: 1px solid #3c3022;
+    border-radius: 9px;
+    padding: 9px 12px;
+    min-height: 52px;
   }
-  .stage-mod-card.is-calm .stage-mod-name { color: #d5cab6; }
-  .stage-mod-desc {
-    font-size: 10.5px;
-    color: #b7ab99;
-    line-height: 1.35;
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    -webkit-box-orient: vertical;
+  .stg-b-hud.is-boss {
+    border-color: rgba(227,74,95,0.45);
+    background: linear-gradient(90deg, rgba(64,18,24,0.6), rgba(22,12,14,0.75));
+  }
+  .stg-b-left {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 13px;
+    font-weight: 900;
+    color: #f6e7c6;
+  }
+  .stg-b-dot {
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    border: 1.5px solid #c9a058;
+    background: #2f251b;
+    flex: 0 0 auto;
+  }
+  .stg-b-dot.is-mid { width: 18px; height: 18px; border-color: #f39c4f; background: #472d18; }
+  .stg-b-dot.is-boss { width: 20px; height: 20px; border-color: #e34a5f; background: #591822; }
+  .stg-b-mod {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    background: rgba(0,0,0,0.34);
+    border: 1px solid rgba(227,74,95,0.36);
+    border-radius: 9px;
+    padding: 8px 10px;
+    cursor: pointer;
+    transition: border-color 0.14s ease;
+  }
+  .stg-b-mod:hover { border-color: rgba(255,140,152,0.72); }
+  .stg-b-mod.is-boss {
+    background: linear-gradient(90deg, rgba(84,20,30,0.55), rgba(34,12,16,0.65));
+    border-color: rgba(227,74,95,0.55);
+  }
+  .stg-b-mod.is-calm {
+    border-color: rgba(155,146,132,0.22);
+    background: rgba(255,255,255,0.02);
+    cursor: default;
+    justify-content: center;
+  }
+  .stg-b-mod.is-calm:hover { border-color: rgba(155,146,132,0.22); }
+  .stg-b-mod-left {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .stg-b-mod-ico {
+    width: 38px;
+    height: 38px;
+    border-radius: 9px;
+    background: rgba(227,74,95,0.16);
+    border: 1px solid rgba(227,74,95,0.42);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 21px;
+  }
+  .stg-b-rf-btn {
+    height: 36px;
+    padding: 0 11px;
+    border-radius: 8px;
+    border: 1.5px solid var(--brass-dim);
+    background: linear-gradient(180deg, #2d231a, #1c1510);
+    color: #ff8ea1;
+    font-size: 12px;
+    font-weight: 900;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-variant-numeric: tabular-nums;
+  }
+  .stg-b-rf-btn:hover { border-color: var(--gold); background: #382c20; }
+  .stg-b-rf-btn.unaffordable { opacity: 0.5; border-color: rgba(227,74,95,0.5); }
+  .stg-b-rf-btn .ui-svg-ico { width: 16px; height: 16px; color: #f3d28c; }
+  .stg-b-rf-btn .ico-sage-gem { width: 12px; height: 12px; }
+
+  /* Proposal C (Recommended): Unified 4-Column Grid Alignment (Col 1-2 Stage Box | Col 3 Card-Sized Hazard Card | Col 4 Aligned Refresh!) */
+  .stg-c-row {
+    height: 100%;
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    justify-content: center;
+    gap: 11px;
+  }
+  .stg-c-main {
+    width: calc(var(--card-w, 74px) * 2 + 11px);
+    height: calc(var(--card-h, 82px) + 27px);
+    flex: 0 0 auto;
+    border-radius: 9px;
+    border: 1.5px solid #493b2a;
+    background: linear-gradient(160deg, rgba(38,30,22,0.92), rgba(20,16,13,0.95));
+    padding: 9px 11px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    position: relative;
     overflow: hidden;
   }
+  .stg-c-main.is-calm {
+    width: calc(var(--card-w, 74px) * 4 + 33px);
+  }
+  .stg-c-main.is-boss {
+    border-color: rgba(227,74,95,0.62);
+    background: linear-gradient(150deg, rgba(78,20,30,0.88), rgba(24,10,13,0.96));
+    box-shadow: inset 0 0 22px rgba(227,74,95,0.18);
+  }
+  .stg-c-main-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px;
+  }
+  .stg-c-code {
+    font-size: 12px;
+    font-weight: 900;
+    color: #f6e7c6;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    white-space: nowrap;
+  }
+  .stg-c-main-mid {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+  }
+  .stg-c-hz-wrap {
+    width: var(--card-w, 74px);
+    flex: 0 0 var(--card-w, 74px);
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 5px;
+  }
+  .stg-c-hz-card {
+    width: var(--card-w, 74px);
+    height: var(--card-h, 82px);
+    box-sizing: border-box;
+    border-radius: 8px;
+    border: 1.5px solid rgba(227,74,95,0.68);
+    background: linear-gradient(180deg, #351a1f, #1d1114);
+    padding: 5px 3px 4px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+    cursor: pointer;
+    box-shadow: 0 0 12px rgba(227,74,95,0.18);
+    transition: transform 0.12s ease, border-color 0.15s ease;
+  }
+  .stg-c-hz-card:hover { transform: translateY(-2px); border-color: #ff8e9e; }
+  .stg-c-hz-ico {
+    font-size: 28px;
+    line-height: 1;
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .stg-c-hz-bar {
+    width: 100%;
+    height: 22px;
+    border-radius: 6px;
+    background: rgba(227,74,95,0.14);
+    border: 1px solid rgba(227,74,95,0.36);
+    color: #ffb8b0;
+    font-size: 10px;
+    font-weight: 800;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+  }
+  .stg-c-hz-bar:hover { border-color: #ff8e9e; }
 
-  /* Lower B Pane: Alchemy Bench Reserved Placeholder (Wave 2) */
+  /* Lower B Pane: Interactive Card Alchemy Bench (Full Unified Card Size + Recipe Icon Button + Confirm Button!) */
   .alchemy-hdr {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    font-size: 11px;
+    min-height: 26px;
+    padding: 0 2px;
+    font-size: 11.5px;
     font-weight: 800;
-    color: #c2b49a;
+    color: #d6c5a3;
   }
-  .alchemy-lock-tag {
-    font-size: 9.5px;
-    font-weight: 700;
-    padding: 1px 6px;
-    border-radius: 999px;
-    background: rgba(255,255,255,0.05);
-    border: 1px solid #3c3328;
-    color: #8f8474;
+  .recipe-ico-btn {
+    width: 26px;
+    height: 26px;
+    border-radius: 7px;
+    border: 1px solid #594630;
+    background: rgba(212,164,84,0.1);
+    color: #f0cf84;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    transition: background 0.14s ease, border-color 0.14s ease, transform 0.1s ease;
   }
+  .recipe-ico-btn:hover { background: rgba(212,164,84,0.22); border-color: var(--gold); }
+  .recipe-ico-btn:active { transform: scale(0.94); }
+  .recipe-ico-btn svg { width: 15px; height: 15px; display: block; }
+
   .alchemy-slots-row {
     flex: 1;
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 10px;
-    margin-top: 6px;
-    opacity: 0.62;
+    gap: 4px;
+    padding-top: 6px;
   }
   .alchemy-sock {
-    width: 64px;
-    height: 70px;
+    width: var(--card-w, 74px);
+    height: var(--card-h, 82px);
+    flex: 0 0 var(--card-w, 74px);
     border-radius: 8px;
-    border: 1.5px dashed #524434;
-    background: rgba(0,0,0,0.28);
+    border: 1.5px dashed #554533;
+    background: rgba(10, 8, 6, 0.48);
     display: flex;
-    flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 2px;
-    font-size: 10px;
-    font-weight: 700;
-    color: #8a7f70;
+    position: relative;
+    transition: border-color 0.14s ease, background 0.14s ease, box-shadow 0.14s ease, transform 0.14s ease;
+  }
+  .alchemy-sock.has-card {
+    border: none;
+    background: transparent;
+  }
+  .alchemy-sock.drop-hot {
+    border-color: var(--gold);
+    box-shadow: 0 0 12px rgba(245,200,76,0.34);
+  }
+  .alchemy-sock.drop-hover {
+    border-color: #fff2a8;
+    border-style: solid;
+    background: rgba(245,200,76,0.16);
+    box-shadow: 0 0 18px rgba(245,200,76,0.62);
+    transform: translateY(-2px);
   }
   .alchemy-sock.result {
     border-color: rgba(212,164,84,0.45);
     background: rgba(212,164,84,0.06);
-    color: #bda374;
+    color: rgba(212,164,84,0.52);
+  }
+  .alchemy-sock.result.ready-preview {
+    border-color: rgba(245,200,76,0.85);
+    background: rgba(245,200,76,0.12);
+    color: var(--gold);
+    box-shadow: inset 0 0 14px rgba(245,200,76,0.2);
+  }
+  .alchemy-sock.result.has-card {
+    border: none;
+    background: transparent;
+    box-shadow: 0 0 16px rgba(245,200,76,0.42);
+  }
+  .alchemy-sock.result.output-pop {
+    animation: alchemyPop 0.36s cubic-bezier(0.22, 1.3, 0.36, 1);
+  }
+  @keyframes alchemyPop {
+    0% { transform: scale(0.76); filter: brightness(1.8); }
+    65% { transform: scale(1.06); }
+    100% { transform: scale(1); filter: brightness(1); }
+  }
+  .alchemy-preview-q {
+    font-size: 24px;
+    font-weight: 900;
+    color: var(--gold);
+    line-height: 1;
   }
   .alchemy-op {
-    font-size: 14px;
+    font-size: 11px;
     font-weight: 900;
-    color: #7d705e;
+    color: #82735f;
+    flex: 0 0 auto;
+    user-select: none;
   }
+  .alchemy-confirm-btn {
+    height: var(--card-h, 82px);
+    flex: 1 1 56px;
+    min-width: 50px;
+    max-width: var(--card-w, 74px);
+    margin-left: 4px;
+    border-radius: 9px;
+    border: 1.5px solid #4d3f2e;
+    background: #231d17;
+    color: #877b6a;
+    cursor: not-allowed;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    font-size: 11.5px;
+    font-weight: 900;
+    transition: transform 0.12s ease, border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease, color 0.15s ease;
+  }
+  .alchemy-confirm-btn .ui-svg-ico { width: 22px; height: 22px; }
+  .alchemy-confirm-btn.is-ready {
+    background: linear-gradient(180deg, #e5b762, #a26f24);
+    border-color: #fae0a0;
+    color: #1c1104;
+    cursor: pointer;
+    box-shadow: 0 0 14px rgba(245,200,76,0.34);
+  }
+  .alchemy-confirm-btn.is-ready:hover { filter: brightness(1.06); }
+  .alchemy-confirm-btn.is-ready:active { transform: scale(0.96); }
 
   /* Fixed 3-Column Bottom Bar (Left: 檯面 | Center: ▶ 進關 | Right: 🎒 背包 <-> 🛒 商店) */
   .buy-bottom-bar {
@@ -2866,38 +3131,40 @@
 
               <!-- Pack Open Multi-Choice Overlay -->
               <div class="pack-open-overlay" id="buyPackOverlay">
-                <div class="pack-open-title" id="packOpenTitle">煉金卡包・三選一</div>
+                <div class="pack-open-title" id="packOpenTitle">煉金卡包</div>
                 <div class="pack-open-cards" id="packOpenCards"></div>
-                <div class="pack-open-sub" id="packOpenSub">點選或拖向下方背包收錄</div>
-                <button class="mini-cost-btn" id="btnSkipPack" type="button">跳過開包</button>
+                <button class="mini-cost-btn" id="btnSkipPack" type="button">跳過</button>
               </div>
 
               <!-- B Page Upper: Unlimited Scrolling Backpack (Matches Gameplay Read-Only Backpack!) -->
               <div class="buy-pane" id="buyBackpackPane">
                 <div class="bp-grid" id="buyBpGrid"></div>
               </div>
-
-              <!-- Unequip Drop Overlay (shown when dragging an equipped card down to Backpack) -->
-              <div class="unequip-hint" id="unequipHint">放手卸下回背包</div>
             </div>
 
-            <!-- Shared Lower Zone (Fixed Height): Stage Info (A) / Alchemy Bench Placeholder (B) -->
+            <!-- Shared Lower Zone (Increased Height): Stage Info (A) / Interactive Card Alchemy Bench (B) -->
             <div class="buy-lower" id="buyLower">
               <!-- A Page Lower: Upcoming Stage Info & Modifier Reroll -->
               <div class="buy-pane active" id="buyStagePane"></div>
 
-              <!-- B Page Lower: Card Alchemy Bench Reserved Slot (Wave 2) -->
+              <!-- B Page Lower: Interactive Card Alchemy Bench -->
               <div class="buy-pane" id="buyAlchemyPane">
                 <div class="alchemy-hdr">
-                  <span style="display:inline-flex;align-items:center;gap:5px;"><span class="ui-svg-ico sm" data-ui-ico="flask"></span><span>卡牌鍊成台</span></span>
-                  <span class="alchemy-lock-tag">第一波佔位・待開放</span>
+                  <span id="alchemyHdrTitle">卡牌鍊成</span>
+                  <button class="recipe-ico-btn" id="btnRecipeBook" type="button" title="鍊成配方">
+                    <span class="ui-svg-ico" data-ui-ico="book"></span>
+                  </button>
                 </div>
                 <div class="alchemy-slots-row">
-                  <div class="alchemy-sock"><span>素材 A</span></div>
+                  <div class="alchemy-sock" id="alchemySlot0" data-alch-idx="0"></div>
                   <span class="alchemy-op">＋</span>
-                  <div class="alchemy-sock"><span>素材 B</span></div>
+                  <div class="alchemy-sock" id="alchemySlot1" data-alch-idx="1"></div>
                   <span class="alchemy-op">➜</span>
-                  <div class="alchemy-sock result"><span class="ui-svg-ico lg" data-ui-ico="flask"></span><span>鍊成</span></div>
+                  <div class="alchemy-sock result" id="alchemyOutputSlot"></div>
+                  <button class="alchemy-confirm-btn" id="btnConfirmAlchemy" type="button" disabled>
+                    <span class="ui-svg-ico" data-ui-ico="flask"></span>
+                    <span>鍊成</span>
+                  </button>
                 </div>
               </div>
             </div>
@@ -3018,7 +3285,6 @@
             <div class="inspect-sub" id="inspectSub">基礎分 ×3</div>
             <div class="inspect-desc" id="inspectDesc">詳細效果說明</div>
             <div class="inspect-actions" id="inspectActions"></div>
-            <div class="inspect-hint">點擊空白處關閉</div>
           </div>
         </div>
 
@@ -3035,6 +3301,19 @@
   </div>
 
   <div class="ctrl-scroll">
+    <!-- Next-Stage Lower-Pane Minimal Layout Proposals (A / B / C) -->
+    <div class="ctrl-group">
+      <div class="ctrl-group-title">
+        <span>下一關區塊提案對照</span>
+        <span style="color:var(--cyan);font-weight:700">A頁下半</span>
+      </div>
+      <div class="seg-row" id="grpStageLayout">
+        <button class="seg-btn" data-stglayout="A">方案 A・三段式</button>
+        <button class="seg-btn" data-stglayout="B">方案 B・HUD+干擾列</button>
+        <button class="seg-btn active" data-stglayout="C">方案 C・4欄干擾卡</button>
+      </div>
+    </div>
+
     <!-- 4-Row Organized State Switcher (Quick Presets & finalized FB-035 controls removed!) -->
     <div class="ctrl-group">
       <div class="ctrl-group-title">狀態切換測試</div>
@@ -3327,7 +3606,8 @@
     calm: `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="2.2" fill="currentColor"/></svg>`,
     pack_card: `<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4.5" y="3.5" width="11.5" height="15" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M8.5 20.5h9a2 2 0 0 0 2-2V7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><polygon points="10.2,8.2 12.2,11 10.2,13.8 8.2,11" fill="currentColor"/></svg>`,
     pack_part: `<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="6.5" width="16" height="13" rx="2.4" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M9 6.5V5a1.8 1.8 0 0 1 1.8-1.8h2.4A1.8 1.8 0 0 1 15 5v1.5" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="13" r="2.8" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>`,
-    pack_potion: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 3.5h5M10.5 3.5v4.8L6.2 16a3 3 0 0 0 2.6 4.5h6.4a3 3 0 0 0 2.6-4.5l-4.3-7.7V3.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M7.8 15.2c1.8-1 3.8 1 6.4 0" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>`
+    pack_potion: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 3.5h5M10.5 3.5v4.8L6.2 16a3 3 0 0 0 2.6 4.5h6.4a3 3 0 0 0 2.6-4.5l-4.3-7.7V3.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M7.8 15.2c1.8-1 3.8 1 6.4 0" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>`,
+    book: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 5.5A2.5 2.5 0 0 1 7 3h11.5v16.5H7a2.5 2.5 0 0 0-2.5 2V5.5Z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/><path d="M4.5 19.5A2.5 2.5 0 0 1 7 17h11.5M9 7.5h6M9 11h4.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>`
   };
 
   const WUXING_META = [
@@ -3426,8 +3706,11 @@
       { ...makeCardInst('potion_fire'), sold: false }
     ],
     shopPacks: SHOP_PACK_DEFS.map(p => ({ ...p, sold: false })),
-    openPack: null,     // { packName, packKind, cards: [inst, inst, inst] }
-    pendingPart: null   // { name, returnTab: 'shop'|'backpack' } — non-cancellable pin targeting!
+    openPack: null,          // { packName, packKind, cards: [inst, inst, inst] }
+    pendingPart: null,       // { name, returnTab: 'shop'|'backpack' } — non-cancellable pin targeting!
+    alchemyInputs: [null, null], // Interactive alchemy material sockets (Slot A, Slot B)
+    alchemyOutput: null,         // Output socket (Slot C — take-only, NEVER accepts drops!)
+    stageLayout: 'C'             // Lower A Next-Stage minimal layout proposal: A | B | C
   };
 
   function isBuyPhase() { return state.macroMode === 'buy'; }
@@ -4265,6 +4548,181 @@
     return true;
   }
 
+  // ==================== INTERACTIVE CARD ALCHEMY BENCH OPERATIONS ====================
+  function moveToAlchemyInput(fromSource, fromKey, targetAlchIdx) {
+    if (targetAlchIdx !== 0 && targetAlchIdx !== 1) return false;
+    const existing = state.alchemyInputs[targetAlchIdx];
+
+    if (fromSource === 'buy_backpack') {
+      const bpIdx = state.backpack.findIndex(x => x.uid === fromKey);
+      if (bpIdx < 0) return false;
+      const card = state.backpack.splice(bpIdx, 1)[0];
+      state.alchemyInputs[targetAlchIdx] = card;
+      if (existing) state.backpack.push(existing);
+      syncUI();
+      return true;
+    }
+    if (fromSource === 'equipped_slot') {
+      const card = state.equippedSlots[fromKey];
+      if (!card) return false;
+      state.alchemyInputs[targetAlchIdx] = card;
+      if (existing && existing.kind === 'card') {
+        state.equippedSlots[fromKey] = existing;
+      } else {
+        state.equippedSlots[fromKey] = null;
+        if (existing) state.backpack.push(existing);
+      }
+      syncUI();
+      return true;
+    }
+    if (fromSource === 'alchemy_input') {
+      if (fromKey === targetAlchIdx) return false;
+      state.alchemyInputs[targetAlchIdx] = state.alchemyInputs[fromKey];
+      state.alchemyInputs[fromKey] = existing;
+      syncUI();
+      return true;
+    }
+    return false;
+  }
+
+  function moveFromAlchemyInputToBackpack(alchIdx) {
+    const card = state.alchemyInputs[alchIdx];
+    if (!card) return false;
+    state.alchemyInputs[alchIdx] = null;
+    state.backpack.push(card);
+    syncUI();
+    return true;
+  }
+
+  function moveFromAlchemyInputToSlot(alchIdx, targetSlotIdx) {
+    const card = state.alchemyInputs[alchIdx];
+    if (!card || card.kind !== 'card') return false;
+    const prev = state.equippedSlots[targetSlotIdx];
+    state.equippedSlots[targetSlotIdx] = card;
+    state.alchemyInputs[alchIdx] = prev || null;
+    syncUI();
+    return true;
+  }
+
+  function claimAlchemyOutputToBackpack() {
+    if (!state.alchemyOutput) return false;
+    const card = state.alchemyOutput;
+    state.alchemyOutput = null;
+    state.backpack.push(card);
+    syncUI();
+    toast(`已取走「${card.name}」至背包`);
+    return true;
+  }
+
+  function claimAlchemyOutputToSlot(targetSlotIdx) {
+    const card = state.alchemyOutput;
+    if (!card || card.kind !== 'card') return false;
+    const prev = state.equippedSlots[targetSlotIdx];
+    state.equippedSlots[targetSlotIdx] = card;
+    state.alchemyOutput = null;
+    if (prev) state.backpack.push(prev);
+    syncUI();
+    toast(prev ? `「${card.name}」裝備並將「${prev.name}」收進背包` : `已裝備「${card.name}」`);
+    return true;
+  }
+
+  function useFromAlchemy(source, key) {
+    let card = null;
+    if (source === 'alchemy_input') {
+      card = state.alchemyInputs[key];
+      if (!card || (card.kind !== 'part' && card.kind !== 'potion')) return false;
+      state.alchemyInputs[key] = null;
+    } else if (source === 'alchemy_output') {
+      card = state.alchemyOutput;
+      if (!card || (card.kind !== 'part' && card.kind !== 'potion')) return false;
+      state.alchemyOutput = null;
+    }
+    if (!card) return false;
+    return applyConsumableImmediate(card, 'backpack');
+  }
+
+  function sellFromAlchemy(source, key) {
+    let card = null;
+    if (source === 'alchemy_input') {
+      card = state.alchemyInputs[key];
+      if (!card) return false;
+      state.alchemyInputs[key] = null;
+    } else if (source === 'alchemy_output') {
+      card = state.alchemyOutput;
+      if (!card) return false;
+      state.alchemyOutput = null;
+    }
+    if (!card) return false;
+    const refund = cardSellValue(card);
+    state.gold += refund;
+    syncUI();
+    toast(`已出售「${card.name}」（+${refund} 金幣）`);
+    return true;
+  }
+
+  function resolveAlchemyPreview() {
+    const [a, b] = state.alchemyInputs;
+    if (!a || !b) return null;
+    if (a.id === b.id) return { mode: 'refine', label: '精煉', id: a.id };
+    if (a.id.startsWith('part_') && a.id.endsWith('_stone') && b.id.startsWith('part_') && b.id.endsWith('_stone')) {
+      return { mode: 'recipe', label: '配方', id: 'element_array' };
+    }
+    if (a.kind === 'potion' && b.kind === 'potion') {
+      return { mode: 'recipe', label: '配方', id: 'compound_chamber' };
+    }
+    return { mode: 'free', label: '?', id: null };
+  }
+
+  function confirmAlchemy() {
+    const [a, b] = state.alchemyInputs;
+    if (!a || !b) return;
+    if (state.alchemyOutput) { toast('請先取走產出成品'); return; }
+    const preview = resolveAlchemyPreview();
+    let outId = preview?.id;
+    if (!outId) {
+      const allIds = [...WAVE1_IDS.card, ...WAVE1_IDS.part, ...WAVE1_IDS.potion].filter(id => id !== a.id && id !== b.id);
+      outId = allIds[Math.floor(Math.random() * allIds.length)] || 'gold_bullet';
+    }
+    state.alchemyInputs = [null, null];
+    state.alchemyOutput = makeCardInst(outId);
+    syncUI();
+    const outSock = $('alchemyOutputSlot');
+    if (outSock) {
+      outSock.classList.remove('output-pop');
+      void outSock.offsetWidth;
+      outSock.classList.add('output-pop');
+    }
+    toast(preview?.mode === 'refine'
+      ? `同卡精煉完成：「${state.alchemyOutput.name}」`
+      : preview?.mode === 'recipe'
+        ? `配方鍊成成功：「${state.alchemyOutput.name}」`
+        : `自由鍊成產出：「${state.alchemyOutput.name}」`);
+  }
+
+  function openRecipeBook() {
+    openInspectCard({
+      rarity: 'SR',
+      badge: '鍊成配方書（沙盒示意）',
+      art: UI_SVGS.book,
+      title: '已發現配方',
+      sub: '兩張素材 ➜ 產出成品',
+      desc: '・任意兩張同卡 ➜ 同卡精煉\n・任兩張元素石 ➜ 元素鍊成陣\n・任兩張五行藥水 ➜ 大化合槽\n・其餘兩卡 ➜ 非配方自由鍊成'
+    });
+  }
+
+  function returnAlchemyCardsToBackpack() {
+    for (let i = 0; i < 2; i++) {
+      if (state.alchemyInputs[i]) {
+        state.backpack.push(state.alchemyInputs[i]);
+        state.alchemyInputs[i] = null;
+      }
+    }
+    if (state.alchemyOutput) {
+      state.backpack.push(state.alchemyOutput);
+      state.alchemyOutput = null;
+    }
+  }
+
   function rerollShop() {
     const cost = shopRerollCost();
     if (state.sageStone < cost) { toast(`賢者之石不足（需要 ${cost} 顆）`); return; }
@@ -4381,6 +4839,44 @@
         cls: 'danger',
         onClick: () => sellFromSlot(context.slotIdx)
       });
+    } else if (context.source === 'alchemy_input') {
+      actions.push({
+        label: '移回背包',
+        cls: 'primary',
+        onClick: () => moveFromAlchemyInputToBackpack(context.alchIdx)
+      });
+      if (c.kind === 'card' && findEmptySlotIdx() >= 0) {
+        actions.push({
+          label: '裝備',
+          cls: '',
+          onClick: () => moveFromAlchemyInputToSlot(context.alchIdx, findEmptySlotIdx())
+        });
+      } else {
+        actions.push({
+          label: `賣出 (+${cardSellValue(c)})`,
+          cls: 'danger',
+          onClick: () => sellFromAlchemy('alchemy_input', context.alchIdx)
+        });
+      }
+    } else if (context.source === 'alchemy_output') {
+      actions.push({
+        label: '收錄背包',
+        cls: 'primary',
+        onClick: () => claimAlchemyOutputToBackpack()
+      });
+      if (c.kind === 'card' && findEmptySlotIdx() >= 0) {
+        actions.push({
+          label: '裝備',
+          cls: '',
+          onClick: () => claimAlchemyOutputToSlot(findEmptySlotIdx())
+        });
+      } else if (c.kind === 'part' || c.kind === 'potion') {
+        actions.push({
+          label: c.kind === 'part' ? '選釘使用' : '立即使用',
+          cls: '',
+          onClick: () => useFromAlchemy('alchemy_output', 0)
+        });
+      }
     }
 
     openInspectCard({
@@ -4412,6 +4908,7 @@
     $('dropZoneUse').classList.remove('drop-hover', 'hidden');
     $('dropZoneSell').classList.remove('drop-hover');
     document.querySelectorAll('.slot-card').forEach(s => s.classList.remove('drop-hot', 'drop-hover', 'is-dragging'));
+    document.querySelectorAll('.alchemy-sock').forEach(s => s.classList.remove('drop-hot', 'drop-hover'));
     document.querySelectorAll('.shop-card, .pack-card').forEach(s => s.classList.remove('is-dragging'));
     syncBuyTabButton();
   }
@@ -4475,14 +4972,14 @@
           $('buyTabBpCount').style.display = 'none';
           document.querySelectorAll('#rowCards .slot-card.is-empty').forEach(s => s.classList.add('drop-hot'));
         }
-      } else if (meta.source === 'buy_backpack' || meta.source === 'equipped_slot') {
+      } else if (meta.source === 'buy_backpack' || meta.source === 'equipped_slot' || meta.source === 'alchemy_input' || meta.source === 'alchemy_output') {
         const c = meta.card;
         const sellVal = cardSellValue(c);
         $('buyBottomBar').classList.add('drag-actions-mode');
         $('dropZoneSell').innerHTML = `<span class="ui-svg-ico sm">${SVG_COIN}</span><span>賣出 (+${sellVal})</span>`;
-        if (meta.source === 'buy_backpack' && (c.kind === 'part' || c.kind === 'potion')) {
+        if (meta.source !== 'equipped_slot' && (c.kind === 'part' || c.kind === 'potion')) {
           $('dropZoneUse').classList.remove('hidden');
-          $('dropZoneUse').innerHTML = `<span class="ui-svg-ico sm">${UI_SVGS.bolt}</span><span>${c.kind === 'part' ? '使用選釘' : '立即使用'}</span>`;
+          $('dropZoneUse').innerHTML = `<span class="ui-svg-ico sm">${UI_SVGS.bolt}</span><span>${c.kind === 'part' ? '選釘' : '使用'}</span>`;
         } else {
           $('dropZoneUse').classList.add('hidden');
         }
@@ -4492,8 +4989,16 @@
             s.classList.add('drop-hot');
           });
         }
-        if (meta.source === 'equipped_slot' && isBuyPhase() && state.buyTab === 'backpack') {
+        // Highlight Backpack area when dragging from Equipped Slots or Alchemy Bench!
+        if (meta.source !== 'buy_backpack' && isBuyPhase() && state.buyTab === 'backpack') {
           $('buyUpper').classList.add('drop-hot');
+        }
+        // Highlight Alchemy Input Slots 0 & 1 (NEVER Output Slot C — take-only!)
+        if (isBuyPhase() && state.buyTab === 'backpack' && meta.source !== 'alchemy_output') {
+          [0, 1].forEach(idx => {
+            if (meta.source === 'alchemy_input' && meta.alchIdx === idx) return;
+            $(`alchemySlot${idx}`)?.classList.add('drop-hot');
+          });
         }
       }
     };
@@ -4508,6 +5013,7 @@
       $('dropZoneSell').classList.remove('drop-hover');
       $('buyUpper').classList.remove('drop-hover');
       document.querySelectorAll('#rowCards .slot-card').forEach(s => s.classList.remove('drop-hover'));
+      document.querySelectorAll('.alchemy-sock').forEach(s => s.classList.remove('drop-hover'));
 
       if (meta.source === 'shop_offer' || meta.source === 'shop_pack' || meta.source === 'pack_choice') {
         if ($('btnToggleBuyTab').classList.contains('buy-drop-hot') && pointInEl(x, y, $('btnToggleBuyTab'))) {
@@ -4519,17 +5025,25 @@
         document.querySelectorAll('#rowCards .slot-card.drop-hot').forEach(s => {
           if (pointInEl(x, y, s)) s.classList.add('drop-hover');
         });
-      } else if (meta.source === 'buy_backpack' || meta.source === 'equipped_slot') {
+      } else if (meta.source === 'buy_backpack' || meta.source === 'equipped_slot' || meta.source === 'alchemy_input' || meta.source === 'alchemy_output') {
         if (!$('dropZoneUse').classList.contains('hidden') && pointInEl(x, y, $('dropZoneUse'))) {
           $('dropZoneUse').classList.add('drop-hover');
         } else if (pointInEl(x, y, $('dropZoneSell'))) {
           $('dropZoneSell').classList.add('drop-hover');
-        } else if ($('buyUpper').classList.contains('drop-hot') && pointInEl(x, y, $('buyUpper'))) {
-          $('buyUpper').classList.add('drop-hover');
         } else {
-          document.querySelectorAll('#rowCards .slot-card.drop-hot').forEach(s => {
-            if (pointInEl(x, y, s)) s.classList.add('drop-hover');
+          let hitAlch = false;
+          document.querySelectorAll('.alchemy-sock.drop-hot').forEach(s => {
+            if (!hitAlch && pointInEl(x, y, s)) { s.classList.add('drop-hover'); hitAlch = true; }
           });
+          if (!hitAlch) {
+            if ($('buyUpper').classList.contains('drop-hot') && pointInEl(x, y, $('buyUpper'))) {
+              $('buyUpper').classList.add('drop-hover');
+            } else {
+              document.querySelectorAll('#rowCards .slot-card.drop-hot').forEach(s => {
+                if (pointInEl(x, y, s)) s.classList.add('drop-hover');
+              });
+            }
+          }
         }
       }
     };
@@ -4566,11 +5080,12 @@
 
       dragging = false;
       const hoveredSlot = document.querySelector('#rowCards .slot-card.drop-hover');
+      const hoveredAlch = document.querySelector('.alchemy-sock.drop-hover');
       const overBuyBtn = $('btnToggleBuyTab').classList.contains('buy-drop-hover');
       const overPreviewUse = $('btnPreviewBoard').classList.contains('use-drop-hover');
       const overUse = $('dropZoneUse').classList.contains('drop-hover');
       const overSell = $('dropZoneSell').classList.contains('drop-hover');
-      const overUnequip = $('buyUpper').classList.contains('drop-hover');
+      const overBackpackArea = $('buyUpper').classList.contains('drop-hover');
       clearDragVisuals();
       if (cancelled) return;
 
@@ -4586,11 +5101,24 @@
       } else if (meta.source === 'buy_backpack') {
         if (overUse) useBackpackCard(meta.card.uid);
         else if (overSell) sellFromBackpack(meta.card.uid);
+        else if (hoveredAlch) moveToAlchemyInput('buy_backpack', meta.card.uid, Number(hoveredAlch.dataset.alchIdx));
         else if (hoveredSlot) equipFromBackpack(meta.card.uid, Number(hoveredSlot.dataset.slotIdx));
       } else if (meta.source === 'equipped_slot') {
         if (overSell) sellFromSlot(meta.slotIdx);
-        else if (overUnequip) unequipSlot(meta.slotIdx);
+        else if (hoveredAlch) moveToAlchemyInput('equipped_slot', meta.slotIdx, Number(hoveredAlch.dataset.alchIdx));
+        else if (overBackpackArea) unequipSlot(meta.slotIdx);
         else if (hoveredSlot) swapSlots(meta.slotIdx, Number(hoveredSlot.dataset.slotIdx));
+      } else if (meta.source === 'alchemy_input') {
+        if (overUse) useFromAlchemy('alchemy_input', meta.alchIdx);
+        else if (overSell) sellFromAlchemy('alchemy_input', meta.alchIdx);
+        else if (hoveredAlch) moveToAlchemyInput('alchemy_input', meta.alchIdx, Number(hoveredAlch.dataset.alchIdx));
+        else if (overBackpackArea) moveFromAlchemyInputToBackpack(meta.alchIdx);
+        else if (hoveredSlot) moveFromAlchemyInputToSlot(meta.alchIdx, Number(hoveredSlot.dataset.slotIdx));
+      } else if (meta.source === 'alchemy_output') {
+        if (overUse) useFromAlchemy('alchemy_output', 0);
+        else if (overSell) sellFromAlchemy('alchemy_output', 0);
+        else if (overBackpackArea) claimAlchemyOutputToBackpack();
+        else if (hoveredSlot) claimAlchemyOutputToSlot(Number(hoveredSlot.dataset.slotIdx));
       }
     };
 
@@ -4642,17 +5170,17 @@
     syncBuyTabButton();
     resetPreviewBtnVisual();
 
-    // Update target banner: NON-CANCELLABLE when using a Part!
+    // Update target banner: minimal text + NON-CANCELLABLE when using a Part!
     if (state.pendingPart) {
-      $('targetBannerText').textContent = `使用「${state.pendingPart.name}」｜請點選發亮釘子安裝`;
+      $('targetBannerText').textContent = `${state.pendingPart.name}`;
       $('btnCancelTarget').style.display = 'none';
     } else {
-      $('targetBannerText').textContent = '預覽檯面｜點選發亮釘子或點右側返回';
+      $('targetBannerText').textContent = '預覽檯面';
       $('btnCancelTarget').style.display = '';
       $('btnCancelTarget').textContent = '返回商店';
     }
 
-    // 1. Upper A Row 1: 4 Single Offers (minimal — no section headers!)
+    // 1. Upper A Row 1: 4 Single Offers (minimal — no section headers, no sold text!)
     const offersGrid = $('shopOffersGrid');
     offersGrid.innerHTML = '';
     state.shopOffers.forEach((offer, idx) => {
@@ -4661,7 +5189,6 @@
       const cardEl = document.createElement('div');
       if (offer.sold) {
         cardEl.className = 'shop-card is-sold';
-        cardEl.innerHTML = `<span style="font-size:10px;color:#786f62;font-weight:700;">已售出</span>`;
       } else {
         cardEl.className = `shop-card r-${offer.rarity}`;
         cardEl.innerHTML = buildCardFaceHtml(offer);
@@ -4699,7 +5226,7 @@
       row2.appendChild(wrap);
     });
 
-    // 4th column of Row 2: Vertical Shop Refresh Button
+    // 4th column of Row 2: Shop Refresh Button (same card size) + aligned bottom sage-stone currency bar!
     const rCost = shopRerollCost();
     const rfWrap = document.createElement('div');
     rfWrap.className = 'shop-offer-wrap';
@@ -4708,23 +5235,23 @@
     rfBtn.id = 'btnRerollShop';
     rfBtn.className = 'refresh-vert-btn' + (state.sageStone < rCost ? ' unaffordable' : '');
     rfBtn.title = '花費賢者之石刷新商店';
-    rfBtn.innerHTML = `
-      <span class="rf-ico">${UI_SVGS.refresh}</span>
-      <span class="rf-cost"><span class="ico-sage-gem">${SVG_SAGE_GEM}</span><span>${rCost}</span></span>
-    `;
+    rfBtn.innerHTML = `<span class="rf-ico">${UI_SVGS.refresh}</span>`;
     rfBtn.onclick = () => rerollShop();
+
+    const rfCostBar = document.createElement('span');
+    rfCostBar.className = 'price-pill is-stone' + (state.sageStone < rCost ? ' unaffordable' : '');
+    rfCostBar.innerHTML = `<span class="ico-sage-gem">${SVG_SAGE_GEM}</span><span>${rCost}</span>`;
+    rfCostBar.onclick = () => rerollShop();
+
     rfWrap.appendChild(rfBtn);
+    rfWrap.appendChild(rfCostBar);
     row2.appendChild(rfWrap);
 
-    // 3. Upper A: Pack Open Multi-Choice Overlay
+    // 3. Upper A: Pack Open Multi-Choice Overlay (minimal text!)
     const overlay = $('buyPackOverlay');
     if (state.openPack && isShop) {
       overlay.classList.add('show');
-      const pKind = state.openPack.packKind;
-      $('packOpenTitle').textContent = `${state.openPack.packName}・三選一`;
-      $('packOpenSub').textContent = (pKind === 'part' || pKind === 'potion')
-        ? '拖向左下檯面或點選即立即使用（不可取消）'
-        : '拖向右下背包、上方空槽或點選收錄';
+      $('packOpenTitle').textContent = state.openPack.packName;
       const box = $('packOpenCards');
       box.innerHTML = '';
       state.openPack.cards.forEach((c, idx) => {
@@ -4738,75 +5265,185 @@
       overlay.classList.remove('show');
     }
 
-    // 4. Lower A: Upcoming Stage Info & Vertical Hazard Refresh Button
+    // 4. Lower A: Upcoming Stage Info — 3 Minimal Proposals (A / B / C, ZERO hazard description prose!)
     const s = STAGES[currentStageZeroIdx()];
     const isBoss = s.type === 'boss';
     const isMid = s.type === 'mid';
-    const pillCls = isBoss ? 'is-boss' : isMid ? 'is-mid' : '';
-    const pillLbl = isBoss ? '最終尾關 Boss' : isMid ? '中關' : '一般小關';
-    const titleTxt = isBoss ? `${s.code} ${s.bossName || '黃銅鍋爐偶'}` : `${s.code} 關`;
+    const isCalm = s.type === 'small';
+    const clearGold = isBoss ? 12 : isMid ? 8 : 5;
+    const targetIco = isBoss ? SVG_BLOOD_DROP : SVG_TARGET;
+    const titleTxt = isBoss ? (s.bossName || '黃銅鍋爐偶') : s.code;
+    const armorTag = isBoss ? `<span class="stg-armor-tag">🛡${state.bossArmor}</span>` : '';
+    const rewardHtml = `<span class="stg-reward-pill"><span class="ico-coin">${SVG_COIN}</span><span>+${clearGold}</span></span>`;
     const hCost = hazardRerollCost();
+    const cantAffordHz = state.sageStone < hCost;
     const stagePane = $('buyStagePane');
-    stagePane.innerHTML = `
-      <div class="stage-info-top">
-        <div class="stage-info-badge">
-          <span class="stage-type-pill ${pillCls}">${pillLbl}</span>
-          <span>${titleTxt}</span>
+
+    if (state.stageLayout === 'A') {
+      // Proposal A: 3-Segment Minimal Showcase
+      const orbCls = isBoss ? 'is-boss' : isMid ? 'is-mid' : 'is-calm';
+      const orbInner = isCalm ? `<span class="ui-svg-ico lg">${UI_SVGS.calm}</span>` : s.icon;
+      stagePane.innerHTML = `
+        <div class="stg-a-wrap">
+          <div style="display:flex;align-items:center;justify-content:space-between;">
+            <span class="stg-c-code">${titleTxt}${armorTag}</span>
+            ${rewardHtml}
+          </div>
+          <div class="stg-a-body">
+            <div class="stg-a-orb ${orbCls}" id="buyStageInspectHit">${orbInner}</div>
+            <div class="stg-a-mid${isCalm ? ' is-calm' : ''}" id="buyStageMidHit">
+              <div class="stg-target-big">${targetIco}<span>${s.target}</span></div>
+              ${!isCalm ? `<span class="stg-hz-name">${s.mod}</span>` : ''}
+            </div>
+            ${!isCalm ? `
+              <div class="shop-offer-wrap">
+                <button class="refresh-vert-btn${cantAffordHz ? ' unaffordable' : ''}" id="btnRerollHazard" type="button" style="height:56px;" title="刷新干擾"><span class="rf-ico" style="width:24px;height:24px;">${UI_SVGS.refresh}</span></button>
+                <span class="price-pill is-stone${cantAffordHz ? ' unaffordable' : ''}" id="btnRerollHazardCost"><span class="ico-sage-gem">${SVG_SAGE_GEM}</span><span>${hCost}</span></span>
+              </div>
+            ` : ''}
+          </div>
         </div>
-        <div class="stage-info-target">${isBoss ? SVG_BLOOD_DROP : SVG_TARGET}<span>${s.target}</span></div>
-      </div>
-      <div class="stage-mod-card${s.type === 'small' ? ' is-calm' : ''}" id="buyStageModCard">
-        <div class="stage-mod-ico">${s.icon ? s.icon : `<span class="ui-svg-ico lg">${UI_SVGS.calm}</span>`}</div>
-        <div class="stage-mod-body">
-          <div class="stage-mod-name">${s.mod || '無關卡干擾'}</div>
-          <div class="stage-mod-desc">${s.desc}</div>
+      `;
+    } else if (state.stageLayout === 'B') {
+      // Proposal B: Top HUD-Mirror Strip + Bottom Dedicated Hazard Capsule Row
+      const dotCls = isBoss ? 'is-boss' : isMid ? 'is-mid' : '';
+      stagePane.innerHTML = `
+        <div class="stg-b-wrap">
+          <div class="stg-b-hud${isBoss ? ' is-boss' : ''}">
+            <div class="stg-b-left"><span class="stg-b-dot ${dotCls}"></span><span>${titleTxt}</span>${armorTag}</div>
+            <div class="stg-target-big" style="font-size:18px;">${targetIco}<span>${s.target}</span></div>
+            ${rewardHtml}
+          </div>
+          ${!isCalm ? `
+            <div class="stg-b-mod${isBoss ? ' is-boss' : ''}" id="buyStageInspectHit">
+              <div class="stg-b-mod-left">
+                <div class="stg-b-mod-ico">${s.icon}</div>
+                <span class="stg-hz-name" style="font-size:13.5px;">${s.mod}</span>
+              </div>
+              <button class="stg-b-rf-btn${cantAffordHz ? ' unaffordable' : ''}" id="btnRerollHazard" type="button" title="刷新干擾">
+                <span class="ui-svg-ico">${UI_SVGS.refresh}</span>
+                <span class="ico-sage-gem">${SVG_SAGE_GEM}</span>
+                <span>${hCost}</span>
+              </button>
+            </div>
+          ` : `
+            <div class="stg-b-mod is-calm">
+              <span class="ui-svg-ico" style="color:#7d7467;">${UI_SVGS.calm}</span>
+            </div>
+          `}
         </div>
-        ${s.type !== 'small' ? `<button class="refresh-vert-btn compact-hz${state.sageStone < hCost ? ' unaffordable' : ''}" id="btnRerollHazard" type="button" title="花費賢者之石刷新關卡干擾"><span class="rf-ico">${UI_SVGS.refresh}</span><span class="rf-cost"><span class="ico-sage-gem">${SVG_SAGE_GEM}</span><span>${hCost}</span></span></button>` : ''}
-      </div>
-    `;
-    const modCard = $('buyStageModCard');
-    if (modCard && s.type !== 'small') {
-      modCard.onclick = () => openStageInspect(s);
+      `;
+    } else {
+      // Proposal C (Recommended): Unified 4-Column Grid Alignment (Col 1-2 Stage Box | Col 3 Card-Sized Hazard Card | Col 4 Aligned Refresh!)
+      stagePane.innerHTML = `
+        <div class="stg-c-row">
+          <div class="stg-c-main${isBoss ? ' is-boss' : ''}${isCalm ? ' is-calm' : ''}">
+            <div class="stg-c-main-top">
+              <span class="stg-c-code">${titleTxt}${armorTag}</span>
+              ${rewardHtml}
+            </div>
+            <div class="stg-c-main-mid">
+              <div class="stg-target-big">${targetIco}<span>${s.target}</span></div>
+            </div>
+          </div>
+          ${!isCalm ? `
+            <div class="stg-c-hz-wrap">
+              <div class="stg-c-hz-card" id="buyStageInspectHit" title="點擊查看干擾大卡">
+                <div class="stg-c-hz-ico">${s.icon}</div>
+                <span class="shop-name">${s.mod}</span>
+              </div>
+              <span class="stg-c-hz-bar" id="buyStageInspectBar">${isBoss ? 'Boss' : '干擾'}</span>
+            </div>
+            <div class="shop-offer-wrap">
+              <button class="refresh-vert-btn${cantAffordHz ? ' unaffordable' : ''}" id="btnRerollHazard" type="button" title="花費賢者之石刷新干擾">
+                <span class="rf-ico">${UI_SVGS.refresh}</span>
+              </button>
+              <span class="price-pill is-stone${cantAffordHz ? ' unaffordable' : ''}" id="btnRerollHazardCost">
+                <span class="ico-sage-gem">${SVG_SAGE_GEM}</span><span>${hCost}</span>
+              </span>
+            </div>
+          ` : ''}
+        </div>
+      `;
     }
+
+    const hit1 = $('buyStageInspectHit');
+    if (hit1 && !isCalm) hit1.onclick = () => openStageInspect(s);
+    const hit2 = $('buyStageMidHit');
+    if (hit2 && !isCalm) hit2.onclick = () => openStageInspect(s);
+    const hit3 = $('buyStageInspectBar');
+    if (hit3 && !isCalm) hit3.onclick = () => openStageInspect(s);
     const btnHz = $('btnRerollHazard');
-    if (btnHz) {
-      btnHz.onclick = (e) => { e.stopPropagation(); rerollStageHazard(); };
-    }
+    if (btnHz) btnHz.onclick = (e) => { e.stopPropagation(); rerollStageHazard(); };
+    const btnHzCost = $('btnRerollHazardCost');
+    if (btnHzCost) btnHzCost.onclick = (e) => { e.stopPropagation(); rerollStageHazard(); };
 
     // 5. Upper B: Buy-Phase Backpack Grid (4-col 10:11 cards, visually identical to Gameplay Backpack!)
     const buyGrid = $('buyBpGrid');
     buyGrid.innerHTML = '';
     const items = sortedBackpack();
-    if (!items.length) {
-      buyGrid.innerHTML = `<div class="bp-empty-note">背包目前空空如也，可從商店拖曳卡片購買</div>`;
+    items.forEach(c => {
+      const el = document.createElement('div');
+      el.className = `shop-card r-${c.rarity}`;
+      el.innerHTML = buildCardFaceHtml(c);
+      attachCardGesture(el, { source: 'buy_backpack', card: c, canDrag: true });
+      buyGrid.appendChild(el);
+    });
+
+    // 6. Lower B: Interactive Card Alchemy Bench (Slot 0, Slot 1, Output Slot C [take-only], Confirm Button)
+    [0, 1].forEach(idx => {
+      const sock = $(`alchemySlot${idx}`);
+      const c = state.alchemyInputs[idx];
+      sock.innerHTML = '';
+      sock.classList.toggle('has-card', Boolean(c));
+      if (c) {
+        const cardEl = document.createElement('div');
+        cardEl.className = `shop-card r-${c.rarity}`;
+        cardEl.innerHTML = buildCardFaceHtml(c);
+        attachCardGesture(cardEl, { source: 'alchemy_input', alchIdx: idx, card: c, canDrag: true });
+        sock.appendChild(cardEl);
+      }
+    });
+
+    const outSock = $('alchemyOutputSlot');
+    outSock.innerHTML = '';
+    const preview = resolveAlchemyPreview();
+    const outCard = state.alchemyOutput;
+    outSock.classList.toggle('has-card', Boolean(outCard));
+    outSock.classList.toggle('ready-preview', !outCard && Boolean(preview));
+    if (outCard) {
+      const cardEl = document.createElement('div');
+      cardEl.className = `shop-card r-${outCard.rarity}`;
+      cardEl.innerHTML = buildCardFaceHtml(outCard);
+      attachCardGesture(cardEl, { source: 'alchemy_output', card: outCard, canDrag: true });
+      outSock.appendChild(cardEl);
+    } else if (preview) {
+      outSock.innerHTML = preview.mode === 'free'
+        ? `<span class="alchemy-preview-q">?</span>`
+        : `<span class="ui-svg-ico lg">${UI_SVGS.flask}</span>`;
     } else {
-      items.forEach(c => {
-        const el = document.createElement('div');
-        el.className = `shop-card r-${c.rarity}`;
-        el.innerHTML = buildCardFaceHtml(c);
-        attachCardGesture(el, { source: 'buy_backpack', card: c, canDrag: true });
-        buyGrid.appendChild(el);
-      });
+      outSock.innerHTML = `<span class="ui-svg-ico lg" style="opacity:0.4;">${UI_SVGS.flask}</span>`;
     }
+
+    const canConfirm = Boolean(state.alchemyInputs[0] && state.alchemyInputs[1] && !state.alchemyOutput);
+    const confirmBtn = $('btnConfirmAlchemy');
+    confirmBtn.disabled = !canConfirm;
+    confirmBtn.classList.toggle('is-ready', canConfirm);
   }
 
   function renderGameplayBackpack() {
     const playGrid = $('playBpGrid');
     playGrid.innerHTML = '';
     const items = sortedBackpack();
-    if (!items.length) {
-      playGrid.innerHTML = `<div class="bp-empty-note">背包內無庫存卡牌</div>`;
-    } else {
-      items.forEach(c => {
-        const el = document.createElement('div');
-        el.className = `shop-card r-${c.rarity}`;
-        el.style.cursor = 'pointer';
-        el.innerHTML = buildCardFaceHtml(c);
-        // Gameplay Read-Only Backpack: tap / long-press opens big inspect card with ZERO action buttons!
-        attachCardGesture(el, { source: 'play_backpack', card: c, canDrag: false });
-        playGrid.appendChild(el);
-      });
-    }
+    items.forEach(c => {
+      const el = document.createElement('div');
+      el.className = `shop-card r-${c.rarity}`;
+      el.style.cursor = 'pointer';
+      el.innerHTML = buildCardFaceHtml(c);
+      // Gameplay Read-Only Backpack: tap / long-press opens big inspect card with ZERO action buttons!
+      attachCardGesture(el, { source: 'play_backpack', card: c, canDrag: false });
+      playGrid.appendChild(el);
+    });
   }
 
   function renderCards() {
@@ -4823,7 +5460,6 @@
       el.dataset.slotIdx = String(i);
       if (!c) {
         el.className = 'slot-card is-empty';
-        el.innerHTML = `<span class="slot-empty-lbl">空槽</span>`;
         row.appendChild(el);
         continue;
       }
@@ -5380,6 +6016,7 @@
     $('bulletIcon').innerHTML = BULLETS[state.bulletIdx].icon;
 
     // Sync active buttons
+    document.querySelectorAll('#grpStageLayout .seg-btn').forEach(b => b.classList.toggle('active', b.dataset.stglayout === state.stageLayout));
     document.querySelectorAll('#grpStage .seg-btn').forEach(b => b.classList.toggle('active', b.dataset.stage === state.stage));
     document.querySelectorAll('#grpMacro .seg-btn').forEach(b => b.classList.toggle('active', b.dataset.macro === state.macroMode));
     document.querySelectorAll('#grpBuySub .seg-btn').forEach(b => b.classList.toggle('active', b.dataset.bsub === state.buySub));
@@ -5419,7 +6056,14 @@
     requestAnimationFrame(() => applyCabinetProgress(drawerOpen ? 1 : 0, false));
   }
 
-  // Bind control events (4-Row State Switcher!)
+  // Bind control events (Next-Stage Layout Proposal Switcher + 4-Row State Switcher!)
+  document.querySelectorAll('#grpStageLayout .seg-btn').forEach(b => b.onclick = () => {
+    state.stageLayout = b.dataset.stglayout;
+    state.macroMode = 'buy';
+    state.buySub = 'shop';
+    state.buyTab = 'shop';
+    syncUI();
+  });
   document.querySelectorAll('#grpStage .seg-btn').forEach(b => b.onclick = () => {
     state.stage = b.dataset.stage;
     state.mapFocus = currentStageZeroIdx();
@@ -5662,6 +6306,7 @@
   $('btnCloseBackpack').onclick = () => setDrawerOpen(false);
   $('btnNextStage').onclick = () => {
     if (state.pendingPart) return;
+    returnAlchemyCardsToBackpack();
     state.openPack = null;
     state.macroMode = 'play';
     state.playSub = 'p0';
@@ -5669,6 +6314,8 @@
     state.hudMapOpen = false;
     syncUI();
   };
+  $('btnConfirmAlchemy').onclick = () => confirmAlchemy();
+  $('btnRecipeBook').onclick = () => openRecipeBook();
   $('btnSkip').onclick = () => toast('觸發 Phase 3 高速模擬結算');
   $('btnSkipPack').onclick = () => {
     state.openPack = null;

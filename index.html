@@ -187,34 +187,38 @@
                   <div class="pack-open-overlay" id="buyPackOverlay">
                     <div class="pack-open-title" id="packOpenTitle">煉金卡包・三選一</div>
                     <div class="pack-open-cards" id="packOpenCards"></div>
-                    <div class="pack-open-sub" id="packOpenSub">點選或拖向下方背包收錄</div>
                     <button class="mini-cost-btn" id="btnSkipPack" type="button">跳過開包</button>
                   </div>
 
                   <!-- B Page Upper: Unlimited 4-Col Backpack -->
-                  <div class="buy-pane" id="buyBackpackPane">
+                  <div class="buy-pane bp-float-wrap" id="buyBackpackPane">
                     <div class="bp-grid" id="buyBpGrid"></div>
+                    <button class="bp-sort-fab" id="btnBuyBpSort" type="button" title="切換背包排序"></button>
                   </div>
-
-                  <div class="unequip-hint" id="unequipHint">放手卸下回背包</div>
                 </div>
 
                 <div class="buy-lower" id="buyLower">
                   <!-- A Page Lower: Upcoming Stage Info & Hazard Refresh -->
                   <div class="buy-pane active" id="buyStagePane"></div>
 
-                  <!-- B Page Lower: Alchemy Bench Placeholder (Wave 2) -->
+                  <!-- B Page Lower: Interactive Card Alchemy Bench (FB-065) -->
                   <div class="buy-pane" id="buyAlchemyPane">
                     <div class="alchemy-hdr">
-                      <span class="alchemy-hdr-title"><span class="ui-svg-ico sm" id="alchemyIcoHdr"></span><span>卡牌鍊成台</span></span>
-                      <span class="alchemy-lock-tag">第一波佔位・待開放</span>
+                      <span id="alchemyHdrTitle">卡牌鍊成</span>
+                      <button class="recipe-ico-btn" id="btnRecipeBook" type="button" title="鍊成配方">
+                        <span class="ui-svg-ico" id="recipeBookBtnIco"></span>
+                      </button>
                     </div>
                     <div class="alchemy-slots-row">
-                      <div class="alchemy-sock"><span>素材 A</span></div>
+                      <div class="alchemy-sock" id="alchemySlot0" data-alch-idx="0"></div>
                       <span class="alchemy-op">＋</span>
-                      <div class="alchemy-sock"><span>素材 B</span></div>
+                      <div class="alchemy-sock" id="alchemySlot1" data-alch-idx="1"></div>
                       <span class="alchemy-op">➜</span>
-                      <div class="alchemy-sock result"><span class="ui-svg-ico lg" id="alchemyIcoRes"></span><span>鍊成</span></div>
+                      <div class="alchemy-sock result" id="alchemyOutputSlot"></div>
+                      <button class="alchemy-confirm-btn" id="btnConfirmAlchemy" type="button" disabled>
+                        <span class="ui-svg-ico" id="alchemyConfirmIco"></span>
+                        <span>鍊成</span>
+                      </button>
                     </div>
                   </div>
                 </div>
@@ -242,7 +246,10 @@
               </div>
 
               <div class="backpack-view" id="backpackView">
-                <div class="bp-grid" id="playBpGrid"></div>
+                <div class="bp-float-wrap" id="playBpWrap">
+                  <div class="bp-grid" id="playBpGrid"></div>
+                  <button class="bp-sort-fab" id="btnPlayBpSort" type="button" title="切換背包排序"></button>
+                </div>
                 <div style="display:flex;justify-content:center;flex:0 0 46px;">
                   <button class="shop-act-btn primary" id="btnCloseBackpack" type="button" style="width:100%;"><span class="ui-svg-ico sm" id="closeBpBtnIco"></span><span>返回檯面</span></button>
                 </div>

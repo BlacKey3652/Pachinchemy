@@ -5,6 +5,12 @@
 import { TUNING } from '../rules/tuning.js';
 import { getShownBallBase } from '../rules/scoring.js';
 import { BOARD_VIEW } from '../render/board-painter.js';
+import { getCardDynamicStat } from '../cards/catalog.js';
+import { renderCardArtHtml } from './icons.js';
+
+export function formatMachineMult(v) {
+  return `×${Number(v ?? 1).toFixed(2).replace(/\.00$/, '.0')}`;
+}
 
 export function createDockController({
   run,
@@ -44,6 +50,7 @@ export function createDockController({
   const lastBarFlashTs = new Map();
   const activeGaugeFloats = { lead: null, stone: null, core: null, mult: null };
   const activeElFloats = [null, null, null, null, null];
+  const activeBadgeFloats = new Map();
 
   function triggerBarFlash(el, isGold = false, throttleMs = 60) {
     if (!el) return;
@@ -183,9 +190,75 @@ export function createDockController({
     }
   }
 
+  function triggerBadgeFloat(slotIndex, badgeEl, delta) {
+    if (!badgeEl || !delta || delta <= 0) return;
+    const fmt = (v) => `+${Number(v.toFixed(2))}`;
+    const now = performance.now();
+    const cur = activeBadgeFloats.get(slotIndex);
+    if (cur && cur.parent === badgeEl && now - cur.ts < 450 && cur.el.isConnected) {
+      cur.total = Number((cur.total + delta).toFixed(2));
+      cur.ts = now;
+      cur.el.textContent = fmt(cur.total);
+      cur.el.style.animation = 'none';
+      void cur.el.offsetWidth;
+      cur.el.style.animation = '';
+      clearTimeout(cur.timer);
+      cur.timer = setTimeout(() => {
+        cur.el.remove();
+        if (activeBadgeFloats.get(slotIndex)?.el === cur.el) activeBadgeFloats.delete(slotIndex);
+      }, 740);
+      return;
+    }
+    const fl = document.createElement('span');
+    fl.className = 'wallet-delta-float mult badge-delta';
+    fl.textContent = fmt(delta);
+    badgeEl.appendChild(fl);
+    const timer = setTimeout(() => {
+      fl.remove();
+      if (activeBadgeFloats.get(slotIndex)?.el === fl) activeBadgeFloats.delete(slotIndex);
+    }, 740);
+    activeBadgeFloats.set(slotIndex, { el: fl, parent: badgeEl, total: delta, ts: now, timer });
+  }
+
   function pulseCardSlot(index) {
     const el = rowCards.children[index];
     if (el) triggerDockPop(el);
+  }
+
+  /**
+   * FB-059 / FB-060: In-place live updates during gameplay without rebuilding #rowCards DOM
+   * so card upward-jump and top-right badge pop/float animations never get cut off.
+   */
+  function syncMachineMult(machineMult) {
+    if (gaugeMult) {
+      gaugeMult.textContent = formatMachineMult(machineMult);
+    }
+  }
+
+  function syncCardDynamicBadge(slotIndex, card, delta = 0) {
+    const cardEl = rowCards.children[slotIndex];
+    if (!cardEl || !card) return;
+    const stat = getCardDynamicStat(card);
+    if (!stat) return;
+    let badgeEl = cardEl.querySelector('.sc-scale-badge');
+    if (!badgeEl) {
+      badgeEl = document.createElement('span');
+      badgeEl.className = 'sc-scale-badge';
+      badgeEl.innerHTML = `<span class="sc-scale-val">${stat.badgeText}</span>`;
+      cardEl.appendChild(badgeEl);
+    }
+    const valEl = badgeEl.querySelector('.sc-scale-val');
+    if (valEl) valEl.textContent = stat.badgeText;
+    else badgeEl.textContent = stat.badgeText;
+
+    // Identical pop + rising delta float as Row 2 base-value bar (FB-060)
+    const targetPop = valEl || badgeEl;
+    targetPop.classList.remove('wallet-pop');
+    void targetPop.offsetWidth;
+    targetPop.classList.add('wallet-pop');
+    if (delta > 0) {
+      triggerBadgeFloat(slotIndex, badgeEl, delta);
+    }
   }
 
   const walletGold = document.getElementById('walletGold');
@@ -394,21 +467,25 @@ export function createDockController({
       const isSealed = i === sealedIdx && run.macroMode === 'play';
       if (!card) {
         el.className = `slot-card is-empty${isSealed ? ' sealed' : ''}`;
-        el.innerHTML = isSealed
-          ? `<div class="seal-lock">🔒</div>`
-          : `<span class="slot-empty-lbl">空槽</span>`;
+        el.innerHTML = isSealed ? `<div class="seal-lock">🔒</div>` : '';
       } else {
-        const badgeHtml = (card.id === 'element_array' && (card.state?.multBonus || 0) > 0)
-          ? `<span class="sc-scale-badge">+${Number(card.state.multBonus).toFixed(2)}</span>`
+        const stat = getCardDynamicStat(card);
+        const badgeHtml = stat
+          ? `<span class="sc-scale-badge"><span class="sc-scale-val">${stat.badgeText}</span></span>`
           : '';
         el.className = `slot-card r-${card.rarity || 'N'}${isSealed ? ' sealed' : ''}`;
         el.innerHTML = `
           <span class="sc-cat-dot ${card.catGroup === 'array' ? 'array' : ''}"></span>
           ${badgeHtml}
-          <div class="sc-art-wrap"><div class="sc-icon">${card.icon || '🃏'}</div></div>
+          <div class="sc-art-wrap"><div class="sc-icon">${renderCardArtHtml(card, 'card')}</div></div>
           <div class="sc-title">${card.name}</div>
           ${isSealed ? '<div class="seal-lock">🔒</div>' : ''}
         `;
+        el.addEventListener('animationend', (e) => {
+          if (e.target === el) el.classList.remove('dock-pop');
+        });
+        const badgeVal = el.querySelector('.sc-scale-val');
+        badgeVal?.addEventListener('animationend', () => badgeVal.classList.remove('wallet-pop'));
         onBindSlotCard?.(el, {
           source: 'equipped_slot',
           slotIdx: i,
@@ -467,7 +544,7 @@ export function createDockController({
     }
 
     gaugeCore.textContent = fmtBase(getShownBallBase('core', params));
-    gaugeMult.textContent = `×${Number(params.machineMult).toFixed(2).replace(/\.00$/, '.0')}`;
+    gaugeMult.textContent = formatMachineMult(params.machineMult);
 
     // FB-039: Phase-specific bottom color bar on the 3 ball pills (hidden in P0/buy/settle)
     const playPhase = run.macroMode === 'play' ? (stageState?.phase ?? 'ready') : 'buy';
@@ -619,6 +696,8 @@ export function createDockController({
   return {
     update,
     syncWallet,
+    syncMachineMult,
+    syncCardDynamicBadge,
     resetWalletBaseline,
     clearWalletPops,
     pulseWuxing,

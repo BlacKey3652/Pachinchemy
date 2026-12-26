@@ -3,7 +3,7 @@
  */
 export const TUNING = Object.freeze({
   // App version (4-digit: vX.Y.Z.N where .N increments per GitHub upload)
-  APP_VERSION: 'v0.1.5.1',
+  APP_VERSION: 'v0.1.5.2',
 
   // Run starting resources
   INITIAL_GOLD: 20,
