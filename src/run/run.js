@@ -58,6 +58,7 @@ export function createRun(options = {}) {
     uidCounter: 1,
     shopOffers: [],
     shopPacks: [],
+    shopGeneratedKey: null,
     shopRerollCount: 0,
     hazardRerollCount: 0,
     openPack: null,
@@ -200,6 +201,9 @@ export function createRun(options = {}) {
       this.rewindSpring -= 1;
       this.stageRetryCounts[this.currentStageIndex] = (this.stageRetryCounts[this.currentStageIndex] || 0) + 1;
       this.shopGenerationId += 1;
+      this.shopOffers = [];
+      this.shopPacks = [];
+      this.shopGeneratedKey = null;
       this.shopRerollCount = 0;
       this.hazardRerollCount = 0;
       this.openPack = null;
@@ -299,6 +303,9 @@ export function createRun(options = {}) {
       if (this.currentStageIndex < this.stages.length - 1) {
         this.currentStageIndex += 1;
         this.shopGenerationId += 1;
+        this.shopOffers = [];
+        this.shopPacks = [];
+        this.shopGeneratedKey = null;
         this.shopRerollCount = 0;
         this.hazardRerollCount = 0;
         this.openPack = null;
@@ -315,6 +322,9 @@ export function createRun(options = {}) {
       const clamped = Math.max(0, Math.min(this.stages.length - 1, stageIndex | 0));
       this.currentStageIndex = clamped;
       this.shopGenerationId += 1;
+      this.shopOffers = [];
+      this.shopPacks = [];
+      this.shopGeneratedKey = null;
       this.shopRerollCount = 0;
       this.hazardRerollCount = 0;
       this.openPack = null;
@@ -351,6 +361,7 @@ export function createRun(options = {}) {
       this.uidCounter = 1;
       this.shopOffers = [];
       this.shopPacks = [];
+      this.shopGeneratedKey = null;
       this.shopRerollCount = 0;
       this.hazardRerollCount = 0;
       this.openPack = null;

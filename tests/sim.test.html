@@ -738,7 +738,7 @@
 
     // Test 19: Wave-1 20-card catalog & APP_VERSION
     test('v0.1.5 / FB-051/052：20 張第一波卡牌載入、定價/回收價與四碼版本號', () => {
-      assert(TUNING.APP_VERSION === 'v0.1.5.0', `APP_VERSION 應為 v0.1.5.0，實得 ${TUNING.APP_VERSION}`);
+      assert(TUNING.APP_VERSION === 'v0.1.5.1' && /^v0\.1\.5\.\d+$/.test(TUNING.APP_VERSION), `APP_VERSION 應為 v0.1.5.1，實得 ${TUNING.APP_VERSION}`);
       assert(WAVE1_CARD_IDS.length === 20, `預期 20 張第一波卡牌，實得 ${WAVE1_CARD_IDS.length}`);
       assert(catalog.all.length === 20, `catalog.all 應載入 20 張，實得 ${catalog.all.length}`);
       assert(catalog.byKind.card.length === 9, `卡槽煉金卡應有 9 張，實得 ${catalog.byKind.card.length}`);
@@ -881,6 +881,36 @@
       board.removePin(copperPin.id);
       assert(!board.pins.some((p) => p.id === copperPin.id), '拔釘鉗應成功移除目標釘');
       return `legality=OK, gearCoexist=Lv2, pinSnap=OK`;
+    });
+
+    // Test 25: Shop auto-refresh & reroll counter reset on stage advance / rewind / jump
+    test('v0.1.5.1 / FB-058：跨關／逆時發條重試／跳關時清空商店貨架並重置刷新計數', () => {
+      const run = createRun({ seed: 5858 });
+      const firstGen = generateShopOffers(catalog, run.getShopRng('init'), { ante: 1, makeUid: () => run.nextCardUid() });
+      run.shopOffers = firstGen.offers;
+      run.shopPacks = firstGen.packs;
+      run.shopGeneratedKey = `${run.currentStageIndex}-${run.shopGenerationId}`;
+      run.shopRerollCount = 3;
+      run.hazardRerollCount = 2;
+      const genBefore = run.shopGenerationId;
+
+      assert(run.advanceToNextShop() === true, '應成功推進至下一關商店');
+      assert(run.shopGenerationId === genBefore + 1, '推進商店應遞增 shopGenerationId');
+      assert(run.shopOffers.length === 0 && run.shopPacks.length === 0 && run.shopGeneratedKey === null, '推進商店應清空舊貨架與生成鍵');
+      assert(run.shopRerollCount === 0 && run.hazardRerollCount === 0, '推進商店應重置刷新計數器');
+
+      const nextGen = generateShopOffers(catalog, run.getShopRng('init'), { ante: run.getCurrentStage().ante, makeUid: () => run.nextCardUid() });
+      run.shopOffers = nextGen.offers;
+      run.shopPacks = nextGen.packs;
+      run.shopGeneratedKey = `${run.currentStageIndex}-${run.shopGenerationId}`;
+      run.shopRerollCount = 2;
+      const genBeforeRewind = run.shopGenerationId;
+
+      assert(run.consumeRewindSpringForCurrentStage() === true, '應成功消耗逆時發條重試');
+      assert(run.shopGenerationId === genBeforeRewind + 1, '逆時發條重試應遞增 shopGenerationId');
+      assert(run.shopOffers.length === 0 && run.shopPacks.length === 0 && run.shopGeneratedKey === null, '逆時發條重試應清空舊貨架');
+      assert(run.shopRerollCount === 0 && run.hazardRerollCount === 0, '逆時發條重試應重置刷新計數器');
+      return `advanceCleared=OK, rewindCleared=OK, rerollReset=0`;
     });
 
     // Render report

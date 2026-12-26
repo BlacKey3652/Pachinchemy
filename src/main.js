@@ -246,7 +246,14 @@ const overlays = createOverlays({
       overlays.clearBanners();
       stage.debugJumpPhase(phase);
       if (phase === 'settle' && stage.state.settlement) {
-        overlays.showSettlement(stage.state.settlement, run.currentStageIndex === 14);
+        if (!run.settlementRewards && run.currentStageIndex < 14) {
+          run.settlementRewards = generateSettlementRewards(catalog, run.getShopRng('reward'), {
+            stageDef: run.getCurrentStage(),
+            cabinetId: run.cabinet?.id || 'prima_materia',
+            makeUid: () => run.nextCardUid()
+          });
+        }
+        overlays.showSettlement(stage.state.settlement, run.currentStageIndex === 14, run.settlementRewards || []);
       }
       effects.clear();
       if (stage.state.boss) hud.syncBossVisualHp(stage.state.boss.hp, stage.state.boss.maxHp);
@@ -363,6 +370,7 @@ function regenerateShopShelf(tag = 'init') {
   });
   run.shopOffers = offers;
   run.shopPacks = packs;
+  run.shopGeneratedKey = `${run.currentStageIndex}-${run.shopGenerationId}`;
 }
 
 function getPartTargetPinIds() {
@@ -1182,7 +1190,8 @@ function enterBuyPhase() {
   overlays.clearBanners();
   fast3x = false;
   dock.clearWalletPops();
-  if (!run.shopOffers?.length || !run.shopPacks?.length) {
+  const expectedKey = `${run.currentStageIndex}-${run.shopGenerationId}`;
+  if (run.shopGeneratedKey !== expectedKey || !run.shopOffers?.length || !run.shopPacks?.length) {
     regenerateShopShelf('init');
   }
   shopView.setBuyTab('shop');
@@ -1240,6 +1249,7 @@ function enterPlayStage() {
   pausedByDrawer = false;
   fast3x = false;
   buildStageInstance();
+  shopView.renderGameplayBackpack();
   hud.setMapOpen(false);
   syncUI();
 }
@@ -1264,6 +1274,7 @@ function tryRestoreP1Lock() {
   frozenLaunchPower = Math.max(0.05, Math.min(1, Number(snap.launchPower) || 0.5));
   hud.rebuild();
   buildStageInstance();
+  shopView.renderGameplayBackpack();
   hud.setMapOpen(false);
   launchControl.setFrozenPower(frozenLaunchPower);
   dock.resetWalletBaseline();

@@ -1390,11 +1390,11 @@ html.is-standalone {
   height: calc(100% - var(--dock-h) - var(--shop-peek-h));
   background: linear-gradient(180deg, #1b1714 0%, #12100e 100%);
   z-index: 18;
-  padding: 12px 12px calc(14px + var(--safe-bottom-pad));
+  padding: 7px 9px calc(8px + var(--safe-bottom-pad));
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  overflow-y: auto;
+  gap: 6px;
+  overflow: hidden;
 }
 .phone-screen.phase-buy .bottom-dock .dock-row-wallet,
 .phone-screen.wallet-pinned .bottom-dock .dock-row-wallet { display: none; }
@@ -1409,7 +1409,8 @@ html.is-standalone {
 .phone-screen.wallet-pinned .shop-layer {
   top: calc(100% - var(--r4-h) - 4px - var(--safe-bottom-pad));
   height: calc(100% - var(--dock-h) - var(--shop-peek-h) - 6px);
-  padding-bottom: 12px;
+  padding: 7px 9px 8px;
+  overflow: hidden;
 }
 
 .fixed-buy-wallet {
@@ -1548,8 +1549,15 @@ html.is-standalone {
   gap: 10px;
   height: 100%;
 }
-.shop-layer.show-backpack .shop-view { display: none; }
+.shop-layer.show-backpack .shop-view,
+.shop-layer.show-backpack #buyDrawerRoot { display: none; }
 .shop-layer.show-backpack .backpack-view { display: flex; }
+#btnCloseBackpack {
+  width: 100%;
+  height: 46px;
+  min-height: 46px;
+  flex: 1 1 100%;
+}
 .bp-grid {
   flex: 1;
   overflow-y: auto;
@@ -2705,12 +2713,11 @@ html.is-standalone {
 .part-target-banner.hidden { display: none; }
 
 /* §3.7 Dual-Page Shop / Backpack Drawer */
-#buyDrawerRoot {
-  display: flex;
+.shop-view#buyDrawerRoot {
   flex-direction: column;
   height: 100%;
   gap: 8px;
-  padding: 8px 8px 6px;
+  padding: 0;
 }
 .buy-upper {
   position: relative;
@@ -2748,7 +2755,7 @@ html.is-standalone {
 }
 .buy-lower {
   flex: 0 0 auto;
-  min-height: 112px;
+  min-height: 98px;
   border-radius: 10px;
   background: rgba(14, 11, 8, 0.62);
   border: 1px solid rgba(212, 164, 84, 0.2);
@@ -3035,17 +3042,26 @@ html.is-standalone {
 .buy-bottom-bar {
   position: relative;
   flex: 0 0 46px;
+  height: 46px;
+  min-height: 46px;
   display: grid;
-  grid-template-columns: 1fr 1.25fr 1fr;
+  grid-template-columns: 0.92fr 1.28fr 1.05fr;
+  grid-template-rows: 46px;
+  align-items: stretch;
   gap: 6px;
 }
 .buy-bottom-bar .shop-act-btn {
-  display: inline-flex;
+  display: flex;
   align-items: center;
   justify-content: center;
   gap: 4px;
+  width: 100%;
+  height: 46px;
+  min-height: 46px;
+  padding: 6px 6px;
   font-size: 12px;
-  padding: 0 6px;
+  line-height: 1.1;
+  box-sizing: border-box;
   position: relative;
 }
 .ui-svg-ico { width: 17px; height: 17px; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
