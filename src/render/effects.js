@@ -336,6 +336,35 @@ export function createEffects({
     cascades.push(item);
   }
 
+  function addIndependentBonus({ x, y, score, damage = 0, isBoss = false, bossMaxHp = 0, highFever = false }) {
+    const px = Math.max(36, Math.min(334, x ?? 184));
+    const py = Math.min(468, y ?? 456);
+    if (isBoss && damage > 0) {
+      addBossDamageSequence({
+        x: px,
+        y: py,
+        text: `+${Math.round(score)}`,
+        color: highFever ? '#ffe582' : '#7ef7eb',
+        size: 16,
+        damage,
+        bossMaxHp,
+        highFever
+      });
+      return;
+    }
+    addScorePopup({
+      x: px,
+      y: py,
+      text: `+${Math.round(score)}`,
+      color: highFever ? '#ffe582' : '#7ef7eb',
+      size: 17,
+      combo: 2
+    });
+    if (!isBoss && score > 0) {
+      onScoreSettle?.(score);
+    }
+  }
+
   function addBossDamageSequence({
     x,
     y,
@@ -478,14 +507,19 @@ export function createEffects({
             for (const p of nextStep.dockPops) onDockPop?.(p);
           } else {
             // All cascade waves settled on final score!
-            if (cs.isBoss && cs.damage > 0) {
+            if (cs.isBoss && cs.damage !== 0) {
+              // FB-053: Both positive damage AND negative forbidden_stone heal launch an arc beam to Boss HP bar
               cs.phase = 'fly';
               cs.flyAge = 0;
               cs.launchX = cs.x;
               cs.launchY = cs.y;
+              const isHeal = cs.damage < 0;
+              if (isHeal) cs.beamColor = '#d95cf0';
               const targetRatio = reserveBossBeamTarget ? reserveBossBeamTarget(cs.damage) : 0.5;
               cs.x1 = 14 + targetRatio * 372;
-              if (cs.tier === 2) {
+              if (isHeal) {
+                ripples.push({ x: cs.launchX, y: cs.launchY, r: 6, maxR: 36, color: '#d95cf0', age: 0, duration: 0.30 });
+              } else if (cs.tier === 2) {
                 ripples.push({ x: cs.launchX, y: cs.launchY, r: 6, maxR: 34, color: cs.beamColor, age: 0, duration: 0.28 });
               } else if (cs.tier >= 3) {
                 ripples.push({ x: cs.launchX, y: cs.launchY, r: 8, maxR: 54, color: '#ff5242', age: 0, duration: 0.34 });
@@ -493,9 +527,7 @@ export function createEffects({
                 triggerShake(0.16, 2.6);
               }
             } else {
-              if (cs.isBoss && cs.damage < 0) {
-                onBossBeamHit?.(cs.damage, 1);
-              } else if (!cs.isBoss && !cs.isNull) {
+              if (!cs.isBoss && !cs.isNull) {
                 onScoreSettle?.(cs.score);
               }
               cs.phase = 'fade';
@@ -852,6 +884,7 @@ export function createEffects({
     addElementPinBurst,
     addBurstEffect,
     addJackpotEffect,
+    addIndependentBonus,
     addBossDamageSequence,
     addBossBeam,
     addNudgeShake,

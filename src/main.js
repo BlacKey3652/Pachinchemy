@@ -5,8 +5,17 @@ import { createBoard } from './engine/board.js';
 import { World } from './engine/world.js';
 import { CLASSIC_CABINET } from './cabinets/classic.js';
 import { createHookBus } from './cards/hooks.js';
+import { loadCardCatalog, getValidPinsForPart } from './cards/catalog.js';
 import { createStageController } from './rules/stage.js';
 import { createRun } from './run/run.js';
+import {
+  getShopRerollCost,
+  getHazardRerollCost,
+  generateShopOffers,
+  generatePackChoices,
+  generateSettlementRewards
+} from './run/shop.js';
+import { pickMidModifier, pickBossHazard } from './rules/modifiers.js';
 import { createSynth } from './audio/synth.js';
 import { createBoardPainter, BOARD_VIEW } from './render/board-painter.js';
 import { createEffects } from './render/effects.js';
@@ -33,6 +42,8 @@ const toastEl = document.getElementById('toast');
 
 const P1_LOCK_KEY = 'pachinchemy_p1_lock_v1';
 
+const catalog = await loadCardCatalog();
+
 let run = createRun({ cabinet: CLASSIC_CABINET });
 let board = createBoard(CLASSIC_CABINET);
 let world = new World(board, { seed: run.seed });
@@ -43,10 +54,11 @@ let stage = null;
 let drawerOpen = true; // Buy phase defaults to Shop open
 let pausedByDrawer = false;
 let pausedByCutIn = false;
-let isBoardModifyMode = false; // Reserved: future board-editing mode hides #previewReturnZone & auto-returns to Shop on confirm
+let isBoardModifyMode = false; // True while installing an alchemy part (hides #previewReturnZone, locks drawer)
+let pendingPart = null; // { card, fromSource: 'buy_offer'|'pack'|'backpack', returnTab: 'shop'|'backpack' }
 let fast3x = false;
 let nudgeEnabled = false;
-let nudgePowerMult = 1;
+let nudgePowerMult = 3; // FB-055: default nudge power multiplier = 3x
 let resumeFrozen = false;
 let resumeReleasing = false;
 let frozenLaunchPower = 0.5;
@@ -61,9 +73,9 @@ let walletPinTimer = null;
 function saveP1LockSnapshot(launchPower) {
   try {
     const payload = {
-      version: 1,
+      version: 2,
       launchPower: Math.max(0.05, Math.min(1, Number(launchPower) || 0.5)),
-      run: run.exportSnapshot()
+      run: run.exportSnapshot(board.exportPinsState())
     };
     localStorage.setItem(P1_LOCK_KEY, JSON.stringify(payload));
   } catch {}
@@ -80,7 +92,7 @@ function loadP1LockSnapshot() {
     const raw = localStorage.getItem(P1_LOCK_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw);
-    if (!parsed || parsed.version !== 1 || !parsed.run) return null;
+    if (!parsed || (parsed.version !== 1 && parsed.version !== 2) || !parsed.run) return null;
     return parsed;
   } catch {
     return null;
@@ -177,10 +189,15 @@ const overlays = createOverlays({
   onCutInPauseChange: (paused) => {
     pausedByCutIn = Boolean(paused);
   },
-  onProceedNextShop: () => {
+  onProceedNextShop: (selectedRewardCard = null) => {
     const settle = stage?.state.settlement;
     const pendingGold = (settle && !settle.rewardClaimed) ? (settle.clearGold || 0) : 0;
     if (settle) settle.rewardClaimed = true;
+    run.settlementRewards = null;
+
+    if (selectedRewardCard) {
+      run.addCardToBackpack(selectedRewardCard);
+    }
 
     const hasMore = run.advanceToNextShop();
     if (!hasMore) {
@@ -198,9 +215,22 @@ const overlays = createOverlays({
       run.gold += pendingGold;
       dock.syncWallet(true);
     }
+    if (selectedRewardCard) {
+      showToast(`已收錄《${selectedRewardCard.name}》至背包`);
+    }
   },
   onRestartRun: (seed) => restartRun(seed),
   debugActions: {
+    getCatalogCards: () => catalog.all,
+    addCardToBackpackCheat(cardId) {
+      const inst = catalog.createInstance(cardId, run.nextCardUid());
+      if (!inst) return;
+      run.addCardToBackpack(inst);
+      showToast(`已將《${inst.name}》加入背包`);
+      if (run.macroMode === 'buy') shopView.render(run.getCurrentStage());
+      else shopView.renderGameplayBackpack();
+      syncUI();
+    },
     jumpToStage(idx) {
       clearP1LockSnapshot();
       run.jumpToStage(idx);
@@ -324,7 +354,411 @@ const overlays = createOverlays({
   }
 });
 
+function regenerateShopShelf(tag = 'init') {
+  const stageDef = run.getCurrentStage();
+  const { offers, packs } = generateShopOffers(catalog, run.getShopRng(tag), {
+    ante: stageDef.ante,
+    cabinetId: run.cabinet?.id || 'prima_materia',
+    makeUid: () => run.nextCardUid()
+  });
+  run.shopOffers = offers;
+  run.shopPacks = packs;
+}
+
+function getPartTargetPinIds() {
+  if (!pendingPart) return null;
+  const valid = getValidPinsForPart(pendingPart.card.id, board.pins);
+  return new Set(valid.map((p) => p.id));
+}
+
+function startPendingPart(cardInst, returnTab = 'shop') {
+  const valid = getValidPinsForPart(cardInst.id, board.pins);
+  if (!valid.length) {
+    showToast('檯面上目前無合法目標釘！');
+    return false;
+  }
+  pendingPart = { card: cardInst, returnTab };
+  isBoardModifyMode = true;
+  drawerOpen = false;
+  const banner = document.getElementById('partTargetBanner');
+  const textEl = document.getElementById('partTargetText');
+  if (textEl) textEl.textContent = `使用《${cardInst.name}》｜請點選發亮釘子安裝`;
+  banner?.classList.remove('hidden');
+  syncUI();
+  return true;
+}
+
+function finishPendingPart() {
+  const tab = pendingPart?.returnTab || 'shop';
+  pendingPart = null;
+  isBoardModifyMode = false;
+  document.getElementById('partTargetBanner')?.classList.add('hidden');
+  painter.rebuildStaticLayer();
+  shopView.setBuyTab(tab);
+  drawerOpen = true;
+  shopView.render(run.getCurrentStage());
+  syncUI();
+}
+
+function applyPartToPin(partCard, pin) {
+  const id = partCard.id;
+  if (id === 'pin_puller') {
+    const doRemove = () => {
+      board.removePin(pin.id);
+      synth.padHit();
+      haptics.tap();
+      showToast(`已移除釘子`);
+      finishPendingPart();
+    };
+    if (pin.element || pin.gear) {
+      overlays.openConfirmModal({
+        title: '移除特殊釘確認',
+        desc: '這顆釘子帶有元素或強化齒輪，移除後將一併失去所有改造效果，確定永久移除？',
+        confirmLabel: '確定移除',
+        cancelLabel: '重新選釘',
+        onConfirm: doRemove
+      });
+      return;
+    }
+    doRemove();
+    return;
+  }
+
+  if (id === 'reinforced_gear') {
+    const nextLv = Math.min(3, (pin.gear?.level ?? 0) + 1);
+    board.updatePin(pin.id, {
+      gear: {
+        level: nextLv,
+        omega: TUNING.GEAR_OMEGA,
+        radiusDelta: TUNING.GEAR_RADIUS_DELTA
+      }
+    });
+    synth.elementLit('earth');
+    haptics.tap();
+    showToast(`已安裝強化齒輪 Lv.${nextLv}`);
+    finishPendingPart();
+    return;
+  }
+
+  const elMap = {
+    part_fire_stone: { el: 'fire', label: '火元素' },
+    part_water_stone: { el: 'water', label: '水元素' },
+    part_air_stone: { el: 'air', label: '風元素' },
+    part_earth_stone: { el: 'earth', label: '土元素' }
+  };
+  const info = elMap[id];
+  if (info) {
+    const nextLv = pin.element === info.el ? Math.min(3, (pin.level || 1) + 1) : 1;
+    board.updatePin(pin.id, { element: info.el, level: nextLv });
+    synth.elementLit(info.el);
+    haptics.tap();
+    showToast(`${info.label}釘 Lv.${nextLv}`);
+    finishPendingPart();
+  }
+}
+
+function useConsumableCard(cardInst, { fromTab = 'shop', consumeFromBackpack = false } = {}) {
+  if (!cardInst) return false;
+  if (cardInst.kind === 'potion') {
+    if (consumeFromBackpack) run.removeCardFromBackpack(cardInst.uid);
+    const g = run.applyPotion(cardInst);
+    if (g >= 0) {
+      synth.goldScore(2);
+      haptics.tap();
+      showToast(`使用《${cardInst.name}》！`);
+      shopView.render(run.getCurrentStage());
+      syncUI();
+      dock.pulseWuxing(g, { box: false, boost: true, delta: 1 });
+    }
+    return true;
+  }
+  if (cardInst.kind === 'part') {
+    const valid = getValidPinsForPart(cardInst.id, board.pins);
+    if (!valid.length) {
+      showToast('檯面上目前無合法目標釘！');
+      return false;
+    }
+    if (consumeFromBackpack) run.removeCardFromBackpack(cardInst.uid);
+    return startPendingPart(cardInst, fromTab);
+  }
+  return false;
+}
+
+function handleOpenCardInspect(meta) {
+  if (!meta) return;
+  if (meta.isPack) {
+    const pk = meta.pack;
+    overlays.openInfoInspect({
+      badge: '卡包・三選一',
+      title: pk.name,
+      sub: `售價 ${pk.price} 金幣`,
+      desc: pk.kind === 'card'
+        ? '隨機抽出 3 張卡槽煉金卡，擇 1 張收錄進背包或裝備（未選前可跳過）。'
+        : '隨機抽出 3 張消耗卡，選定即強制立即消耗使用（未選前可跳過）。',
+      artHtml: `<span class="inspect-svg">${pk.key === 'pack_part' ? '🧰' : pk.key === 'pack_potion' ? '⚗' : '🃏'}</span>`,
+      theme: 'info',
+      actions: [{
+        label: `購買並開包 (-${pk.price})`,
+        cls: 'primary',
+        disabled: run.gold < pk.price,
+        onClick: () => buyAndOpenPack(meta.packIdx)
+      }]
+    });
+    return;
+  }
+
+  const c = meta.card;
+  if (!c) return;
+  const durBadge = c.duration ? `｜${c.duration === 'temporary' ? '臨時' : '永久'}` : '';
+  const sub = meta.source === 'shop_offer'
+    ? `售價 ${c.price} 金幣${durBadge}`
+    : (meta.source === 'buy_backpack' || meta.source === 'equipped_slot')
+      ? `售價 ${c.sellValue} 金幣${durBadge}`
+      : (c.isBullet ? '投料彈替換卡' : c.isFuse ? '防爆保險絲' : c.isScaling ? `已累積 +${Number(c.state?.multBonus || 0).toFixed(2)}` : '煉金卡');
+  const actions = [];
+
+  if (meta.source === 'shop_offer') {
+    const canAfford = run.gold >= c.price;
+    actions.push({
+      label: `買入背包 (-${c.price})`,
+      cls: 'primary',
+      disabled: !canAfford,
+      onClick: () => buyOfferToBackpack(meta.offerIdx)
+    });
+    if (c.kind === 'card') {
+      const emptyIdx = run.equippedCards.findIndex((x) => !x);
+      if (emptyIdx >= 0) {
+        actions.push({
+          label: `買並裝備 (-${c.price})`,
+          cls: 'secondary',
+          disabled: !canAfford,
+          onClick: () => buyOfferToSlot(meta.offerIdx, emptyIdx)
+        });
+      }
+    } else {
+      actions.push({
+        label: c.kind === 'part' ? `買並選釘 (-${c.price})` : `買並使用 (-${c.price})`,
+        cls: 'secondary',
+        disabled: !canAfford,
+        onClick: () => buyOfferAndUse(meta.offerIdx)
+      });
+    }
+  } else if (meta.source === 'pack_choice') {
+    const pKind = run.openPack?.packKind || c.kind;
+    if (pKind === 'part' || pKind === 'potion') {
+      actions.push({
+        label: pKind === 'part' ? '選擇並選釘使用' : '選擇並立即使用',
+        cls: 'primary',
+        onClick: () => claimPackCard(meta.choiceIdx, -1)
+      });
+    } else {
+      actions.push({
+        label: '收錄至背包',
+        cls: 'primary',
+        onClick: () => claimPackCard(meta.choiceIdx, -1)
+      });
+      const emptyIdx = run.equippedCards.findIndex((x) => !x);
+      if (emptyIdx >= 0) {
+        actions.push({
+          label: '直接裝備',
+          cls: 'secondary',
+          onClick: () => claimPackCard(meta.choiceIdx, emptyIdx)
+        });
+      }
+    }
+  } else if (meta.source === 'buy_backpack' && run.macroMode === 'buy') {
+    if (c.kind === 'card') {
+      const emptyIdx = run.equippedCards.findIndex((x) => !x);
+      if (emptyIdx >= 0) {
+        actions.push({
+          label: '裝備至空槽',
+          cls: 'primary',
+          onClick: () => equipCardFromBackpack(c.uid, emptyIdx)
+        });
+      }
+    } else {
+      actions.push({
+        label: c.kind === 'part' ? '使用並選釘' : '立即使用',
+        cls: 'primary',
+        onClick: () => useConsumableCard(c, { fromTab: 'backpack', consumeFromBackpack: true })
+      });
+    }
+    actions.push({
+      label: `賣出 (+${c.sellValue})`,
+      cls: 'warn',
+      onClick: () => sellCardFromBackpack(c.uid)
+    });
+  } else if (meta.source === 'equipped_slot' && run.macroMode === 'buy') {
+    actions.push({
+      label: '卸下回背包',
+      cls: 'primary',
+      onClick: () => unequipCardSlot(meta.slotIdx)
+    });
+    actions.push({
+      label: `賣出 (+${c.sellValue})`,
+      cls: 'warn',
+      onClick: () => sellCardFromSlot(meta.slotIdx)
+    });
+  }
+
+  overlays.openInfoInspect({
+    badge: `${c.rarity}・${c.catLabel}`,
+    title: c.name,
+    sub,
+    desc: c.description,
+    artHtml: `<span>${c.icon || '🃏'}</span>`,
+    theme: c.kind === 'part' ? 'info' : c.kind === 'potion' ? 'currency' : 'ball',
+    actions
+  });
+}
+
+function buyOfferToBackpack(offerIdx) {
+  const offer = run.shopOffers[offerIdx];
+  if (!offer || offer.sold) return;
+  if (run.gold < offer.card.price) { showToast('金幣不足'); return; }
+  run.gold -= offer.card.price;
+  offer.sold = true;
+  run.addCardToBackpack(offer.card);
+  synth.goldScore(1);
+  haptics.tap();
+  showToast(`購買《${offer.card.name}》`);
+  shopView.render(run.getCurrentStage());
+  syncUI();
+}
+
+function buyOfferToSlot(offerIdx, slotIdx) {
+  const offer = run.shopOffers[offerIdx];
+  if (!offer || offer.sold || offer.card.kind !== 'card') return;
+  if (run.gold < offer.card.price) { showToast('金幣不足'); return; }
+  if (run.equippedCards[slotIdx]) { showToast('目標卡槽已有卡片'); return; }
+  run.gold -= offer.card.price;
+  offer.sold = true;
+  run.equippedCards[slotIdx] = offer.card;
+  stage?.refreshP0Cards?.();
+  synth.goldScore(2);
+  haptics.tap();
+  showToast(`已購買並裝備《${offer.card.name}》`);
+  shopView.render(run.getCurrentStage());
+  syncUI();
+}
+
+function buyOfferAndUse(offerIdx) {
+  const offer = run.shopOffers[offerIdx];
+  if (!offer || offer.sold || offer.card.kind === 'card') return;
+  if (run.gold < offer.card.price) { showToast('金幣不足'); return; }
+  if (offer.card.kind === 'part' && !getValidPinsForPart(offer.card.id, board.pins).length) {
+    showToast('檯面上目前無合法目標釘！');
+    return;
+  }
+  run.gold -= offer.card.price;
+  offer.sold = true;
+  useConsumableCard(offer.card, { fromTab: 'shop', consumeFromBackpack: false });
+}
+
+function buyAndOpenPack(packIdx) {
+  const pk = run.shopPacks[packIdx];
+  if (!pk || pk.sold) return;
+  if (run.gold < pk.price) { showToast('金幣不足'); return; }
+  run.gold -= pk.price;
+  pk.sold = true;
+  const stageDef = run.getCurrentStage();
+  const choices = generatePackChoices(catalog, run.getShopRng(`pack-${packIdx}`), {
+    packKind: pk.kind,
+    ante: stageDef.ante,
+    cabinetId: run.cabinet?.id || 'prima_materia',
+    makeUid: () => run.nextCardUid()
+  });
+  run.openPack = { packKind: pk.kind, packName: pk.name, cards: choices };
+  synth.cardOpen();
+  haptics.tap();
+  shopView.render(run.getCurrentStage());
+  syncUI();
+}
+
+function claimPackCard(choiceIdx, targetSlotIdx = -1) {
+  const pk = run.openPack;
+  if (!pk) return;
+  const chosen = pk.cards[choiceIdx];
+  if (!chosen) return;
+  if (pk.packKind === 'part' || pk.packKind === 'potion') {
+    if (pk.packKind === 'part' && !getValidPinsForPart(chosen.id, board.pins).length) {
+      showToast('無合法目標釘，已安全取消消耗');
+      run.openPack = null;
+      shopView.render(run.getCurrentStage());
+      syncUI();
+      return;
+    }
+    run.openPack = null;
+    useConsumableCard(chosen, { fromTab: 'shop', consumeFromBackpack: false });
+    return;
+  }
+  run.openPack = null;
+  if (targetSlotIdx >= 0 && !run.equippedCards[targetSlotIdx]) {
+    run.equippedCards[targetSlotIdx] = chosen;
+    stage?.refreshP0Cards?.();
+    showToast(`已裝備《${chosen.name}》`);
+  } else {
+    run.addCardToBackpack(chosen);
+    showToast(`已收錄《${chosen.name}》`);
+  }
+  synth.goldScore(2);
+  haptics.tap();
+  shopView.render(run.getCurrentStage());
+  syncUI();
+}
+
+function equipCardFromBackpack(uid, slotIdx) {
+  if (!run.equipFromBackpack(uid, slotIdx)) return;
+  stage?.refreshP0Cards?.();
+  haptics.tap();
+  shopView.render(run.getCurrentStage());
+  syncUI();
+}
+
+function unequipCardSlot(slotIdx) {
+  if (!run.unequipSlot(slotIdx)) return;
+  stage?.refreshP0Cards?.();
+  haptics.tap();
+  shopView.render(run.getCurrentStage());
+  syncUI();
+}
+
+function swapCardSlots(idxA, idxB) {
+  if (run.macroMode === 'play' && stage?.state.phase !== 'ready') return;
+  if (stage?.isSlotSealed(idxA) || stage?.isSlotSealed(idxB)) {
+    showToast('被封印的卡槽不可拖動');
+    return;
+  }
+  if (!run.swapSlots(idxA, idxB)) return;
+  stage?.refreshP0Cards?.();
+  haptics.tap();
+  if (run.macroMode === 'buy') shopView.render(run.getCurrentStage());
+  syncUI();
+}
+
+function sellCardFromBackpack(uid) {
+  const earned = run.sellFromBackpack(uid);
+  if (earned > 0) {
+    synth.goldScore(1);
+    showToast(`賣出 +${earned} 金幣`);
+    shopView.render(run.getCurrentStage());
+    syncUI();
+  }
+}
+
+function sellCardFromSlot(slotIdx) {
+  const earned = run.sellFromSlot(slotIdx);
+  if (earned > 0) {
+    stage?.refreshP0Cards?.();
+    synth.goldScore(1);
+    showToast(`賣出 +${earned} 金幣`);
+    shopView.render(run.getCurrentStage());
+    syncUI();
+  }
+}
+
 const shopView = createShopView({
+  run,
   onEnterStage: () => {
     haptics.tap();
     enterPlayStage();
@@ -333,7 +767,55 @@ const shopView = createShopView({
     haptics.tap();
     setDrawerOpen(false);
   },
-  onInspectStage: (s) => overlays.openStageInspect(s)
+  onInspectStage: (s) => overlays.openStageInspect(s),
+  onOpenCardInspect: handleOpenCardInspect,
+  onBuyOfferToBackpack: buyOfferToBackpack,
+  onBuyOfferToSlot: buyOfferToSlot,
+  onBuyOfferAndUse: buyOfferAndUse,
+  onBuyAndOpenPack: buyAndOpenPack,
+  onClaimPackCard: claimPackCard,
+  onSkipPack: () => {
+    run.openPack = null;
+    shopView.render(run.getCurrentStage());
+    syncUI();
+  },
+  onRerollShop: () => {
+    const cost = getShopRerollCost(run.shopRerollCount);
+    if (run.redStoneCurrency < cost) { showToast('賢者之石不足'); return; }
+    run.redStoneCurrency -= cost;
+    run.shopRerollCount += 1;
+    regenerateShopShelf(`reroll-${run.shopRerollCount}`);
+    synth.tick(50);
+    haptics.tap();
+    shopView.render(run.getCurrentStage());
+    syncUI();
+  },
+  onRerollHazard: () => {
+    const stageDef = run.getCurrentStage();
+    if (stageDef.type === 'small') return;
+    const cost = getHazardRerollCost(stageDef.type, run.hazardRerollCount);
+    if (run.redStoneCurrency < cost) { showToast('賢者之石不足'); return; }
+    run.redStoneCurrency -= cost;
+    run.hazardRerollCount += 1;
+    const curKey = stageDef.modifier?.key ?? null;
+    const hrng = run.getShopRng(`hz-${run.hazardRerollCount}`);
+    stageDef.modifier = stageDef.type === 'boss' ? pickBossHazard(hrng, curKey) : pickMidModifier(hrng, curKey);
+    synth.tick(70);
+    haptics.tap();
+    showToast(`已刷新干擾：${stageDef.modifier.name}`);
+    hud.rebuild();
+    shopView.render(stageDef);
+    syncUI();
+  },
+  onEquipFromBackpack: equipCardFromBackpack,
+  onUnequipSlot: unequipCardSlot,
+  onSwapSlots: swapCardSlots,
+  onUseBackpackCard: (uid) => {
+    const c = run.backpack.find((x) => x.uid === uid);
+    if (c) useConsumableCard(c, { fromTab: 'backpack', consumeFromBackpack: true });
+  },
+  onSellFromBackpack: sellCardFromBackpack,
+  onSellFromSlot: sellCardFromSlot
 });
 
 const launchControl = createLaunchControl({
@@ -364,7 +846,7 @@ const dock = createDockController({
   run,
   statusBar,
   canSlideDrawer: () => {
-    if (resumeFrozen) return false;
+    if (resumeFrozen || pendingPart) return false;
     if (run.macroMode === 'buy') return true;
     return stage?.state.phase !== 'ready';
   },
@@ -377,6 +859,12 @@ const dock = createDockController({
   },
   onDockLayoutChange: () => {
     painter.resize();
+  },
+  onBindSlotCard: (el, meta) => shopView.attachCardGesture(el, meta),
+  canDragCards: () => {
+    if (pendingPart || resumeFrozen) return false;
+    if (run.macroMode === 'buy') return true;
+    return stage?.state.phase === 'ready';
   },
   getDragLockUntil: () => launchControl.state.dragLockUntil
 });
@@ -473,6 +961,68 @@ function handleVisualEvent(ev) {
         durationMs: 2500
       });
       break;
+    case 'elementArrayBoost':
+      dock.pulseCardSlot(ev.slotIndex);
+      dock.pulseGauge('mult', ev.delta ?? 0.01);
+      break;
+    case 'splitArrayTrigger':
+      synth.highFeverAwaken();
+      haptics.heavy();
+      dock.pulseCardSlot(ev.slotIndex);
+      overlays.enqueueBanner({
+        title: '分流鍊成陣',
+        subtitle: '底部化合槽全盤分流為 10 半槽！',
+        theme: 'fever',
+        tier: 'major'
+      });
+      break;
+    case 'compoundChamberTrigger':
+      synth.resonance();
+      haptics.tap();
+      dock.pulseCardSlot(ev.slotIndex);
+      overlays.enqueueBanner({
+        title: '大化合槽',
+        subtitle: '區間共用 Combo・第 3 顆起額外加分！',
+        theme: 'catalyst',
+        tier: 'major'
+      });
+      break;
+    case 'compoundBonus':
+      dock.pulseCardSlot(ev.slotIndex);
+      synth.jackpotHit(50, ev.highFever, ev.count || 3);
+      effects.addIndependentBonus({
+        x: ev.x,
+        y: ev.y,
+        score: ev.score,
+        damage: ev.damage,
+        isBoss: ev.isBoss,
+        bossMaxHp: ev.bossMaxHp,
+        highFever: ev.highFever
+      });
+      break;
+    case 'deathAlchemyTrigger':
+      synth.highFeverAwaken();
+      haptics.heavy();
+      dock.pulseCardSlot(ev.slotIndex);
+      overlays.enqueueBanner({
+        title: '死亡鍊成',
+        subtitle: `獲得 +${ev.gained} 次復活庫存！`,
+        theme: 'high_fever',
+        tier: 'major'
+      });
+      break;
+    case 'fuseBurned':
+      synth.burstHit();
+      haptics.heavy();
+      effects.addBurstEffect(ev.x, ev.y);
+      overlays.enqueueBanner({
+        title: '保險絲燒毀復活',
+        subtitle: ev.revivedNow ? '已攔截爆爐・本波平安度過！' : '保險絲已額外損耗！',
+        theme: 'burst',
+        tier: 'major'
+      });
+      syncUI();
+      break;
     case 'burstHit':
       synth.burstHit();
       haptics.heavy();
@@ -524,9 +1074,14 @@ function handleVisualEvent(ev) {
     }
     case 'phaseChange':
       if (ev.phase === 'catalyst') {
+        const catSub = ev.forbiddenCount > 0
+          ? '禁忌賢者石投入熔爐開啟狂熱'
+          : ev.extra > 0
+            ? `額外投入 ${ev.extra} 顆賢者之石`
+            : '賢者原石投入熔爐開啟狂熱';
         overlays.enqueueBanner({
           title: '催化階段',
-          subtitle: ev.extra > 0 ? `額外投入 ${ev.extra} 顆賢者之石` : '賢者之石投入熔爐開啟狂熱',
+          subtitle: catSub,
           theme: 'catalyst',
           tier: 'major'
         });
@@ -561,7 +1116,14 @@ function handleVisualEvent(ev) {
       if (stage.state.boss) hud.syncBossVisualHp(stage.state.boss.hp, stage.state.boss.maxHp);
       else hud.syncNormalVisualScore(stage.state.score);
       syncUI();
-      overlays.showSettlement(ev, run.currentStageIndex === 14);
+      if (!run.settlementRewards && run.currentStageIndex < 14) {
+        run.settlementRewards = generateSettlementRewards(catalog, run.getShopRng('reward'), {
+          stageDef: run.getCurrentStage(),
+          cabinetId: run.cabinet?.id || 'prima_materia',
+          makeUid: () => run.nextCardUid()
+        });
+      }
+      overlays.showSettlement(ev, run.currentStageIndex === 14, run.settlementRewards || []);
       break;
   }
 }
@@ -615,9 +1177,15 @@ function enterBuyPhase() {
   drawerOpen = true;
   pausedByDrawer = false;
   isBoardModifyMode = false;
+  pendingPart = null;
+  document.getElementById('partTargetBanner')?.classList.add('hidden');
   overlays.clearBanners();
   fast3x = false;
   dock.clearWalletPops();
+  if (!run.shopOffers?.length || !run.shopPacks?.length) {
+    regenerateShopShelf('init');
+  }
+  shopView.setBuyTab('shop');
   buildStageInstance();
   shopView.render(run.getCurrentStage());
   hud.setMapOpen(true);
@@ -679,9 +1247,13 @@ function enterPlayStage() {
 function tryRestoreP1Lock() {
   const snap = loadP1LockSnapshot();
   if (!snap) return false;
-  if (!run.restoreSnapshot(snap.run)) {
+  if (!run.restoreSnapshot(snap.run, catalog)) {
     clearP1LockSnapshot();
     return false;
+  }
+  if (Array.isArray(snap.run.boardPins)) {
+    board.restorePinsState(snap.run.boardPins);
+    painter.rebuildStaticLayer();
   }
   run.macroMode = 'play';
   drawerOpen = false;
@@ -711,6 +1283,8 @@ function restartRun(seed) {
   overlays.clearBanners();
   hookBus.clearLog();
   run.reset(seed);
+  board.resetPins();
+  painter.rebuildStaticLayer();
   world.reset(run.seed);
   dock.resetWalletBaseline();
   hud.rebuild();
@@ -750,13 +1324,19 @@ function syncUI() {
   const isP0 = !buy && stage?.state.phase === 'ready' && !drawerOpen && !resumeFrozen;
   launchControl.syncMode(isP0);
 
-  dock.update(stage?.state ?? null);
+  const forbCount = buy ? run.getForbiddenStoneCount() : (stage?.state.forbiddenStoneCount ?? 0);
+  dock.update(stage?.state ?? null, {
+    activeBulletKind: stage?.state.activeBulletKind ?? 'lead',
+    forbiddenCount: forbCount,
+    lockCardDrag: Boolean(pendingPart || resumeFrozen)
+  });
   dock.syncDrawerPosition();
   hud.update();
   statusBar.update({
     stageState: stage?.state ?? null,
     drawerOpen,
-    activeBallsCount: world.getActiveCount()
+    activeBallsCount: world.getActiveCount(),
+    forbiddenCountOverride: buy ? forbCount : null
   });
 }
 
@@ -821,10 +1401,16 @@ function buildFeedBallSlides() {
     },
     {
       badge: '[投料彈]',
-      title: '賢者原石',
-      sub: `基礎分 ${baseStone}|需求 ${req} 金彈|容量 ${capText}`,
-      desc: '投料階段金彈落入底部化合槽累積達標即可凝結產出賢者原石（每關保底 1 顆）。\nPhase 2 催化階段釋放時：進入熔爐即消耗並開啟鍊成狂熱；落入底部化合槽計分者提煉轉化為 +1 賢者之石（貨幣）。',
-      artHtml: `<span class="inspect-orb orb-stone"></span>`,
+      title: (stage?.state.forbiddenStoneCount ?? run.getForbiddenStoneCount()) > 0 ? '禁忌賢者石' : '賢者原石',
+      sub: (stage?.state.forbiddenStoneCount ?? run.getForbiddenStoneCount()) > 0
+        ? `基礎分 -${baseStone}|排他覆寫生效中`
+        : `基礎分 ${baseStone}|需求 ${req} 金彈|容量 ${capText}`,
+      desc: (stage?.state.forbiddenStoneCount ?? run.getForbiddenStoneCount()) > 0
+        ? '裝備或中關干擾生效期間，投料階段不產出賢者原石且屏蔽 Boss 額外投入賢者之石。\nPhase 2 催化階段投放禁忌賢者石：落入底部化合槽會扣分（Boss 戰溢補回血）並從頂部重生，直到全數進入轉化熔爐為止。'
+        : '投料階段金彈落入底部化合槽累積達標即可凝結產出賢者原石（每關保底 1 顆）。\nPhase 2 催化階段釋放時：進入熔爐即消耗並開啟鍊成狂熱；落入底部化合槽計分者提煉轉化為 +1 賢者之石（貨幣）。',
+      artHtml: (stage?.state.forbiddenStoneCount ?? run.getForbiddenStoneCount()) > 0
+        ? `<span class="inspect-orb orb-forbidden"></span>`
+        : `<span class="inspect-orb orb-stone"></span>`,
       theme: 'ball'
     },
     {
@@ -1118,6 +1704,29 @@ function bindPlayfieldGestures() {
     if (drawerOpen || resumeFrozen || skipSettling) return;
     const lp = clientToBoardLogical(e.clientX, e.clientY);
 
+    // 0. Non-cancellable alchemy part pin selection mode
+    if (pendingPart && lp) {
+      const validIds = getPartTargetPinIds();
+      let best = null;
+      let bestD2 = 20 * 20;
+      for (const p of board.pins) {
+        if (!validIds?.has(p.id)) continue;
+        const dx = lp.x - p.x;
+        const dy = lp.y - p.y;
+        const d2 = dx * dx + dy * dy;
+        if (d2 <= bestD2) {
+          bestD2 = d2;
+          best = p;
+        }
+      }
+      if (best) {
+        applyPartToPin(pendingPart.card, best);
+      } else {
+        showToast('請點選發亮的合法目標釘');
+      }
+      return;
+    }
+
     // 1. Fixed-radius Furnace long-press inspect (ALL phases, takes priority over 3x speed hold)
     if (lp) {
       const fdx = lp.x - world.furnace.x;
@@ -1252,13 +1861,27 @@ function frame(ts) {
     if (!skipModalShown && skipElapsed >= 0.28 && settleData) {
       skipModalShown = true;
       synth.stageClear();
-      overlays.showSettlement(settleData, run.currentStageIndex === 14);
+      if (!run.settlementRewards && run.currentStageIndex < 14) {
+        run.settlementRewards = generateSettlementRewards(catalog, run.getShopRng('reward'), {
+          stageDef: run.getCurrentStage(),
+          cabinetId: run.cabinet?.id || 'prima_materia',
+          makeUid: () => run.nextCardUid()
+        });
+      }
+      overlays.showSettlement(settleData, run.currentStageIndex === 14, run.settlementRewards || []);
     }
     if (skipElapsed >= 0.54) {
       if (!skipModalShown && settleData) {
         skipModalShown = true;
         synth.stageClear();
-        overlays.showSettlement(settleData, run.currentStageIndex === 14);
+        if (!run.settlementRewards && run.currentStageIndex < 14) {
+          run.settlementRewards = generateSettlementRewards(catalog, run.getShopRng('reward'), {
+            stageDef: run.getCurrentStage(),
+            cabinetId: run.cabinet?.id || 'prima_materia',
+            makeUid: () => run.nextCardUid()
+          });
+        }
+        overlays.showSettlement(settleData, run.currentStageIndex === 14, run.settlementRewards || []);
       }
       skipSettling = false;
       skipBgWorld = null;
@@ -1314,7 +1937,8 @@ function frame(ts) {
     elementSnap: stage?.elements?.getSnapshot?.() ?? null,
     plunger: launchControl.state,
     effects,
-    isP0: run.macroMode === 'play' && stage?.state.phase === 'ready' && !drawerOpen
+    isP0: run.macroMode === 'play' && stage?.state.phase === 'ready' && !drawerOpen,
+    partTargetPinIds: getPartTargetPinIds()
   });
 
   requestAnimationFrame(frame);

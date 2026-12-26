@@ -253,6 +253,8 @@ export class World {
       spin: opts.spin ?? this.rng.range(-3, 3),
       phase: opts.phase ?? 'field',
       base: opts.base ?? 1,
+      baseRaw: opts.baseRaw ?? (opts.base ?? 1),
+      flightAdd: opts.flightAdd ?? 0,
       tempMult: opts.tempMult ?? 1,
       hitCount: opts.hitCount ?? 0,
       lastHit: new Map(),
@@ -502,7 +504,7 @@ export class World {
   openValve(v, b, hitInfo) {
     if (v.rusty && !v.permanentOpen) return;
     v.open = true;
-    v.remaining = v.def.openSeconds + v.extraOpenSeconds;
+    v.remaining = v.def.openSeconds + v.extraOpenSeconds + (b.meta?.valveExtraSeconds || 0);
     v.openingId += 1;
     v.openerId = b.id;
     v.claimed = false;

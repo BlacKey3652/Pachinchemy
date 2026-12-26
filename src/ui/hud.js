@@ -369,22 +369,24 @@ export function createHudController({
     if (!snap || snap.isBoss) return;
     const prev = visualNormalScore;
     visualNormalScore = Math.max(0, prev + delta);
-    // Keep synced with logical score ceiling if positive
-    if (delta > 0 && snap.score >= visualNormalScore) {
-      // allow visual catchup cleanly
-    }
     scoreRoller.setTarget(visualNormalScore, { duration: 0.24 });
     const currStage = run.getCurrentStage();
     const nextPct = currStage.target > 0
       ? Math.max(0, Math.min(100, (visualNormalScore / currStage.target) * 100))
       : 0;
-    // Negative delta (forbidden_stone) exposes white drain trail immediately (FB-033)
+    // Negative delta (forbidden_stone) exposes white drain trail & shakes score text (FB-033 / FB-053)
+    if (delta < 0 && scoreNow) {
+      scoreNow.classList.remove('score-hurt-shake');
+      void scoreNow.offsetWidth;
+      scoreNow.classList.add('score-hurt-shake');
+    }
     applyBarPercent(nextPct, delta < 0);
   }
 
   /**
    * Reserves the Boss HP slice for an outgoing beam and returns the exact center ratio
    * of the white drain segment this beam will carve out (FB-033).
+   * Negative delta (forbidden_stone heal) aims at current HP bar edge without reserving drain.
    */
   function reserveBossBeamTarget(damage) {
     const snap = getStageSnapshot?.();
@@ -392,6 +394,9 @@ export function createHudController({
     const maxHp = visualBossMaxHp !== null ? visualBossMaxHp : snap.boss.maxHp;
     if (!maxHp || maxHp <= 0) return 0.5;
     const curVis = visualBossHp !== null ? visualBossHp : snap.boss.maxHp;
+    if (damage < 0) {
+      return Math.max(0.03, Math.min(0.97, curVis / maxHp));
+    }
     if (projectedBossHp === null || projectedBossHp > curVis) {
       projectedBossHp = curVis;
     }

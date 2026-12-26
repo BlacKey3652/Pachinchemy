@@ -137,7 +137,7 @@ Pachinchemy/
 - [x] 本機視覺化卡牌共編工具與本機伺服器（[tools/card-editor.html](tools/card-editor.html)、[tools/啟動卡牌編輯器.bat](tools/啟動卡牌編輯器.bat)）
 - [x] 直式 UI 動態佈局沙盒（[tools/layout-sandbox.html](tools/layout-sandbox.html)）
 - [x] 初始卡牌庫 Schema v3（[data/cards.json](data/cards.json)：23 張卡槽煉金卡、8 張煉金零件、5 張五行煉金藥水、1 條指定配方、22 個隱藏標籤、五階稀有度與品類獨立固定定價）
-- [x] **`v0.1.0` ～ `v0.1.4` 單局 15 關原質機台可玩原型**（`src/` 物理引擎＋雙層搖台與 `1x～5x` 測試力度＋規則層＋**8／9 項中關干擾〔原型暫略 `forbidden_sage` 禁忌賢者〕**／7 項 Boss 干擾＋18 事件鉤子骨架＋iPhone 17 PWA 滿版與音效震動＋單槽位 `3x`/`⏭` 交替與全階段 Skip＋第三種貨幣 `逆時發條`＋中離 `P1` 鎖定快照＋跨平台 SVG 圖示與爆爐口重構＋全介面 `500ms` 長按大卡輪播＋發射能量條避讓＋熔爐漩渦光束與元素釘放射特效＋進階音效、階段徽章翻牌、底條發亮、進階段跳乘等待與 `motion_and_feedback.md` 規範；詳見 [CHANGELOG.md](CHANGELOG.md)）
+- [x] **`v0.1.0` ～ `v0.1.5` 單局 15 關原質機台可玩原型**（`src/` 物理引擎＋雙層搖台預設 `3x`＋規則層＋**全部 9 項中關干擾〔含 `forbidden_sage` 禁忌賢者〕**／7 項 Boss 干擾＋**第一波 20 張煉金卡實裝（9 卡槽卡／6 永久零件／5 永久藥水）**＋**`§3.7` 雙頁商店／背包與 `Tier 1～5` 稀有度分級／結算免費三選一**＋禁忌賢者石紫紅色系完整環境＋18 事件鉤子＋iPhone 17 PWA 滿版與音效震動＋四碼版本號 `v0.1.5.0`；詳見 [CHANGELOG.md](CHANGELOG.md)）
 - [x] 版本日誌（[CHANGELOG.md](CHANGELOG.md)）與公開試玩發佈（GitHub Pages）
 
 ### 尚待企劃補完（請與使用者討論後再定案）

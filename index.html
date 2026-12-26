@@ -167,20 +167,85 @@
                     <span class="preview-return-sub">▲ 點擊此處返回商店</span>
                   </span>
                 </button>
+                <div class="part-target-banner hidden" id="partTargetBanner">
+                  <span id="partTargetText">請點選發亮釘子完成安裝</span>
+                </div>
               </div>
             </div>
 
-            <!-- LOWER DRAWER: Buy Phase = Minimal Shop | Play Phase = Read-only Empty Backpack -->
+            <!-- LOWER DRAWER: Buy Phase = §3.7 Two-Page Split (Shop+Stage <-> Backpack+Alchemy) | Play Phase = Read-only Backpack -->
             <div class="shop-layer" id="shopLayer">
-              <div class="shop-view" id="shopView"></div>
-              <div class="backpack-view" id="backpackView">
-                <div class="bp-grid" id="bpGrid">
-                  <div class="bp-empty-slot">空</div>
-                  <div class="bp-empty-slot">空</div>
-                  <div class="bp-empty-slot">空</div>
-                  <div class="bp-empty-slot">空</div>
+              <div class="shop-view" id="buyDrawerRoot">
+                <div class="buy-upper" id="buyUpper">
+                  <!-- A Page Upper: Minimal 2x4 Shop Shelf -->
+                  <div class="buy-pane active shop-pane-clean" id="buyShopPane">
+                    <div class="shop-grid-4" id="shopOffersGrid"></div>
+                    <div class="shop-row2-grid" id="shopRow2Grid"></div>
+                  </div>
+
+                  <!-- Pack Open 3-Choose-1 Overlay -->
+                  <div class="pack-open-overlay" id="buyPackOverlay">
+                    <div class="pack-open-title" id="packOpenTitle">煉金卡包・三選一</div>
+                    <div class="pack-open-cards" id="packOpenCards"></div>
+                    <div class="pack-open-sub" id="packOpenSub">點選或拖向下方背包收錄</div>
+                    <button class="mini-cost-btn" id="btnSkipPack" type="button">跳過開包</button>
+                  </div>
+
+                  <!-- B Page Upper: Unlimited 4-Col Backpack -->
+                  <div class="buy-pane" id="buyBackpackPane">
+                    <div class="bp-grid" id="buyBpGrid"></div>
+                  </div>
+
+                  <div class="unequip-hint" id="unequipHint">放手卸下回背包</div>
                 </div>
-                <button class="shop-act-btn primary" id="btnCloseBackpack" type="button" style="width:100%;">▼ 返回檯面</button>
+
+                <div class="buy-lower" id="buyLower">
+                  <!-- A Page Lower: Upcoming Stage Info & Hazard Refresh -->
+                  <div class="buy-pane active" id="buyStagePane"></div>
+
+                  <!-- B Page Lower: Alchemy Bench Placeholder (Wave 2) -->
+                  <div class="buy-pane" id="buyAlchemyPane">
+                    <div class="alchemy-hdr">
+                      <span class="alchemy-hdr-title"><span class="ui-svg-ico sm" id="alchemyIcoHdr"></span><span>卡牌鍊成台</span></span>
+                      <span class="alchemy-lock-tag">第一波佔位・待開放</span>
+                    </div>
+                    <div class="alchemy-slots-row">
+                      <div class="alchemy-sock"><span>素材 A</span></div>
+                      <span class="alchemy-op">＋</span>
+                      <div class="alchemy-sock"><span>素材 B</span></div>
+                      <span class="alchemy-op">➜</span>
+                      <div class="alchemy-sock result"><span class="ui-svg-ico lg" id="alchemyIcoRes"></span><span>鍊成</span></div>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Fixed Bottom 3-Column Bar: Left 檯面 | Center 進關 | Right 背包 <-> 商店 -->
+                <div class="buy-bottom-bar" id="buyBottomBar">
+                  <button class="shop-act-btn" id="btnPreviewBoard" type="button" title="下滑預覽檯面（藥水／零件拖至此即購買並使用）">
+                    <span class="ui-svg-ico" id="previewBtnIco"></span>
+                    <span id="previewBtnLbl">檯面</span>
+                  </button>
+                  <button class="shop-act-btn primary" id="btnNextStage" type="button" title="進入關卡 P0 待發射">
+                    <span class="ui-svg-ico sm" id="nextStageBtnIco"></span><span>進關</span>
+                  </button>
+                  <button class="shop-act-btn" id="btnToggleBuyTab" type="button" title="切換背包／商店（商店拖卡片至此即購買）">
+                    <span class="ui-svg-ico" id="buyTabBtnIco"></span>
+                    <span id="buyTabBtnLbl">背包</span>
+                    <span class="bp-count-pill" id="buyTabBpCount">0</span>
+                  </button>
+
+                  <div class="drag-action-zones" id="dragActionZones">
+                    <div class="drag-zone zone-use" id="dropZoneUse"></div>
+                    <div class="drag-zone zone-sell" id="dropZoneSell"></div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="backpack-view" id="backpackView">
+                <div class="bp-grid" id="playBpGrid"></div>
+                <div style="display:flex;justify-content:center;flex:0 0 46px;">
+                  <button class="shop-act-btn primary" id="btnCloseBackpack" type="button" style="width:100%;"><span class="ui-svg-ico sm" id="closeBpBtnIco"></span><span>返回檯面</span></button>
+                </div>
               </div>
             </div>
 
@@ -261,6 +326,14 @@
           <div class="modal-backdrop" id="menuModal">
             <div class="modal-card menu-card" id="menuCard"></div>
           </div>
+
+          <!-- Confirm Modal (e.g., pin_puller removing special pin) -->
+          <div class="modal-backdrop" id="confirmModal">
+            <div class="modal-card confirm-card" id="confirmCard"></div>
+          </div>
+
+          <!-- 1:1 Drag Ghost (non-scaled) -->
+          <div class="drag-ghost" id="dragGhost" aria-hidden="true"></div>
 
           <div class="toast" id="toast"></div>
         </section>

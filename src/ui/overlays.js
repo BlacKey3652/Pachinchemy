@@ -8,7 +8,7 @@
 import { BOSS_HAZARDS, MID_MODIFIERS } from '../rules/modifiers.js';
 import { TUNING } from '../rules/tuning.js';
 import { HAPTIC_SWITCH_ID } from './haptics.js';
-import { SVG_TARGET, SVG_BLOOD_DROP, SVG_CHECK_OK, SVG_WARN_TRI, SVG_FUSE_FLAME, SVG_TROPHY, WUXING_SVGS } from './icons.js';
+import { SVG_TARGET, SVG_BLOOD_DROP, SVG_CHECK_OK, SVG_WARN_TRI, SVG_FUSE_FLAME, SVG_TROPHY, WUXING_SVGS, bindLongPress } from './icons.js';
 
 export function createOverlays({
   run,
@@ -30,6 +30,8 @@ export function createOverlays({
   const summaryCard = document.getElementById('summaryCard');
   const menuModal = document.getElementById('menuModal');
   const menuCard = document.getElementById('menuCard');
+  const confirmModal = document.getElementById('confirmModal');
+  const confirmCard = document.getElementById('confirmCard');
   const btnHudMenu = document.getElementById('btnHudMenu');
   const stageBannerLayer = document.getElementById('stageBannerLayer');
   const rewindOverlay = document.getElementById('rewindOverlay');
@@ -263,9 +265,14 @@ export function createOverlays({
     const bodyBlock = s.bodyHtml
       ? s.bodyHtml
       : `<div class="inspect-desc">${s.desc || ''}</div>`;
-    const hint = showSwipeHint ? '左右滑動切換同組・點擊關閉' : '點擊任意處關閉';
+    const hint = s.actions?.length
+      ? ''
+      : (showSwipeHint ? '左右滑動切換同組・點擊關閉' : '點擊任意處關閉');
     const subHtml = s.sub
       ? String(s.sub).replace(/\s*[｜|]\s*/g, '<span class="sub-sep">|</span>')
+      : '';
+    const actionsHtml = s.actions?.length
+      ? `<div class="inspect-actions">${s.actions.map((a, i) => `<button type="button" class="inspect-act-btn ${a.cls || ''}" data-act-idx="${i}" ${a.disabled ? 'disabled' : ''}>${a.label}</button>`).join('')}</div>`
       : '';
     return `
       <div class="inspect-slide" data-idx="${idx}">
@@ -275,7 +282,8 @@ export function createOverlays({
           <div class="inspect-title">${s.title || ''}</div>
           ${subHtml ? `<div class="inspect-sub">${subHtml}</div>` : ''}
           ${bodyBlock}
-          <div class="inspect-hint">${hint}</div>
+          ${actionsHtml}
+          ${hint ? `<div class="inspect-hint">${hint}</div>` : ''}
         </div>
       </div>
     `;
@@ -290,9 +298,46 @@ export function createOverlays({
     inspectBackdrop.classList.toggle('is-carousel', isCarousel);
     inspectBackdrop.classList.toggle('is-single', !isCarousel);
     inspectTrack.innerHTML = slides.map((s, i) => renderSlideHtml(s, i, isCarousel)).join('');
+    inspectTrack.querySelectorAll('.inspect-act-btn').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const slideEl = btn.closest('.inspect-slide');
+        const sIdx = Number(slideEl?.dataset.idx ?? 0);
+        const aIdx = Number(btn.dataset.actIdx ?? 0);
+        const action = cSlides[sIdx]?.actions?.[aIdx];
+        if (!action || btn.disabled) return;
+        closeInspect();
+        action.onClick?.();
+      });
+    });
     applyCarouselTransform(0, false);
     inspectBackdrop.classList.add('show');
     if (wasClosed) synth?.cardOpen?.();
+  }
+
+  function openConfirmModal({ title = '確認操作', desc = '', confirmLabel = '確認', cancelLabel = '取消', onConfirm }) {
+    if (!confirmModal || !confirmCard) {
+      onConfirm?.();
+      return;
+    }
+    confirmCard.innerHTML = `
+      <div class="modal-hdr">
+        <div class="modal-title">${title}</div>
+      </div>
+      <div class="inspect-desc" style="margin:6px 0 8px;">${desc}</div>
+      <div class="dbg-row" style="justify-content:flex-end;">
+        <button class="dbg-btn" id="btnConfirmCancel" type="button">${cancelLabel}</button>
+        <button class="dbg-btn warn" id="btnConfirmOk" type="button">${confirmLabel}</button>
+      </div>
+    `;
+    confirmCard.querySelector('#btnConfirmCancel')?.addEventListener('click', () => {
+      confirmModal.classList.remove('show');
+    });
+    confirmCard.querySelector('#btnConfirmOk')?.addEventListener('click', () => {
+      confirmModal.classList.remove('show');
+      onConfirm?.();
+    });
+    confirmModal.classList.add('show');
   }
 
   function openInfoInspect(card) {
@@ -315,7 +360,7 @@ export function createOverlays({
     }], 0);
   }
 
-  function showSettlement(settlement, isFinalStage) {
+  function showSettlement(settlement, isFinalStage, rewardChoices = []) {
     const statusCls = settlement.actualCleared ? 'ok' : 'forced';
     const statusTxt = settlement.actualCleared
       ? `${SVG_CHECK_OK} ${settlement.stageCode} 達標通關！`
@@ -329,6 +374,17 @@ export function createOverlays({
       ? `<div class="settle-stat"><span class="lbl">Boss 剩餘血量</span><span class="val">${settlement.bossRemaining.toLocaleString()}</span></div>`
       : `<div class="settle-stat"><span class="lbl">本關得分 / 目標</span><span class="val">${settlement.score.toLocaleString()} / ${settlement.target.toLocaleString()}</span></div>`;
 
+    let selectedRewardIdx = -1;
+    const showRewards = !isFinalStage && Array.isArray(rewardChoices) && rewardChoices.length > 0;
+    const rewardHtml = showRewards
+      ? `
+        <div class="settle-reward-box">
+          <div class="settle-reward-hdr">免費煉金卡三選一（長按看說明・未選視同跳過）</div>
+          <div class="settle-reward-row" id="settleRewardRow"></div>
+        </div>
+      `
+      : '';
+
     settleCard.innerHTML = `
       <div class="modal-hdr">
         <div class="modal-title">${settlement.stageCode} 結算</div>
@@ -341,14 +397,47 @@ export function createOverlays({
         <div class="settle-stat"><span class="lbl">拾取金幣 / 過關獎勵</span><span class="val">+${settlement.goldEarned} / +${settlement.clearGold}</span></div>
         <div class="settle-stat"><span class="lbl">轉化賢者之石</span><span class="val">+${settlement.currencyStonesGained}</span></div>
       </div>
+      ${rewardHtml}
       <button class="shop-act-btn primary" id="btnSettleNext" type="button" style="width:100%;">
         ${isFinalStage ? `${SVG_TROPHY} 查看整局總結` : '▶ 前往下一關商店'}
       </button>
     `;
 
+    if (showRewards) {
+      const rowEl = settleCard.querySelector('#settleRewardRow');
+      rewardChoices.forEach((c, idx) => {
+        const el = document.createElement('div');
+        el.className = `shop-card r-${c.rarity} settle-reward-card`;
+        el.innerHTML = `
+          <span class="sc-cat-dot ${c.catGroup === 'array' ? 'array' : ''}"></span>
+          <span class="shop-ico">${c.icon || '🃏'}</span>
+          <span class="shop-name">${c.name}</span>
+        `;
+        el.addEventListener('click', () => {
+          selectedRewardIdx = selectedRewardIdx === idx ? -1 : idx;
+          rowEl.querySelectorAll('.settle-reward-card').forEach((n, i) => {
+            n.classList.toggle('is-selected', i === selectedRewardIdx);
+          });
+        });
+        bindLongPress(el, {
+          delayMs: 500,
+          onTrigger: () => openInfoInspect({
+            badge: `${c.rarity}・${c.catLabel || '煉金卡'}`,
+            title: c.name,
+            sub: c.isBullet ? '投料彈替換卡' : c.isFuse ? '防爆保險絲' : c.isScaling ? '成長型卡牌' : '卡槽煉金卡',
+            desc: c.description,
+            artHtml: `<span>${c.icon || '🃏'}</span>`,
+            theme: 'info'
+          })
+        });
+        rowEl.appendChild(el);
+      });
+    }
+
     settleCard.querySelector('#btnSettleNext')?.addEventListener('click', () => {
+      const picked = selectedRewardIdx >= 0 ? rewardChoices[selectedRewardIdx] : null;
       settleModal.classList.remove('show');
-      onProceedNextShop?.();
+      onProceedNextShop?.(picked);
     });
     settleModal.classList.add('show');
   }
@@ -399,100 +488,121 @@ export function createOverlays({
       `<option value="${m.key}" ${currStage.modifier?.key === m.key ? 'selected' : ''}>${m.icon} ${m.name}</option>`
     ).join('');
 
+    const catalogCards = debugActions.getCatalogCards?.() ?? [];
+    const buildOptGroup = (kind, label) => {
+      const list = catalogCards.filter((c) => c.kind === kind);
+      if (!list.length) return '';
+      return `<optgroup label="${label}">${list.map((c) => `<option value="${c.id}">[${c.rarity}] ${c.name}</option>`).join('')}</optgroup>`;
+    };
+    const cardCheatOptions =
+      buildOptGroup('card', '卡槽煉金卡（9）') +
+      buildOptGroup('part', '煉金零件（6）') +
+      buildOptGroup('potion', '煉金藥水（5）');
+
     menuCard.innerHTML = `
       <div class="modal-hdr">
-        <div class="modal-title">☰ 選單 / 原型除錯</div>
+        <div class="modal-title">☰ 選單 / 原型除錯 <span class="app-ver-tag">${TUNING.APP_VERSION}</span></div>
         <button class="modal-close" id="btnMenuClose" type="button">關閉</button>
       </div>
 
-      <div class="dbg-row">
-        <button class="dbg-btn ${!synth.isMuted() ? 'active' : ''}" id="btnMuteToggle" type="button">
-          ${synth.isMuted() ? '🔇 音效：關' : '🔊 音效：開'}
-        </button>
-        <button class="dbg-btn ${haptics?.isEnabled() ? 'active' : ''}" id="btnHapticToggle" type="button">
-          ${haptics?.isEnabled() ? '📳 震動：開' : '📴 震動：關'}
-        </button>
-        <label class="dbg-btn" for="${HAPTIC_SWITCH_ID}" id="btnHapticTest">⚡ 測試震動</label>
-        <button class="dbg-btn" id="btnSeedCopy" type="button">Seed: ${run.seed}</button>
-      </div>
-
-      ${run.macroMode === 'play' ? `
-      <div class="dbg-section">
-        <div class="dbg-lbl">逆時發條重試（退回商店・不回溯狀態）</div>
+      <div class="menu-body">
         <div class="dbg-row">
-          <button class="dbg-btn ${run.rewindSpring > 0 ? 'warn' : ''}" id="btnUseRewind" type="button" ${run.rewindSpring > 0 ? '' : 'disabled'}>
-            ⚙️ 消耗逆時發條重試（剩 ${run.rewindSpring ?? 0}）
+          <button class="dbg-btn ${!synth.isMuted() ? 'active' : ''}" id="btnMuteToggle" type="button">
+            ${synth.isMuted() ? '🔇 音效：關' : '🔊 音效：開'}
           </button>
-        </div>
-      </div>` : ''}
-
-      <div class="dbg-section">
-        <div class="dbg-lbl">跳轉關卡（立即進入 P0 待機）</div>
-        <div class="dbg-row">
-          <select class="dbg-select" id="dbgStageSelect">${stageOptions}</select>
-          <button class="dbg-btn active" id="btnJumpStage" type="button">跳關</button>
-        </div>
-      </div>
-
-      <div class="dbg-section">
-        <div class="dbg-lbl">當前關卡階段 / 狂熱 / 測試搖台</div>
-        <div class="dbg-row">
-          <button class="dbg-btn active" id="btnRetryStage" type="button">↻ 重試（回商店）</button>
-          <button class="dbg-btn" data-phase="ready" type="button">P0 待機</button>
-          <button class="dbg-btn" data-phase="catalyst" type="button">P2 催化</button>
-          <button class="dbg-btn" data-phase="fever" type="button">P3 狂熱</button>
-          <button class="dbg-btn" data-phase="settle" type="button">結算</button>
-          <button class="dbg-btn" id="btnToggleHighFever" type="button">切換高級狂熱</button>
-          <button class="dbg-btn ${debugActions.isNudgeEnabled?.() ? 'active' : ''}" id="btnToggleNudge" type="button">
-            ${debugActions.isNudgeEnabled?.() ? '👋 允許拍打：開（停用加速）' : '👋 允許拍打：關'}
+          <button class="dbg-btn ${haptics?.isEnabled() ? 'active' : ''}" id="btnHapticToggle" type="button">
+            ${haptics?.isEnabled() ? '📳 震動：開' : '📴 震動：關'}
           </button>
+          <label class="dbg-btn" for="${HAPTIC_SWITCH_ID}" id="btnHapticTest">⚡ 測試震動</label>
+          <button class="dbg-btn" id="btnSeedCopy" type="button">Seed: ${run.seed}</button>
         </div>
-        <div class="dbg-row" style="align-items:center;">
-          <span class="dbg-lbl" style="margin-right:2px;">拍打力度：</span>
-          ${[1, 2, 3, 4, 5].map((m) => `<button class="dbg-btn ${(debugActions.getNudgePowerMult?.() ?? 1) === m ? 'active' : ''}" data-nudge-mult="${m}" type="button">${m}x</button>`).join('')}
-        </div>
-      </div>
 
-      <div class="dbg-section">
-        <div class="dbg-lbl">資源與基礎數值調整</div>
-        <div class="dbg-row">
-          <button class="dbg-btn" id="btnAddGold" type="button">金幣 +20</button>
-          <button class="dbg-btn" id="btnAddStageStone" type="button">賢者原石 +1</button>
-          <button class="dbg-btn" id="btnAddCurrStone" type="button">賢者之石 +2</button>
-          <button class="dbg-btn" id="btnAddRewind" type="button">發條 +1</button>
-          <button class="dbg-btn" id="btnAddScore" type="button">分數 +500</button>
-        </div>
-        <div class="dbg-row">
-          ${TUNING.WUXING_SLOTS.map((m, g) => `<button class="dbg-btn" data-wuxing="${g}" type="button"><span class="el-ico" style="color:${m.color};" aria-hidden="true">${WUXING_SVGS[g]}</span>${m.name}+1</button>`).join('')}
-        </div>
-        <div class="dbg-row">
-          <button class="dbg-btn" data-base="lead" type="button">投料彈分+1</button>
-          <button class="dbg-btn" data-base="red_stone" type="button">賢者原石分+1</button>
-          <button class="dbg-btn" data-base="core" type="button">爐心彈分+1</button>
-          <button class="dbg-btn" id="btnAddMult" type="button">機台倍率+0.1</button>
-        </div>
-      </div>
+        ${run.macroMode === 'play' ? `
+        <div class="dbg-section">
+          <div class="dbg-lbl">逆時發條重試（退回商店・不回溯狀態）</div>
+          <div class="dbg-row">
+            <button class="dbg-btn ${run.rewindSpring > 0 ? 'warn' : ''}" id="btnUseRewind" type="button" ${run.rewindSpring > 0 ? '' : 'disabled'}>
+              ⚙️ 消耗逆時發條重試（剩 ${run.rewindSpring ?? 0}）
+            </button>
+          </div>
+        </div>` : ''}
 
-      ${modPool.length ? `
-      <div class="dbg-section">
-        <div class="dbg-lbl">指定本關干擾（立即重設 P0）</div>
-        <div class="dbg-row">
-          <select class="dbg-select" id="dbgModSelect">${modOptions}</select>
-          <button class="dbg-btn" id="btnApplyMod" type="button">套用</button>
+        <div class="dbg-section">
+          <div class="dbg-lbl">作弊加卡（直接加入背包）</div>
+          <div class="dbg-row">
+            <select class="dbg-select" id="dbgCardSelect">${cardCheatOptions}</select>
+            <button class="dbg-btn active" id="btnDbgAddCard" type="button">＋ 加入背包</button>
+          </div>
         </div>
-      </div>` : ''}
 
-      <div class="dbg-section">
-        <div class="dbg-lbl">指定種子重開</div>
-        <div class="dbg-row">
-          <input class="dbg-input" id="dbgSeedInput" type="text" placeholder="輸入數字或文字種子" value="${run.seed}" />
-          <button class="dbg-btn warn" id="btnRestartSeed" type="button">重開</button>
+        <div class="dbg-section">
+          <div class="dbg-lbl">跳轉關卡（立即進入 P0 待機）</div>
+          <div class="dbg-row">
+            <select class="dbg-select" id="dbgStageSelect">${stageOptions}</select>
+            <button class="dbg-btn active" id="btnJumpStage" type="button">跳關</button>
+          </div>
         </div>
-      </div>
 
-      <div class="dbg-section">
-        <div class="dbg-lbl">事件鉤子 Log（最新 30 筆）</div>
-        <div class="dbg-log" id="dbgHookLog">${renderHookLogText()}</div>
+        <div class="dbg-section">
+          <div class="dbg-lbl">當前關卡階段 / 狂熱 / 測試搖台</div>
+          <div class="dbg-row">
+            <button class="dbg-btn active" id="btnRetryStage" type="button">↻ 重試（回商店）</button>
+            <button class="dbg-btn" data-phase="ready" type="button">P0 待機</button>
+            <button class="dbg-btn" data-phase="catalyst" type="button">P2 催化</button>
+            <button class="dbg-btn" data-phase="fever" type="button">P3 狂熱</button>
+            <button class="dbg-btn" data-phase="settle" type="button">結算</button>
+            <button class="dbg-btn" id="btnToggleHighFever" type="button">切換高級狂熱</button>
+            <button class="dbg-btn ${debugActions.isNudgeEnabled?.() ? 'active' : ''}" id="btnToggleNudge" type="button">
+              ${debugActions.isNudgeEnabled?.() ? '👋 允許拍打：開（停用加速）' : '👋 允許拍打：關'}
+            </button>
+          </div>
+          <div class="dbg-row" style="align-items:center;">
+            <span class="dbg-lbl" style="margin-right:2px;">拍打力度：</span>
+            ${[1, 2, 3, 4, 5].map((m) => `<button class="dbg-btn ${(debugActions.getNudgePowerMult?.() ?? 3) === m ? 'active' : ''}" data-nudge-mult="${m}" type="button">${m}x</button>`).join('')}
+          </div>
+        </div>
+
+        <div class="dbg-section">
+          <div class="dbg-lbl">資源與基礎數值調整</div>
+          <div class="dbg-row">
+            <button class="dbg-btn" id="btnAddGold" type="button">金幣 +20</button>
+            <button class="dbg-btn" id="btnAddStageStone" type="button">賢者原石 +1</button>
+            <button class="dbg-btn" id="btnAddCurrStone" type="button">賢者之石 +2</button>
+            <button class="dbg-btn" id="btnAddRewind" type="button">發條 +1</button>
+            <button class="dbg-btn" id="btnAddScore" type="button">分數 +500</button>
+          </div>
+          <div class="dbg-row">
+            ${TUNING.WUXING_SLOTS.map((m, g) => `<button class="dbg-btn" data-wuxing="${g}" type="button"><span class="el-ico" style="color:${m.color};" aria-hidden="true">${WUXING_SVGS[g]}</span>${m.name}+1</button>`).join('')}
+          </div>
+          <div class="dbg-row">
+            <button class="dbg-btn" data-base="lead" type="button">投料彈分+1</button>
+            <button class="dbg-btn" data-base="red_stone" type="button">賢者原石分+1</button>
+            <button class="dbg-btn" data-base="core" type="button">爐心彈分+1</button>
+            <button class="dbg-btn" id="btnAddMult" type="button">機台倍率+0.1</button>
+          </div>
+        </div>
+
+        ${modPool.length ? `
+        <div class="dbg-section">
+          <div class="dbg-lbl">指定本關干擾（立即重設 P0）</div>
+          <div class="dbg-row">
+            <select class="dbg-select" id="dbgModSelect">${modOptions}</select>
+            <button class="dbg-btn" id="btnApplyMod" type="button">套用</button>
+          </div>
+        </div>` : ''}
+
+        <div class="dbg-section">
+          <div class="dbg-lbl">指定種子重開</div>
+          <div class="dbg-row">
+            <input class="dbg-input" id="dbgSeedInput" type="text" placeholder="輸入數字或文字種子" value="${run.seed}" />
+            <button class="dbg-btn warn" id="btnRestartSeed" type="button">重開</button>
+          </div>
+        </div>
+
+        <div class="dbg-section">
+          <div class="dbg-lbl">事件鉤子 Log（最新 30 筆）</div>
+          <div class="dbg-log" id="dbgHookLog">${renderHookLogText()}</div>
+        </div>
       </div>
     `;
 
@@ -517,6 +627,10 @@ export function createOverlays({
     menuCard.querySelector('#btnUseRewind')?.addEventListener('click', () => {
       closeMenu();
       debugActions.useRewindSpring();
+    });
+    menuCard.querySelector('#btnDbgAddCard')?.addEventListener('click', () => {
+      const sel = menuCard.querySelector('#dbgCardSelect');
+      if (sel?.value) debugActions.addCardToBackpackCheat?.(sel.value);
     });
     menuCard.querySelector('#btnRetryStage')?.addEventListener('click', () => {
       closeMenu();
@@ -623,6 +737,7 @@ export function createOverlays({
   return {
     openInspectCarousel,
     openInfoInspect,
+    openConfirmModal,
     openStageInspect,
     showSettlement,
     showRunSummary,

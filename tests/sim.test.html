@@ -53,6 +53,8 @@
     import { createStageController } from '../src/rules/stage.js';
     import { evaluateElementInteraction } from '../src/rules/element_interactions.js';
     import { createRun } from '../src/run/run.js';
+    import { loadCardCatalog, WAVE1_CARD_IDS, getValidPinsForPart } from '../src/cards/catalog.js';
+    import { getShopRerollCost, getHazardRerollCost, generateShopOffers, generatePackChoices, generateSettlementRewards } from '../src/run/shop.js';
     import { SVG_COIN, SVG_SAGE_GEM, SVG_REWIND_GEAR, SVG_TARGET, SVG_BLOOD_DROP, WUXING_SVGS } from '../src/ui/icons.js';
     import { createEffects, computeScoreFontPx, formatScoreText } from '../src/render/effects.js';
     import { createSynth } from '../src/audio/synth.js';
@@ -180,10 +182,10 @@
       return `score=${r1.score}, null=${rNull.score}, min=${rMin.score}, boss=[50/80/100]`;
     });
 
-    // Test 4: Mid modifiers (8, excluding forbidden_sage) & Boss hazards (all 7)
-    test('中關干擾（8項，跳過禁忌賢者）與 Boss 干擾（全部7項）規則驗證', () => {
-      assert(MID_MODIFIERS.length === 8, `預期 8 項中關干擾，實得 ${MID_MODIFIERS.length}`);
-      assert(!MID_MODIFIERS.some((m) => m.key === 'forbidden_sage'), '中關干擾不應包含 forbidden_sage');
+    // Test 4: Mid modifiers (all 9, including forbidden_sage) & Boss hazards (all 7)
+    test('中關干擾（全部9項，含禁忌賢者）與 Boss 干擾（全部7項）規則驗證', () => {
+      assert(MID_MODIFIERS.length === 9, `預期 9 項中關干擾，實得 ${MID_MODIFIERS.length}`);
+      assert(MID_MODIFIERS.some((m) => m.key === 'forbidden_sage'), '中關干擾應包含 forbidden_sage');
       assert(BOSS_HAZARDS.length === 7, `預期 7 項 Boss 干擾，實得 ${BOSS_HAZARDS.length}`);
 
       const run = createRun({ seed: 999 });
@@ -730,6 +732,155 @@
       const jpEv = slotEvents.find((e) => e.phase === 'fever' && e.isJackpot === true);
       assert(Boolean(jpEv) && jpEv.baseSlotValue >= 15, `大獎槽應發出 isJackpot=true 與 baseSlotValue>=15，實得 ${JSON.stringify(jpEv)}`);
       return `clearGold延後=${st.state.settlement.clearGold}, jpBase=${jpEv.baseSlotValue}, jackpotHit=OK`;
+    });
+
+    const catalog = await loadCardCatalog();
+
+    // Test 19: Wave-1 20-card catalog & APP_VERSION
+    test('v0.1.5 / FB-051/052：20 張第一波卡牌載入、定價/回收價與四碼版本號', () => {
+      assert(TUNING.APP_VERSION === 'v0.1.5.0', `APP_VERSION 應為 v0.1.5.0，實得 ${TUNING.APP_VERSION}`);
+      assert(WAVE1_CARD_IDS.length === 20, `預期 20 張第一波卡牌，實得 ${WAVE1_CARD_IDS.length}`);
+      assert(catalog.all.length === 20, `catalog.all 應載入 20 張，實得 ${catalog.all.length}`);
+      assert(catalog.byKind.card.length === 9, `卡槽煉金卡應有 9 張，實得 ${catalog.byKind.card.length}`);
+      assert(catalog.byKind.part.length === 6, `煉金零件應有 6 張，實得 ${catalog.byKind.part.length}`);
+      assert(catalog.byKind.potion.length === 5, `煉金藥水應有 5 張，實得 ${catalog.byKind.potion.length}`);
+      for (const c of catalog.all) {
+        assert(c.price > 0 && c.sellValue === Math.floor(c.price * 0.5), `${c.id} 價格或賣出價不符`);
+      }
+      return `ver=${TUNING.APP_VERSION}, cards=9/6/5`;
+    });
+
+    // Test 20: Shop rarity tiering, mixed 4 singles, pack prices, settlement rewards & reroll costs
+    test('FB-054：商店稀有度分級、單品混抽、卡包 12/7/6 與結算三選一獎勵', () => {
+      assert(TUNING.SHOP_PACK_PRICES.card === 12 && TUNING.SHOP_PACK_PRICES.part === 7 && TUNING.SHOP_PACK_PRICES.potion === 6, '卡包價應為 12/7/6');
+      assert(getShopRerollCost(0) === 1 && getShopRerollCost(1) === 1 && getShopRerollCost(2) === 2, '商店刷新費用數列不符');
+      assert(getHazardRerollCost('mid', 0) === 2 && getHazardRerollCost('boss', 0) === 3, '干擾刷新費用數列不符');
+      const rng = createRng(5454);
+      const { offers, packs } = generateShopOffers(catalog, rng, { ante: 2, cabinetId: 'prima_materia' });
+      assert(offers.length === 4, `商店單品應為 4 格，實得 ${offers.length}`);
+      assert(new Set(offers.map((o) => o.card.id)).size === 4, '商店單品不應重複');
+      assert(packs.length === 3, '應有 3 種卡包');
+      const pChoices = generatePackChoices(catalog, rng, { packKind: 'part', ante: 1 });
+      assert(pChoices.length === 3 && pChoices.every((c) => c.kind === 'part'), '零件包應出 3 張不重複零件');
+      const midRewards = generateSettlementRewards(catalog, rng, { stageDef: { ante: 2, type: 'mid' } });
+      assert(midRewards.length === 3 && midRewards.every((c) => c.kind === 'card'), '結算三選一應僅出 3 張卡槽煉金卡');
+      return `offers=${offers.length}, packs=12/7/6, rewards=${midRewards.length}`;
+    });
+
+    // Test 21: Forbidden stone & forbidden_sage full flow
+    test('FB-053：禁忌賢者石／禁忌賢者全流程（禁產石、P2 投禁忌石與重生、一般關保底 0、Skip 限 P3）', () => {
+      const run = createRun({ seed: 5353 });
+      run.equippedCards[0] = catalog.createInstance('forbidden_stone', 'fs-1');
+      const board = createBoard(CLASSIC_CABINET);
+      const world = new World(board, { seed: 5353 });
+      let st = null;
+      const hookBus = createHookBus(() => run.equippedCards, (i) => st?.isSlotSealed(i) ?? false);
+      st = createStageController({ world, run, stageDef: run.stages[0], hookBus, rng: createRng(5353) });
+      assert(st.state.forbiddenStoneCount === 1, '裝備 1 張禁忌賢者石計數應為 1');
+      assert(st.economy.state.stageRedStone === 0 && st.economy.state.suppressStoneProduction === true, 'P1 應屏蔽保底與產石');
+      st.state.score = 999;
+      st.state.phase = 'launch';
+      assert(!st.canSkipStage(), '禁忌賢者石生效期間 P1 不可 Skip');
+      st.debugJumpPhase('catalyst');
+      assert(!st.canSkipStage(), '禁忌賢者石生效期間 P2 不可 Skip');
+      st.state.score = 2;
+      const beforeRemain = st.state.catalystRemaining;
+      const b0 = board.slots.groupBounds[2];
+      st.world.createBall('forbidden_stone', b0.cx, board.slots.pocketTriggerY + 2, 0, 120, { base: 5, phase: 'field' });
+      st.tick(1 / 60);
+      assert(st.state.score === 0, `一般關扣分應保下限 0，實得 ${st.state.score}`);
+      assert(st.state.catalystRemaining === beforeRemain + 1, '禁忌賢者石落槽後應排隊重生');
+      st.state.phase = 'fever';
+      st.state.score = st.state.target;
+      assert(st.canSkipStage(), '進入 P3 且達標時應開放 Skip');
+      return `scoreFloor=0, respawned=OK, skipP3Only=OK`;
+    });
+
+    // Test 22: Slot cards batch 1 (red_stone_pocket, gold_bullet, heavy_lead, element_array)
+    test('FB-052：卡槽卡（紅石口袋上限 5、金彈/重鉛彈互斥、重鉛彈質量/閥門/金彈+2、元素鍊成陣 +0.01）', () => {
+      const run = createRun({ seed: 5201 });
+      run.equippedCards[0] = catalog.createInstance('red_stone_pocket', 'rp-1');
+      run.equippedCards[1] = catalog.createInstance('red_stone_pocket', 'rp-2');
+      run.equippedCards[2] = catalog.createInstance('gold_bullet', 'gb-1');
+      run.equippedCards[3] = catalog.createInstance('heavy_lead', 'hl-1');
+      const ea = catalog.createInstance('element_array', 'ea-1');
+      run.equippedCards[4] = ea;
+      const board = createBoard(CLASSIC_CABINET);
+      const world = new World(board, { seed: 5201 });
+      let st = null;
+      const hookBus = createHookBus(() => run.equippedCards, (i) => st?.isSlotSealed(i) ?? false);
+      st = createStageController({ world, run, stageDef: run.stages[0], hookBus, rng: createRng(5201) });
+      assert(st.economy.state.stageRedStoneCap === 5, '複數紅石口袋應鎖定上限 5 不疊加');
+      assert(st.state.activeBulletKind === 'heavy_lead', '最右側生效投料彈應覆寫為 heavy_lead');
+      st.startLaunch(0.5);
+      const hlBall = world.balls[0];
+      assert(hlBall.mass === 1.5 && hlBall.meta.furnaceBonusGold === 2, '重鉛彈應為 1.5 質量與熔爐 +2 金彈');
+      // Verify element_array retains bonus after unequip & re-equip
+      st.elements.activate('fire', 1, true, () => {});
+      st.elements.activate('water', 1, true, () => {});
+      st.elements.activate('air', 1, true, () => {});
+      st.elements.activate('earth', 1, true, () => {});
+      assert(ea.state.multBonus === 0, '未觸發共鳴前應為 0');
+      run.unequipSlot(4);
+      ea.state.multBonus = 0.03;
+      run.backpack.push(ea);
+      run.equipFromBackpack(ea.uid, 4);
+      assert(run.getEquippedMultBonus() === 0.03, '卸下重裝應保留元素鍊成陣累計值');
+      return `cap=5, rightmostBullet=heavy_lead, eaRetain=+0.03`;
+    });
+
+    // Test 23: Fever slot cards (fuse, split_array, compound_chamber, death_alchemy)
+    test('FB-052：狂熱卡（保險絲即時燒毀、分流鍊成陣、大化合槽 300 獨立加分、死亡鍊成 +復活）', () => {
+      const run = createRun({ seed: 5203 });
+      run.equippedCards[0] = catalog.createInstance('fuse', 'f-1');
+      run.equippedCards[1] = catalog.createInstance('compound_chamber', 'cc-1');
+      run.equippedCards[2] = catalog.createInstance('death_alchemy', 'da-1');
+      const board = createBoard(CLASSIC_CABINET);
+      const world = new World(board, { seed: 5203 });
+      let st = null;
+      const hookBus = createHookBus(() => run.equippedCards, (i) => st?.isSlotSealed(i) ?? false);
+      const bonusEvents = [];
+      st = createStageController({
+        world,
+        run,
+        stageDef: run.stages[0],
+        hookBus,
+        rng: createRng(5203),
+        onVisualEvent: (ev) => { if (ev.type === 'compoundBonus') bonusEvents.push(ev); }
+      });
+      st.debugJumpPhase('fever');
+      // Force deterministic compound chamber covering group 0..1 (halves 0..3) and test 3rd ball bonus
+      st.state.compoundRange = { startHalf: 0, endHalf: 3, ballCount: 2, cardSlotIndex: 1 };
+      const cBounds = board.slots.groupBounds[0];
+      st.world.createBall('core', cBounds.cx, board.slots.pocketTriggerY + 2, 0, 120, { base: 10, phase: 'field' });
+      st.tick(1 / 60);
+      assert(bonusEvents.length === 1 && bonusEvents[0].score >= 300, `大化合槽第 3 顆應觸發定額 300+ 獨立加分，實得 ${JSON.stringify(bonusEvents)}`);
+      // Trigger fuse burn on burst slot
+      const bHalf = st.state.slots.burstHalves[0];
+      const bBound = board.slots.halfBounds[bHalf];
+      st.world.createBall('core', bBound.cx, board.slots.pocketTriggerY + 2, 0, 120, { base: 10, phase: 'field' });
+      st.tick(1 / 60);
+      assert(run.equippedCards[0] === null && st.state.fuseBurned === true && st.state.waveFuseRevived === true, '踩爆爐應立即燒毀左側保險絲並復活');
+      return `compoundBonus=${bonusEvents[0].score}, fuseBurned=OK`;
+    });
+
+    // Test 24: Parts legality, gear coexistence, pin puller & P1 snapshot pin persistence
+    test('FB-052：零件選釘合法性（不覆蓋異色元素、齒輪並存 +1/+2/+3）、拔釘與快照保存', () => {
+      const board = createBoard(CLASSIC_CABINET);
+      const firePin = board.pins.find((p) => p.element === 'fire');
+      const copperPin = board.pins.find((p) => p.element === null);
+      const validForWater = getValidPinsForPart('part_water_stone', board.pins);
+      assert(!validForWater.some((p) => p.id === firePin.id), '水元素石不應允許覆蓋火元素釘');
+      assert(validForWater.some((p) => p.id === copperPin.id), '水元素石應允許裝於普通銅釘');
+      board.updatePin(firePin.id, { gear: { level: 2, omega: 8, radiusDelta: 0.9 } });
+      const exported = board.exportPinsState();
+      board.resetPins();
+      assert(!board.pins.find((p) => p.id === firePin.id).gear, 'resetPins 應還原初始無齒輪狀態');
+      board.restorePinsState(exported);
+      assert(board.pins.find((p) => p.id === firePin.id).gear?.level === 2, 'restorePinsState 應還原齒輪 Lv.2');
+      board.removePin(copperPin.id);
+      assert(!board.pins.some((p) => p.id === copperPin.id), '拔釘鉗應成功移除目標釘');
+      return `legality=OK, gearCoexist=Lv2, pinSnap=OK`;
     });
 
     // Render report

@@ -1,5 +1,5 @@
 /**
- * Mid-stage modifiers (8 active; forbidden_sage intentionally skipped for prototype)
+ * Mid-stage modifiers (all 9 active including forbidden_sage)
  * and final Boss hazards (all 7 active) per core_rules.md §6.3.
  */
 
@@ -44,7 +44,7 @@ export const MID_MODIFIERS = Object.freeze([
     kind: 'mid',
     name: '煉金耗損',
     icon: '📉',
-    desc: '本關需每 15 顆金彈落入化合槽才產出 1 顆機台內賢者之石。'
+    desc: '本關需每 15 顆金彈落入化合槽才產出 1 顆賢者原石。'
   },
   {
     key: 'inefficient_recipe',
@@ -59,6 +59,13 @@ export const MID_MODIFIERS = Object.freeze([
     name: '鍊成封印',
     icon: '⛓️',
     desc: '本關從全部卡槽中隨機封印 1 格卡片效果（進關後揭曉；被封卡槽關卡內禁止拖動）。'
+  },
+  {
+    key: 'forbidden_sage',
+    kind: 'mid',
+    name: '禁忌賢者',
+    icon: '🟣',
+    desc: '本關附加 1 次禁忌賢者石效果（不佔卡槽；投料不產原石，催化改投放禁忌賢者石，落槽扣分並重生直到進入熔爐）。'
   }
 ]);
 
@@ -89,7 +96,7 @@ export const BOSS_HAZARDS = Object.freeze([
     kind: 'boss',
     name: '賢者凝視',
     icon: '👁️',
-    desc: '催化階段禁止額外投入機台外賢者之石，但投料階段取消機台內賢者之石產出上限。'
+    desc: '催化階段禁止額外投入賢者之石（貨幣），但投料階段取消賢者原石產出上限。'
   },
   {
     key: 'gold_devourer',
@@ -103,7 +110,7 @@ export const BOSS_HAZARDS = Object.freeze([
     kind: 'boss',
     name: '無效鍊成',
     icon: '🚫',
-    desc: '兩側化合槽（土化合槽／火化合槽）效果全面歸零：強制得 0 分且不產出金彈或賢者之石。'
+    desc: '兩側化合槽（土化合槽／火化合槽）效果全面歸零：強制得 0 分且不產出金幣或賢者之石。'
   },
   {
     key: 'reinforced_armor',

@@ -118,7 +118,7 @@ export function createBoard(config) {
     );
   }
 
-  const pins = config.pins.map((p) => ({
+  const initialPins = config.pins.map((p) => ({
     id: p.id,
     x: p.x,
     y: p.y,
@@ -127,6 +127,11 @@ export function createBoard(config) {
     friction: p.friction ?? 0.115,
     element: p.element ?? null,
     level: p.level ?? 0,
+    gear: p.gear ? { ...p.gear } : null
+  }));
+
+  const pins = initialPins.map((p) => ({
+    ...p,
     gear: p.gear ? { ...p.gear } : null
   }));
 
@@ -353,6 +358,45 @@ export function createBoard(config) {
       const pin = pins.find((p) => p.id === pinId);
       if (!pin) return false;
       Object.assign(pin, patch);
+      rebuildIndex();
+      return true;
+    },
+    resetPins() {
+      pins.length = 0;
+      for (const p of initialPins) {
+        pins.push({ ...p, gear: p.gear ? { ...p.gear } : null });
+      }
+      rebuildIndex();
+    },
+    exportPinsState() {
+      return pins.map((p) => ({
+        id: p.id,
+        x: p.x,
+        y: p.y,
+        r: p.r,
+        bounce: p.bounce,
+        friction: p.friction,
+        element: p.element ?? null,
+        level: p.level ?? 0,
+        gear: p.gear ? { ...p.gear } : null
+      }));
+    },
+    restorePinsState(savedPins) {
+      if (!Array.isArray(savedPins)) return false;
+      pins.length = 0;
+      for (const p of savedPins) {
+        pins.push({
+          id: p.id,
+          x: p.x,
+          y: p.y,
+          r: p.r ?? 4.65,
+          bounce: p.bounce ?? 0.67,
+          friction: p.friction ?? 0.115,
+          element: p.element ?? null,
+          level: p.level ?? 0,
+          gear: p.gear ? { ...p.gear } : null
+        });
+      }
       rebuildIndex();
       return true;
     }

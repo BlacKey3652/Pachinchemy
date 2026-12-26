@@ -2486,3 +2486,725 @@ html.is-standalone {
   white-space: nowrap;
 }
 .toast.show { opacity: 1; }
+
+/* =====================================================================
+ * v0.1.5.0 Additions: FB-051..FB-055
+ * - Fixed debug menu header + scrolling body + version tag
+ * - Forbidden stone purple-red status bar, gauge, ball & score shake
+ * - §3.7 Dual-page Shop / Backpack drawer, card faces, 1:1 drag ghost
+ * - Embedded settlement 3-choose-1 reward cards & confirm modal
+ * ===================================================================== */
+
+.app-ver-tag {
+  font-size: 11px;
+  font-weight: 800;
+  color: #c7b494;
+  background: rgba(212, 164, 84, 0.14);
+  border: 1px solid rgba(212, 164, 84, 0.32);
+  border-radius: 6px;
+  padding: 1px 6px;
+  margin-left: 4px;
+  vertical-align: middle;
+  font-family: ui-monospace, Consolas, monospace;
+}
+
+/* FB-055: Fixed header + independent scrolling body in ☰ Debug Menu */
+.modal-card.menu-card {
+  z-index: 65;
+  overflow: hidden;
+  max-height: 88%;
+}
+.modal-card.menu-card .modal-hdr {
+  flex-shrink: 0;
+}
+.menu-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-right: 2px;
+}
+
+/* FB-053: Forbidden stone purple-red styling (no '禁' text, no hollow dots) */
+.stone-pouch.is-forbidden {
+  border-color: #c74fd6;
+  background: linear-gradient(180deg, rgba(110, 22, 108, 0.72), rgba(44, 10, 52, 0.92));
+  box-shadow: 0 0 9px rgba(199, 79, 214, 0.48), inset 0 0 5px rgba(255, 168, 244, 0.25);
+  color: #f6b8ff;
+}
+.ruby-pip.forbidden {
+  background: radial-gradient(circle at 35% 30%, #ffd4f8, #c8379e 68%, #480e46);
+  border-color: #f59ae8;
+  box-shadow: 0 0 6px rgba(220, 74, 210, 0.9);
+}
+.shop-stone-wrap.is-forbidden {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+.shop-stone-dot.forbidden {
+  background: radial-gradient(circle at 35% 30%, #ffd4f8, #c8379e 70%, #480e46);
+  border-color: #f59ae8;
+  box-shadow: 0 0 5px rgba(220, 74, 210, 0.9);
+}
+.shop-stone-inf.is-forbidden {
+  color: #f5a6ff;
+}
+.gauge-pill.is-forbidden .ico-stone {
+  background: radial-gradient(circle at 35% 30%, #ffd4f8, #c8379e 62%, #480e46);
+  border-color: #f59ae8;
+  box-shadow: 0 0 6px rgba(220, 74, 210, 0.8);
+}
+.gauge-pill.is-forbidden #gaugeStone {
+  color: #f6b4ff;
+}
+.gauge-pill.is-forbidden.phase-bar-stone {
+  --bar-base: #b838c8;
+  --bar-glow: #f89eff;
+  border-bottom: 2px solid var(--bar-base);
+}
+.ico-heavy-lead {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #dce3ec, #596373 60%, #1d2129);
+  border: 1.5px solid #111419;
+  box-shadow: inset 0 0 2px rgba(255, 255, 255, 0.35);
+  flex-shrink: 0;
+}
+.inspect-orb.orb-forbidden {
+  background: radial-gradient(circle at 32% 30%, #ffd4f8, #c8379e 58%, #3a0b38);
+  border: 2px solid #f28ae6;
+  box-shadow: 0 0 24px rgba(212, 74, 200, 0.65);
+}
+
+/* FB-053: General stage negative score shake feedback */
+@keyframes scoreHurtShake {
+  0%, 100% { transform: translateX(0); color: inherit; }
+  18% { transform: translateX(-5px) scale(1.06); color: #ff80d5; }
+  36% { transform: translateX(5px) scale(1.04); color: #ff80d5; }
+  54% { transform: translateX(-3px); color: #f6b4ff; }
+  72% { transform: translateX(3px); }
+}
+.score-now.score-hurt-shake {
+  animation: scoreHurtShake 0.36s ease-out;
+}
+
+/* Shared card rarity borders & faces across slots / shop / backpack / settlement */
+.slot-card.r-N, .shop-card.r-N, .drag-ghost.r-N { border-color: #7e8999; }
+.slot-card.r-R, .shop-card.r-R, .drag-ghost.r-R { border-color: #4aa3e8; box-shadow: inset 0 0 10px rgba(74, 163, 232, 0.16); }
+.slot-card.r-SR, .shop-card.r-SR, .drag-ghost.r-SR { border-color: #b46ef2; box-shadow: inset 0 0 10px rgba(180, 110, 242, 0.22); }
+.slot-card.r-UR, .shop-card.r-UR, .drag-ghost.r-UR { border-color: #f5c84c; box-shadow: inset 0 0 12px rgba(245, 200, 76, 0.28); }
+.slot-card.r-LR, .shop-card.r-LR, .drag-ghost.r-LR { border-color: #f25f5c; box-shadow: inset 0 0 12px rgba(242, 95, 92, 0.3); }
+
+.slot-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  padding: 5px 3px 4px;
+  background: linear-gradient(180deg, #2a221a, #17130f);
+  border: 1.5px solid #5c4931;
+  border-radius: 8px;
+  user-select: none;
+  touch-action: none;
+  cursor: grab;
+  overflow: hidden;
+}
+.slot-card.is-empty {
+  background: rgba(16, 12, 9, 0.55);
+  border: 1.5px dashed rgba(154, 132, 96, 0.38);
+  justify-content: center;
+  cursor: default;
+}
+.slot-empty-lbl {
+  font-size: 9.5px;
+  font-weight: 700;
+  color: rgba(190, 174, 146, 0.42);
+}
+.sc-cat-dot {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #67c9f0;
+  box-shadow: 0 0 4px rgba(103, 201, 240, 0.65);
+}
+.sc-cat-dot.array {
+  background: #c084fc;
+  box-shadow: 0 0 4px rgba(192, 132, 252, 0.65);
+}
+.sc-scale-badge {
+  position: absolute;
+  top: 2px;
+  right: 3px;
+  font-size: 8.5px;
+  font-weight: 900;
+  color: #ffe58a;
+  background: rgba(20, 15, 10, 0.85);
+  border-radius: 4px;
+  padding: 0 3px;
+  line-height: 1.3;
+}
+.sc-art-wrap {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.sc-icon, .shop-ico {
+  font-size: 24px;
+  line-height: 1;
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.55));
+}
+.sc-title, .shop-name {
+  font-size: 10px;
+  font-weight: 800;
+  color: #f3e8d2;
+  text-align: center;
+  line-height: 1.15;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+.slot-card.drop-hot {
+  border-color: #6ce8dc;
+  box-shadow: 0 0 12px rgba(108, 232, 220, 0.55), inset 0 0 10px rgba(108, 232, 220, 0.25);
+}
+.slot-card.drop-hover {
+  border-color: #fff3b8;
+  background: linear-gradient(180deg, #3c3422, #1f1a10);
+  box-shadow: 0 0 16px rgba(245, 200, 76, 0.85);
+}
+
+/* Part pin-selection non-cancellable banner */
+.part-target-banner {
+  position: absolute;
+  left: 50%;
+  bottom: 78px;
+  transform: translateX(-50%);
+  z-index: 42;
+  background: rgba(16, 40, 46, 0.94);
+  border: 1.5px solid #68e8dd;
+  color: #c8fff9;
+  font-size: 12px;
+  font-weight: 800;
+  padding: 7px 14px;
+  border-radius: 999px;
+  white-space: nowrap;
+  pointer-events: none;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.65);
+}
+.part-target-banner.hidden { display: none; }
+
+/* §3.7 Dual-Page Shop / Backpack Drawer */
+#buyDrawerRoot {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  gap: 8px;
+  padding: 8px 8px 6px;
+}
+.buy-upper {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  border-radius: 10px;
+  background: rgba(14, 11, 8, 0.62);
+  border: 1px solid rgba(212, 164, 84, 0.2);
+  padding: 8px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+.buy-upper.drop-hot {
+  border-color: #68e8dd;
+  box-shadow: inset 0 0 16px rgba(104, 232, 221, 0.16);
+}
+.buy-upper.drop-hover .unequip-hint {
+  opacity: 1;
+}
+.unequip-hint {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(20, 46, 46, 0.68);
+  color: #b8fff7;
+  font-size: 14px;
+  font-weight: 900;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.14s ease;
+  z-index: 8;
+}
+.buy-lower {
+  flex: 0 0 auto;
+  min-height: 112px;
+  border-radius: 10px;
+  background: rgba(14, 11, 8, 0.62);
+  border: 1px solid rgba(212, 164, 84, 0.2);
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.buy-pane {
+  display: none;
+  flex: 1;
+  min-height: 0;
+  flex-direction: column;
+  gap: 8px;
+}
+.buy-pane.active {
+  display: flex;
+}
+.shop-pane-clean {
+  justify-content: space-evenly;
+}
+.shop-grid-4, .shop-row2-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  align-items: start;
+}
+.shop-offer-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+.shop-card {
+  position: relative;
+  width: var(--card-w, 72px);
+  height: var(--card-h, 79px);
+  background: linear-gradient(180deg, #2a221a, #17130f);
+  border: 1.5px solid #6b5638;
+  border-radius: 8px;
+  padding: 6px 4px 4px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  user-select: none;
+  touch-action: none;
+  cursor: grab;
+  overflow: hidden;
+}
+.shop-card.is-sold {
+  background: rgba(18, 14, 11, 0.45);
+  border-style: dashed;
+  border-color: rgba(120, 108, 92, 0.35);
+  justify-content: center;
+  cursor: default;
+}
+.sold-lbl { font-size: 10px; color: #786f62; font-weight: 700; }
+.dur-tag {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  font-size: 7.5px;
+  font-weight: 800;
+  padding: 1px 3px;
+  border-radius: 3px;
+  background: rgba(92, 198, 130, 0.22);
+  color: #a2f0be;
+  border: 1px solid rgba(92, 198, 130, 0.4);
+  line-height: 1.1;
+}
+.dur-tag.temp {
+  background: rgba(245, 166, 76, 0.22);
+  color: #ffd399;
+  border-color: rgba(245, 166, 76, 0.4);
+}
+.price-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 11px;
+  font-weight: 800;
+  color: #ffe28a;
+  font-variant-numeric: tabular-nums;
+}
+.price-pill .ico-coin { width: 12px; height: 12px; display: inline-flex; color: #f5c84c; }
+.price-pill .ico-coin svg { width: 100%; height: 100%; }
+.price-pill.unaffordable { color: #ff7c8c; }
+
+.pack-card {
+  width: var(--card-w, 72px);
+  height: calc(var(--card-h, 79px) * 0.86);
+  background: linear-gradient(180deg, #32241a, #1a120d);
+  border: 1.5px solid #9c7a44;
+  border-radius: 8px;
+  padding: 6px 4px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  user-select: none;
+  touch-action: none;
+  cursor: grab;
+}
+.pack-card.is-sold { opacity: 0.35; cursor: default; }
+.pack-svg-ico { width: 28px; height: 28px; color: #f5c84c; display: inline-flex; }
+.pack-svg-ico.part { color: #67c9f0; }
+.pack-svg-ico.potion { color: #8fe39c; }
+.pack-svg-ico svg { width: 100%; height: 100%; }
+
+.refresh-vert-btn {
+  width: var(--card-w, 72px);
+  height: calc(var(--card-h, 79px) * 0.86);
+  background: linear-gradient(180deg, #31212a, #1c1218);
+  border: 1.5px solid rgba(240, 90, 114, 0.55);
+  border-radius: 8px;
+  color: #ffdbe2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  cursor: pointer;
+}
+.refresh-vert-btn.compact-hz {
+  width: 48px;
+  height: 54px;
+  flex-shrink: 0;
+  gap: 3px;
+}
+.refresh-vert-btn.unaffordable { opacity: 0.45; }
+.refresh-vert-btn .rf-ico { width: 20px; height: 20px; display: inline-flex; }
+.refresh-vert-btn .rf-ico svg { width: 100%; height: 100%; }
+.refresh-vert-btn .rf-cost {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-size: 11px;
+  font-weight: 900;
+  color: #ff9eb0;
+}
+.refresh-vert-btn .rf-cost .ico-sage-gem { width: 12px; height: 12px; display: inline-flex; }
+
+/* Pack Open 3-Choose-1 Overlay */
+.pack-open-overlay {
+  position: absolute;
+  inset: 0;
+  background: rgba(14, 10, 8, 0.94);
+  z-index: 10;
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 12px;
+}
+.pack-open-overlay.show { display: flex; }
+.pack-open-title { font-size: 14px; font-weight: 900; color: #ffe599; }
+.pack-open-cards { display: flex; gap: 10px; justify-content: center; }
+.pack-open-sub { font-size: 11px; color: var(--muted); text-align: center; }
+.mini-cost-btn {
+  background: #2c241c;
+  border: 1px solid #6b5638;
+  color: #efe2c8;
+  border-radius: 6px;
+  padding: 5px 14px;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+/* Stage Info Lower A */
+.stage-info-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.stage-info-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  font-weight: 900;
+  color: #fff3d6;
+}
+.stage-type-pill {
+  font-size: 10px;
+  font-weight: 800;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: rgba(120, 140, 160, 0.25);
+  color: #dce4f0;
+}
+.stage-type-pill.is-mid { background: rgba(245, 166, 76, 0.24); color: #ffd499; }
+.stage-type-pill.is-boss { background: rgba(227, 74, 95, 0.28); color: #ffadb8; }
+.stage-info-target {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 13px;
+  font-weight: 900;
+  color: #ffe28a;
+  font-variant-numeric: tabular-nums;
+}
+.stage-mod-card {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: rgba(34, 24, 20, 0.85);
+  border: 1px solid rgba(212, 164, 84, 0.32);
+  border-radius: 8px;
+  padding: 7px 8px;
+  cursor: pointer;
+}
+.stage-mod-card.is-calm { cursor: default; opacity: 0.82; }
+.stage-mod-ico { font-size: 22px; width: 28px; display: flex; justify-content: center; flex-shrink: 0; }
+.stage-mod-body { flex: 1; min-width: 0; }
+.stage-mod-name { font-size: 12px; font-weight: 900; color: #ffe5a3; }
+.stage-mod-desc { font-size: 10.5px; color: #c7bba6; line-height: 1.35; }
+
+/* Alchemy Bench Placeholder Lower B */
+.alchemy-hdr {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+  font-weight: 800;
+  color: #d4a454;
+}
+.alchemy-hdr-title { display: inline-flex; align-items: center; gap: 5px; }
+.alchemy-lock-tag {
+  font-size: 10px;
+  color: #b5a68e;
+  background: rgba(255, 255, 255, 0.06);
+  border-radius: 4px;
+  padding: 1px 6px;
+}
+.alchemy-slots-row {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+.alchemy-sock {
+  width: 56px;
+  height: 60px;
+  border-radius: 8px;
+  border: 1.5px dashed rgba(212, 164, 84, 0.35);
+  background: rgba(0, 0, 0, 0.32);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  font-size: 10px;
+  color: #8f826f;
+  gap: 2px;
+}
+.alchemy-sock.result { border-color: rgba(164, 120, 240, 0.45); color: #caa8ff; }
+.alchemy-op { font-size: 14px; font-weight: 900; color: #9c8868; }
+
+/* Backpack 4-Col Grid (shared between Buy B Page & Gameplay Read-Only Backpack) */
+.bp-grid {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  align-content: start;
+  justify-items: center;
+  padding: 2px;
+}
+.bp-empty-note {
+  grid-column: 1 / -1;
+  text-align: center;
+  color: var(--muted);
+  font-size: 12px;
+  padding: 28px 10px;
+}
+
+/* Fixed Bottom 3-Column Action Bar + Dynamic Drag Drop Zones */
+.buy-bottom-bar {
+  position: relative;
+  flex: 0 0 46px;
+  display: grid;
+  grid-template-columns: 1fr 1.25fr 1fr;
+  gap: 6px;
+}
+.buy-bottom-bar .shop-act-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  font-size: 12px;
+  padding: 0 6px;
+  position: relative;
+}
+.ui-svg-ico { width: 17px; height: 17px; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.ui-svg-ico.sm { width: 14px; height: 14px; }
+.ui-svg-ico.lg { width: 20px; height: 20px; }
+.ui-svg-ico svg { width: 100%; height: 100%; }
+.bp-count-pill {
+  font-size: 10px;
+  font-weight: 900;
+  background: rgba(245, 200, 76, 0.22);
+  border: 1px solid rgba(245, 200, 76, 0.5);
+  color: #ffe699;
+  border-radius: 999px;
+  padding: 0 5px;
+  line-height: 1.35;
+}
+.shop-act-btn.buy-drop-hot, .shop-act-btn.use-drop-hot {
+  border-color: #68e8dd;
+  background: rgba(34, 96, 94, 0.85);
+  color: #c8fff9;
+  box-shadow: 0 0 12px rgba(104, 232, 221, 0.45);
+}
+.shop-act-btn.buy-drop-hover, .shop-act-btn.use-drop-hover {
+  border-color: #fff3b8;
+  background: rgba(112, 168, 92, 0.92);
+  color: #ffffff;
+  transform: scale(1.03);
+}
+.shop-act-btn.buy-drop-denied {
+  border-color: #e34a5f;
+  background: rgba(88, 22, 32, 0.85);
+  color: #ffb8c2;
+}
+.drag-action-zones {
+  position: absolute;
+  inset: 0;
+  display: none;
+  gap: 6px;
+  z-index: 6;
+}
+.buy-bottom-bar.drag-actions-mode .drag-action-zones {
+  display: flex;
+}
+.drag-zone {
+  flex: 1;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  font-size: 13px;
+  font-weight: 900;
+  border: 1.5px solid rgba(255, 255, 255, 0.25);
+}
+.drag-zone.hidden { display: none; }
+.drag-zone.zone-use {
+  background: rgba(30, 86, 118, 0.94);
+  border-color: #67c9f0;
+  color: #d6f3ff;
+}
+.drag-zone.zone-sell {
+  background: rgba(118, 34, 48, 0.94);
+  border-color: #ff6b7d;
+  color: #ffdbe0;
+}
+.drag-zone.drop-hover {
+  transform: scale(1.03);
+  filter: brightness(1.22);
+  border-color: #fff3b8;
+}
+
+/* 1:1 non-scaled Drag Ghost */
+.drag-ghost {
+  position: fixed;
+  width: var(--card-w, 72px);
+  height: var(--card-h, 79px);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  z-index: 120;
+  display: none;
+  background: linear-gradient(180deg, #33291f, #1a1510);
+  border: 2px solid #f5c84c;
+  border-radius: 8px;
+  padding: 6px 4px 4px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.72);
+  opacity: 0.95;
+}
+.drag-ghost.pack-ghost {
+  height: calc(var(--card-h, 79px) * 0.86);
+}
+.drag-ghost.show { display: flex; }
+
+/* Full-size Inspect Card Action Buttons */
+.inspect-actions {
+  display: flex;
+  gap: 8px;
+  width: 100%;
+  margin-top: 6px;
+}
+.inspect-act-btn {
+  flex: 1;
+  border-radius: 10px;
+  padding: 9px 8px;
+  font-size: 13px;
+  font-weight: 800;
+  border: 1.5px solid #6b5638;
+  background: #2b231b;
+  color: #f3e8d2;
+  cursor: pointer;
+}
+.inspect-act-btn.primary {
+  background: linear-gradient(180deg, #c98f32, #8c5e18);
+  border-color: #ffd982;
+  color: #fffaf0;
+}
+.inspect-act-btn.secondary {
+  background: rgba(48, 108, 128, 0.85);
+  border-color: #67c9f0;
+  color: #e6f7ff;
+}
+.inspect-act-btn.warn {
+  background: rgba(118, 34, 48, 0.85);
+  border-color: #ff6b7d;
+  color: #ffe3e7;
+}
+.inspect-act-btn:disabled { opacity: 0.42; cursor: not-allowed; }
+
+/* FB-054: Embedded Settlement 3-Choose-1 Reward Cards */
+.settle-reward-box {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  border-radius: 10px;
+  background: rgba(16, 13, 10, 0.65);
+  border: 1px solid rgba(212, 164, 84, 0.3);
+}
+.settle-reward-hdr {
+  font-size: 11px;
+  font-weight: 800;
+  color: #e5c678;
+  text-align: center;
+}
+.settle-reward-row {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+}
+.settle-reward-card {
+  cursor: pointer;
+  transition: transform 0.14s ease, box-shadow 0.14s ease, border-color 0.14s ease;
+}
+.settle-reward-card.is-selected {
+  border-width: 2.5px;
+  border-color: #ffe57a;
+  box-shadow: 0 0 16px rgba(245, 200, 76, 0.78), inset 0 0 10px rgba(245, 200, 76, 0.32);
+  transform: translateY(-3px);
+}
+.confirm-card { z-index: 105; }

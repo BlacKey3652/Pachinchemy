@@ -15,6 +15,8 @@ export function createDockController({
   onDrawerCreak,
   onDragPauseChange,
   onDockLayoutChange,
+  onBindSlotCard,
+  canDragCards,
   getDragLockUntil
 }) {
   const slider = document.getElementById('cabinetSlider');
@@ -382,18 +384,37 @@ export function createDockController({
     }
   }
 
-  function renderCards(sealedIdx = -1) {
+  function renderCards(sealedIdx = -1, lockCardDrag = false) {
     rowCards.innerHTML = '';
+    const allowDrag = !lockCardDrag && (typeof canDragCards === 'function' ? canDragCards() : false);
     for (let i = 0; i < run.cardSlotCap; i++) {
       const card = run.equippedCards[i];
       const el = document.createElement('div');
+      el.dataset.slotIdx = String(i);
       const isSealed = i === sealedIdx && run.macroMode === 'play';
       if (!card) {
-        el.className = `slot-card empty${isSealed ? ' sealed' : ''}`;
-        el.innerHTML = isSealed ? `<div class="seal-lock">🔒</div>` : `<span>槽 ${i + 1}</span>`;
+        el.className = `slot-card is-empty${isSealed ? ' sealed' : ''}`;
+        el.innerHTML = isSealed
+          ? `<div class="seal-lock">🔒</div>`
+          : `<span class="slot-empty-lbl">空槽</span>`;
       } else {
-        el.className = `slot-card${isSealed ? ' sealed' : ''}`;
-        el.innerHTML = `<div class="sc-title">${card.name}</div>${isSealed ? '<div class="seal-lock">🔒</div>' : ''}`;
+        const badgeHtml = (card.id === 'element_array' && (card.state?.multBonus || 0) > 0)
+          ? `<span class="sc-scale-badge">+${Number(card.state.multBonus).toFixed(2)}</span>`
+          : '';
+        el.className = `slot-card r-${card.rarity || 'N'}${isSealed ? ' sealed' : ''}`;
+        el.innerHTML = `
+          <span class="sc-cat-dot ${card.catGroup === 'array' ? 'array' : ''}"></span>
+          ${badgeHtml}
+          <div class="sc-art-wrap"><div class="sc-icon">${card.icon || '🃏'}</div></div>
+          <div class="sc-title">${card.name}</div>
+          ${isSealed ? '<div class="seal-lock">🔒</div>' : ''}
+        `;
+        onBindSlotCard?.(el, {
+          source: 'equipped_slot',
+          slotIdx: i,
+          card,
+          canDrag: allowDrag && !isSealed
+        });
       }
       rowCards.appendChild(el);
     }
@@ -410,20 +431,43 @@ export function createDockController({
     });
   }
 
-  function update(stageState) {
+  function update(stageState, opts = {}) {
     renderWuxing();
 
     const params = stageState?.params ?? {
       base: TUNING.BASE_SCORES,
       ballAdd: { lead: 0, gold: 0, red_stone: 0, core: 0, forbidden_stone: 0 },
       ballMult: { lead: 1, gold: 1, red_stone: 1, core: 1, forbidden_stone: 1 },
-      machineMult: TUNING.MACHINE_MULT
+      machineMult: Number((TUNING.MACHINE_MULT + (run.machineMultBonus || 0) + (run.getEquippedMultBonus?.() || 0)).toFixed(4))
     };
     const fmtBase = (v) => (Number.isInteger(v) ? String(v) : Number(v.toFixed(1)).toString());
-    gaugeLead.textContent = fmtBase(getShownBallBase('lead', params));
-    gaugeStone.textContent = fmtBase(getShownBallBase('red_stone', params));
+    const activeBulletKind = opts.activeBulletKind ?? stageState?.activeBulletKind ?? 'lead';
+    const forbiddenCount = opts.forbiddenCount ?? stageState?.forbiddenStoneCount ?? 0;
+
+    // Row 2 Pill 1: active feed bullet icon & value
+    const leadIcoEl = gaugePillLead?.querySelector('.gauge-inner > span:first-child');
+    if (leadIcoEl) {
+      leadIcoEl.className = activeBulletKind === 'gold'
+        ? 'ico-gold sm'
+        : activeBulletKind === 'heavy_lead'
+          ? 'ico-heavy-lead'
+          : 'ico-lead';
+    }
+    gaugeLead.textContent = activeBulletKind === 'gold'
+      ? fmtBase(getShownBallBase('gold', params))
+      : fmtBase(getShownBallBase('lead', params));
+
+    // Row 2 Pill 2: Forbidden stone displays negative base (-5 / -6) with purple-red sphere
+    gaugePillStone?.classList.toggle('is-forbidden', forbiddenCount > 0);
+    if (forbiddenCount > 0) {
+      const fBase = getShownBallBase('forbidden_stone', params);
+      gaugeStone.textContent = `-${fmtBase(fBase)}`;
+    } else {
+      gaugeStone.textContent = fmtBase(getShownBallBase('red_stone', params));
+    }
+
     gaugeCore.textContent = fmtBase(getShownBallBase('core', params));
-    gaugeMult.textContent = `×${Number(params.machineMult).toFixed(1)}`;
+    gaugeMult.textContent = `×${Number(params.machineMult).toFixed(2).replace(/\.00$/, '.0')}`;
 
     // FB-039: Phase-specific bottom color bar on the 3 ball pills (hidden in P0/buy/settle)
     const playPhase = run.macroMode === 'play' ? (stageState?.phase ?? 'ready') : 'buy';
@@ -433,7 +477,7 @@ export function createDockController({
 
     syncWallet(true);
 
-    renderCards(stageState?.sealedSlotIndex ?? -1);
+    renderCards(stageState?.sealedSlotIndex ?? -1, Boolean(opts.lockCardDrag));
   }
 
   function getTravelPx() {

@@ -7,7 +7,10 @@ import { TUNING } from './tuning.js';
 export function createStageEconomy(options = {}) {
   const goldPerRedStone = options.goldPerRedStone ?? TUNING.GOLD_PER_RED_STONE;
   const stageRedStoneCap = options.stageRedStoneCap ?? TUNING.STAGE_RED_STONE_CAP; // null = unlimited
-  const initialStageStones = options.initialStageStones ?? TUNING.STAGE_RED_STONE_BASE;
+  const suppressStoneProduction = Boolean(options.suppressStoneProduction);
+  const initialStageStones = suppressStoneProduction
+    ? 0
+    : (options.initialStageStones ?? TUNING.STAGE_RED_STONE_BASE);
   const maxFurnaceSpawns = options.maxFurnaceSpawns ?? TUNING.MAX_FURNACE_SPAWNS;
 
   const state = {
@@ -16,6 +19,7 @@ export function createStageEconomy(options = {}) {
     goldPerRedStone,
     stageRedStone: stageRedStoneCap === null ? initialStageStones : Math.min(stageRedStoneCap, initialStageStones),
     stageRedStoneCap,
+    suppressStoneProduction,
     furnaceSpawns: 0,
     maxFurnaceSpawns,
     currencyStonesGained: 0
@@ -25,6 +29,10 @@ export function createStageEconomy(options = {}) {
     let producedStones = 0;
     if (amount <= 0) return producedStones;
     state.goldEarned += amount;
+
+    if (state.suppressStoneProduction) {
+      return 0;
+    }
 
     for (let i = 0; i < amount; i++) {
       state.goldForStone += 1;

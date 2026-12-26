@@ -140,17 +140,6 @@ export function createBoardPainter(canvas, board) {
   };
 
   function drawPin(c, pin) {
-    if (pin.gear) {
-      c.save();
-      c.beginPath();
-      c.arc(pin.x, pin.y, pin.r + pin.gear.radiusDelta + 3.5, 0, Math.PI * 2);
-      c.setLineDash([3, 2.5]);
-      c.strokeStyle = '#c89242';
-      c.lineWidth = 2;
-      c.stroke();
-      c.restore();
-    }
-
     if (pin.element && ELEMENT_COLORS[pin.element]) {
       // Visual radius enlarged slightly without altering physical pin.r (4.65)
       const visR = pin.element === 'earth' ? 6.0 : 5.5;
@@ -173,6 +162,17 @@ export function createBoardPainter(canvas, board) {
       c.lineWidth = 0.75;
       c.strokeStyle = col;
       c.stroke();
+      // Subtle upgrade level dots for element pins Lv.2-3
+      if ((pin.level || 1) >= 2) {
+        c.fillStyle = '#fff9e6';
+        const cnt = Math.min(3, pin.level);
+        const startX = pin.x - (cnt - 1) * 2.2;
+        for (let k = 0; k < cnt; k++) {
+          c.beginPath();
+          c.arc(startX + k * 4.4, pin.y - visR - 2.6, 1.3, 0, Math.PI * 2);
+          c.fill();
+        }
+      }
       return;
     }
 
@@ -200,6 +200,101 @@ export function createBoardPainter(canvas, board) {
     c.moveTo(pin.x - dx, pin.y - dy);
     c.lineTo(pin.x + dx, pin.y + dy);
     c.stroke();
+    c.restore();
+  }
+
+  function drawDynamicGears(c, simTime) {
+    for (let i = 0; i < board.pins.length; i++) {
+      const pin = board.pins[i];
+      if (!pin.gear) continue;
+      const lv = Math.max(1, Math.min(3, pin.gear.level || 1));
+      const rOuter = pin.r + (pin.gear.radiusDelta ?? 0.9) + 3.4;
+      const teeth = 8;
+      const ang = simTime * (pin.gear.omega ?? 8);
+      c.save();
+      c.translate(pin.x, pin.y);
+      c.rotate(ang);
+      c.strokeStyle = lv >= 3 ? '#ffe07d' : lv === 2 ? '#f0b84e' : '#c89242';
+      c.lineWidth = 1.9;
+      c.beginPath();
+      for (let t = 0; t < teeth; t++) {
+        const a0 = (t / teeth) * Math.PI * 2;
+        const a1 = a0 + Math.PI / (teeth * 1.9);
+        const a2 = a0 + Math.PI / teeth;
+        if (t === 0) c.moveTo(Math.cos(a0) * (rOuter - 1.5), Math.sin(a0) * (rOuter - 1.5));
+        else c.lineTo(Math.cos(a0) * (rOuter - 1.5), Math.sin(a0) * (rOuter - 1.5));
+        c.lineTo(Math.cos(a1) * (rOuter + 1.5), Math.sin(a1) * (rOuter + 1.5));
+        c.lineTo(Math.cos(a2) * (rOuter - 1.5), Math.sin(a2) * (rOuter - 1.5));
+      }
+      c.closePath();
+      c.stroke();
+      c.restore();
+
+      if (lv >= 2) {
+        c.save();
+        c.fillStyle = '#ffe58a';
+        c.font = '800 8px "Segoe UI", sans-serif';
+        c.textAlign = 'center';
+        c.textBaseline = 'top';
+        c.fillText(`G${lv}`, pin.x, pin.y + rOuter + 1);
+        c.restore();
+      }
+    }
+  }
+
+  function drawPartTargetRings(c, partTargetPinIds, simTime) {
+    if (!partTargetPinIds || !partTargetPinIds.size) return;
+    const pulse = 0.5 + 0.5 * Math.sin(simTime * 7.5);
+    c.save();
+    for (let i = 0; i < board.pins.length; i++) {
+      const pin = board.pins[i];
+      if (!partTargetPinIds.has(pin.id)) continue;
+      const r = 11 + pulse * 3;
+      c.beginPath();
+      c.arc(pin.x, pin.y, r, 0, Math.PI * 2);
+      c.fillStyle = `rgba(87, 199, 232, ${0.1 + pulse * 0.14})`;
+      c.fill();
+      c.strokeStyle = `rgba(118, 224, 255, ${0.65 + pulse * 0.35})`;
+      c.lineWidth = 2;
+      c.stroke();
+    }
+    c.restore();
+  }
+
+  function drawCompoundOverlay(c, stageState) {
+    const cr = stageState?.compoundRange;
+    if (!cr || stageState?.phase !== 'fever') return;
+    const leftBound = board.slots.halfBounds[cr.startHalf];
+    const rightBound = board.slots.halfBounds[cr.endHalf];
+    if (!leftBound || !rightBound) return;
+    const x = leftBound.left;
+    const w = rightBound.right - x;
+    const topY = board.slots.dividerNormalTop - 2;
+    const botY = Math.min(board.slots.pocketVisualBottom, BOARD_VIEW.y + BOARD_VIEW.h - 2);
+    c.save();
+    c.fillStyle = 'rgba(104, 232, 221, 0.11)';
+    c.strokeStyle = '#68e8dd';
+    c.lineWidth = 2;
+    c.beginPath();
+    c.roundRect(x + 1, topY, w - 2, botY - topY, 6);
+    c.fill();
+    c.stroke();
+
+    const pillW = Math.min(w - 8, 92);
+    const pillX = x + (w - pillW) / 2;
+    const pillY = topY - 11;
+    c.fillStyle = '#0d2626';
+    c.strokeStyle = '#68e8dd';
+    c.lineWidth = 1.2;
+    c.beginPath();
+    c.roundRect(pillX, pillY, pillW, 18, 9);
+    c.fill();
+    c.stroke();
+    c.fillStyle = '#a8fff5';
+    c.font = '800 10px "Segoe UI", "Noto Sans TC", sans-serif';
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    c.fillText(`大化合槽 ${cr.ballCount}/3`, x + w / 2, pillY + 9.5);
     c.restore();
   }
 
@@ -583,6 +678,7 @@ export function createBoardPainter(canvas, board) {
 
   function drawBall(c, b) {
     const { x, y, r, kind } = b;
+    const isHeavyLead = kind === 'lead' && b.meta?.bulletId === 'heavy_lead';
     c.save();
     if (kind === 'gold') {
       const g = c.createRadialGradient(x - r * 0.35, y - r * 0.35, r * 0.12, x, y, r);
@@ -592,6 +688,15 @@ export function createBoardPainter(canvas, board) {
       c.fillStyle = g;
       c.strokeStyle = '#5c3f04';
       c.lineWidth = 0.9;
+    } else if (kind === 'forbidden_stone') {
+      // FB-053: Purple-red forbidden philosopher's stone ball
+      const g = c.createRadialGradient(x - r * 0.3, y - r * 0.35, r * 0.1, x, y, r);
+      g.addColorStop(0, '#ffd4f8');
+      g.addColorStop(0.45, '#c8379e');
+      g.addColorStop(1, '#3a0b38');
+      c.fillStyle = g;
+      c.strokeStyle = '#f28ae6';
+      c.lineWidth = 1.1;
     } else if (kind === 'red_stone') {
       const g = c.createRadialGradient(x - r * 0.3, y - r * 0.35, r * 0.1, x, y, r);
       g.addColorStop(0, '#ffc4cf');
@@ -609,6 +714,14 @@ export function createBoardPainter(canvas, board) {
       c.fillStyle = g;
       c.strokeStyle = '#ff8542';
       c.lineWidth = 1.1;
+    } else if (isHeavyLead) {
+      const g = c.createRadialGradient(x - r * 0.35, y - r * 0.35, r * 0.12, x, y, r);
+      g.addColorStop(0, '#dce3ec');
+      g.addColorStop(0.5, '#596373');
+      g.addColorStop(1, '#1d2129');
+      c.fillStyle = g;
+      c.strokeStyle = '#111419';
+      c.lineWidth = 1.3;
     } else {
       // Lead ball (bright silver metallic marble)
       const g = c.createRadialGradient(x - r * 0.35, y - r * 0.35, r * 0.12, x, y, r);
@@ -627,7 +740,7 @@ export function createBoardPainter(canvas, board) {
     c.restore();
   }
 
-  function drawChuteMechanism(c, plunger, isP0) {
+  function drawChuteMechanism(c, plunger, isP0, activeBulletKind = 'lead') {
     const rodFrac = plunger?.pulling ? Math.min(1, plunger.pullPx / Math.max(1, plunger.rodMaxPx)) : 0;
     const svgDrop = rodFrac * 34; // push-head top aligns with slot frame (y=503 -> 537)
     const overRod = Boolean(plunger?.pulling && plunger.pullPx > plunger.rodMaxPx);
@@ -686,14 +799,16 @@ export function createBoardPainter(canvas, board) {
     c.fill();
     c.stroke();
 
-    // Resting lead ball slightly lowered to kiss top of push head (cy=496)
+    // Resting feed ball slightly lowered to kiss top of push head (cy=496)
     if (isP0) {
-      drawBall(c, { x: 370.5 + jitterX, y: 496 + svgDrop, r: board.ballRadius, kind: 'lead' });
+      const ballKind = activeBulletKind === 'gold' ? 'gold' : 'lead';
+      const meta = activeBulletKind === 'heavy_lead' ? { bulletId: 'heavy_lead' } : {};
+      drawBall(c, { x: 370.5 + jitterX, y: 496 + svgDrop, r: board.ballRadius, kind: ballKind, meta });
     }
     c.restore();
   }
 
-  function render({ world, stageState, elementSnap, plunger, effects, isP0 }) {
+  function render({ world, stageState, elementSnap, plunger, effects, isP0, partTargetPinIds = null }) {
     if (!world) return;
     if (board.pins.length !== cachedPinCount) rebuildStaticLayer();
 
@@ -723,16 +838,19 @@ export function createBoardPainter(canvas, board) {
 
     ctx.drawImage(staticCanvas, 0, 0, logicalW, logicalH);
 
+    drawDynamicGears(ctx, world.time);
     drawElementStrips(ctx, elementSnap, world.time);
     drawFurnace(ctx, world.furnace, effects?.getFurnacePulse?.() ?? 0);
     drawValves(ctx, world.valves);
+    drawCompoundOverlay(ctx, stageState);
     drawSlotsAndDividers(ctx, stageState);
+    drawPartTargetRings(ctx, partTargetPinIds, world.time);
 
     for (let i = 0; i < world.balls.length; i++) {
       drawBall(ctx, world.balls[i]);
     }
 
-    drawChuteMechanism(ctx, plunger, isP0);
+    drawChuteMechanism(ctx, plunger, isP0, stageState?.activeBulletKind || 'lead');
 
     if (effects) {
       effects.draw(ctx);

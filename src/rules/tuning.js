@@ -2,11 +2,45 @@
  * Centralized balance and tuning constants (single source of tuning values).
  */
 export const TUNING = Object.freeze({
+  // App version (4-digit: vX.Y.Z.N where .N increments per GitHub upload)
+  APP_VERSION: 'v0.1.5.0',
+
   // Run starting resources
   INITIAL_GOLD: 20,
   INITIAL_RED_STONE_CURRENCY: 1,
   INITIAL_REWIND_SPRING: 1,
   CARD_SLOT_CAP: 5,
+
+  // Shop & reward rarity tiering (FB-054)
+  SHOP_PACK_PRICES: Object.freeze({
+    card: 12,
+    part: 7,
+    potion: 6
+  }),
+  SHOP_SINGLE_CATEGORY_WEIGHTS: Object.freeze({
+    card: 50,
+    part: 30,
+    potion: 20
+  }),
+  RARITY_ORDER: Object.freeze(['N', 'R', 'SR', 'UR', 'LR']),
+  RARITY_TIER_WEIGHTS: Object.freeze([
+    Object.freeze([70, 25, 5, 0, 0]),   // Tier 1 (Ante 1)
+    Object.freeze([55, 32, 11, 2, 0]),  // Tier 2 (Ante 2)
+    Object.freeze([42, 35, 17, 5, 1]),  // Tier 3 (Ante 3)
+    Object.freeze([32, 34, 23, 9, 2]),  // Tier 4 (Ante 4)
+    Object.freeze([24, 32, 27, 13, 4])  // Tier 5 (Ante 5+)
+  ]),
+
+  // Gear part parameters
+  GEAR_BASE_ADD: Object.freeze([0, 1, 2, 3]),
+  GEAR_OMEGA: 8,
+  GEAR_RADIUS_DELTA: 0.9,
+
+  // Compound chamber card parameters (Wave-1 confirmed)
+  COMPOUND_CHAMBER_BASE_SCORE: 300,
+  COMPOUND_CHAMBER_START_BALL: 3,
+  COMPOUND_CHAMBER_CHANCE: 0.4,
+  COMPOUND_CHAMBER_HALF_WIDTH: 3,
 
   // Per-stage loading
   LEAD_BALL_COUNT: 20,

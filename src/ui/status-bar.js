@@ -59,7 +59,29 @@ export function createStatusBarController({ getPhoneDims }) {
     }
   }
 
-  function renderStonePouch(stageState, isCatalystRelease) {
+  function renderStonePouch(stageState, isCatalystRelease, forbiddenCount = 0) {
+    // FB-053: Forbidden stone purple-red mode (no '禁' text, no hollow dots)
+    if (forbiddenCount > 0) {
+      pouchEl.classList.remove('at-cap');
+      pouchEl.classList.add('is-forbidden');
+      const count = isCatalystRelease
+        ? Math.max(0, stageState?.forbiddenRemaining ?? forbiddenCount)
+        : forbiddenCount;
+      let html;
+      if (count <= 3) {
+        const shown = Math.max(0, count);
+        html = Array.from({ length: shown }, () => `<span class="ruby-pip forbidden"></span>`).join('');
+      } else {
+        html = `<span class="ruby-pip forbidden"></span><span>${count}</span>`;
+      }
+      if (html !== lastPouchHtml) {
+        lastPouchHtml = html;
+        pouchEl.innerHTML = html;
+      }
+      return;
+    }
+
+    pouchEl.classList.remove('is-forbidden');
     const econ = stageState.economy;
     const cap = econ.stageRedStoneCap;
     const isUnlimited = cap === null || (isCatalystRelease && stageState.catalystDisplayUnlimited);
@@ -94,9 +116,24 @@ export function createStatusBarController({ getPhoneDims }) {
     extraFlashEl.classList.add('play');
   }
 
-  function renderShopStones(stageState) {
-    const cap = stageState?.economy?.stageRedStoneCap;
+  function renderShopStones(stageState, forbiddenCount = 0) {
     let html;
+    if (forbiddenCount > 0) {
+      shopStonesEl.classList.add('is-forbidden');
+      if (forbiddenCount <= 3) {
+        const dots = Array.from({ length: forbiddenCount }, () => `<span class="shop-stone-dot forbidden"></span>`).join('');
+        html = `<div class="shop-stone-dots">${dots}</div>`;
+      } else {
+        html = `<div class="shop-stone-inf is-forbidden"><span class="shop-stone-dot forbidden"></span><span>${forbiddenCount}</span></div>`;
+      }
+      if (html !== lastShopStoneHtml) {
+        lastShopStoneHtml = html;
+        shopStonesEl.innerHTML = html;
+      }
+      return 62;
+    }
+    shopStonesEl.classList.remove('is-forbidden');
+    const cap = stageState?.economy?.stageRedStoneCap;
     if (cap === null) {
       html = `<div class="shop-stone-inf"><span class="shop-stone-dot lit"></span><span>∞</span></div>`;
     } else {
@@ -115,8 +152,11 @@ export function createStatusBarController({ getPhoneDims }) {
     return 62;
   }
 
-  function update({ stageState, drawerOpen, activeBallsCount }) {
+  function update({ stageState, drawerOpen, activeBallsCount, forbiddenCountOverride = null }) {
     const p = stageState?.phase ?? 'ready';
+    const forbiddenCount = forbiddenCountOverride !== null
+      ? forbiddenCountOverride
+      : (stageState?.forbiddenStoneCount ?? 0);
     const isHigh = Boolean(stageState?.highFever && p === 'fever');
     const basePhase = p === 'fever' ? 'p3' : p === 'catalyst' ? 'p2' : p === 'ready' ? 'p0' : 'p1';
     bar.className = `board-status-bar phase-${basePhase}${isHigh && !drawerOpen ? ' high-fever' : ''}`;
@@ -136,6 +176,7 @@ export function createStatusBarController({ getPhoneDims }) {
     const req = stageState?.economy?.goldPerRedStone ?? 10;
     const groupGap = 9;
     const pouchW = 62;
+    const centerX = (barW - pouchW) / 2;
     const leftSafePlay = 90;
     const rightSafePlay = 72;
 
@@ -154,18 +195,22 @@ export function createStatusBarController({ getPhoneDims }) {
     const startX = Math.max(leftSafePlay, (barW - totalW) / 2);
 
     if (drawerOpen) {
-      renderShopStones(stageState);
-      updateGoldPips(req, req);
-
-      goldEl.classList.remove('hidden');
-      goldEl.style.transform = `translate3d(${startX.toFixed(1)}px, -50%, 0)`;
-
+      renderShopStones(stageState, forbiddenCount);
       pouchEl.classList.add('hidden');
       shopStonesEl.classList.remove('hidden');
-      shopStonesEl.style.transform = `translate3d(${(startX + goldW + groupGap).toFixed(1)}px, -50%, 0)`;
-
       feverEl.classList.add('hidden');
       if (lastRightHtml !== '') { lastRightHtml = ''; rightEl.innerHTML = ''; }
+
+      if (forbiddenCount > 0) {
+        // FB-053: Hide gold pip bar completely & center purple-red stone dots
+        goldEl.classList.add('hidden');
+        shopStonesEl.style.transform = `translate3d(${centerX.toFixed(1)}px, -50%, 0)`;
+      } else {
+        updateGoldPips(req, req);
+        goldEl.classList.remove('hidden');
+        goldEl.style.transform = `translate3d(${startX.toFixed(1)}px, -50%, 0)`;
+        shopStonesEl.style.transform = `translate3d(${(startX + goldW + groupGap).toFixed(1)}px, -50%, 0)`;
+      }
       return;
     }
 
@@ -174,25 +219,34 @@ export function createStatusBarController({ getPhoneDims }) {
     if (p === 'ready' || p === 'launch' || p === 'settle') {
       phaseEl.textContent = p === 'settle' ? '結算' : p === 'ready' ? '待機' : '投料';
       const econ = stageState?.economy;
-      const isAtCap = econ && econ.stageRedStoneCap !== null && econ.stageRedStone >= econ.stageRedStoneCap;
-      const lit = isAtCap ? req : (econ?.goldForStone ?? 0);
+      if (stageState) renderStonePouch(stageState, false, forbiddenCount);
 
-      updateGoldPips(req, lit);
-      if (stageState) renderStonePouch(stageState, false);
-
-      goldEl.classList.remove('hidden');
-      goldEl.style.transform = `translate3d(${startX.toFixed(1)}px, -50%, 0)`;
-
-      pouchEl.classList.remove('hidden');
-      pouchEl.style.transform = `translate3d(${(startX + goldW + groupGap).toFixed(1)}px, -50%, 0)`;
+      if (forbiddenCount > 0) {
+        // FB-053: Hide gold pip bar & center purple-red stone pouch
+        goldEl.classList.add('hidden');
+        pouchEl.classList.remove('hidden');
+        pouchEl.style.transform = `translate3d(${centerX.toFixed(1)}px, -50%, 0)`;
+      } else {
+        const isAtCap = econ && econ.stageRedStoneCap !== null && econ.stageRedStone >= econ.stageRedStoneCap;
+        const lit = isAtCap ? req : (econ?.goldForStone ?? 0);
+        updateGoldPips(req, lit);
+        goldEl.classList.remove('hidden');
+        goldEl.style.transform = `translate3d(${startX.toFixed(1)}px, -50%, 0)`;
+        pouchEl.classList.remove('hidden');
+        pouchEl.style.transform = `translate3d(${(startX + goldW + groupGap).toFixed(1)}px, -50%, 0)`;
+      }
 
       feverEl.classList.add('hidden');
 
       const rem = stageState?.leadsRemaining ?? 20;
       const tot = stageState?.leadsTotal ?? 20;
-      // Show spawned gold balls (furnaceSpawns) once all leads are fired, distinct from pocketed gold bar!
+      const bulletIcoCls = stageState?.activeBulletKind === 'gold'
+        ? 'ico-gold sm'
+        : stageState?.activeBulletKind === 'heavy_lead'
+          ? 'ico-heavy-lead'
+          : 'ico-lead';
       const rightHtml = rem > 0
-        ? `<div class="bsb-right-pill"><span class="ico-lead"></span><span>${rem}</span><span class="bsb-dim">/${tot}</span></div>`
+        ? `<div class="bsb-right-pill"><span class="${bulletIcoCls}"></span><span>${rem}</span><span class="bsb-dim">/${tot}</span></div>`
         : `<div class="bsb-right-pill is-gold" title="已產出金彈數"><span class="ico-gold sm"></span><span>${econ?.furnaceSpawns ?? 0}</span></div>`;
       if (rightHtml !== lastRightHtml) {
         lastRightHtml = rightHtml;
@@ -200,11 +254,10 @@ export function createStatusBarController({ getPhoneDims }) {
       }
     } else if (p === 'catalyst') {
       phaseEl.textContent = '催化';
-      renderStonePouch(stageState, true);
+      renderStonePouch(stageState, true, forbiddenCount);
 
       goldEl.classList.add('hidden');
       pouchEl.classList.remove('hidden');
-      const centerX = (barW - pouchW) / 2;
       pouchEl.style.transform = `translate3d(${centerX.toFixed(1)}px, -50%, 0)`;
 
       feverEl.classList.add('hidden');

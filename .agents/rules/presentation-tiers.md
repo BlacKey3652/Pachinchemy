@@ -13,6 +13,7 @@ description: Pachinchemy 演出動態三層級規範（大動態 major / 小橫�
   - 進入鍊成狂熱（`P3`）
   - 高級鍊成狂熱覺醒（`high_fever`）
   - Boss 破甲／鎖血解除（`boss_break`）
+  - 第一波卡牌觸發（`v0.1.5.0`）：**保險絲燒毀復活**（`fuseBurned`，取代爆爐小橫幅）、**分流鍊成陣**全盤分流（`splitArrayTrigger`）、**大化合槽**生成（`compoundChamberTrigger`）、**死亡鍊成**獲得復活庫存（`deathAlchemyTrigger`）
 
 ## 2. 第二層級：小橫幅（`tier: 'small'`）
 - **行為**：精簡條狀橫幅，**僅跳顯示、不暫停背景物理模擬**，採佇列依序播放，不中斷物理推演節奏；預設時長 `1200ms`，並同樣支援**按住檯面 `3×` 加速**。

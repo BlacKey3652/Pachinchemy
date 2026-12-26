@@ -11,6 +11,7 @@ import { createElementController } from './elements.js';
 import { evaluateElementInteraction } from './element_interactions.js';
 import { applyBossDamage, getBaseForKind, scoreBall } from './scoring.js';
 import { generateStageSlots, resolveWaveRevival, rollHighFever, waveBallCount } from './fever.js';
+import { getActiveFeedBulletCard } from '../cards/catalog.js';
 
 export function createStageController({ world, run, stageDef, hookBus, rng, onVisualEvent = null, canAdvancePhase = null }) {
   const modKey = stageDef.modifier?.key ?? null;
@@ -60,9 +61,48 @@ export function createStageController({ world, run, stageDef, hookBus, rng, onVi
     rustyValve: modKey === 'rusty_valve'
   };
 
+  // Roll sealed_slot if active
+  const sealedSlotIndex = modKey === 'sealed_slot' ? rng.int(run.cardSlotCap) : -1;
+  run.sealedSlotIndex = sealedSlotIndex;
+
+  function computeCardDerived() {
+    const activeBullet = getActiveFeedBulletCard(run.equippedCards, sealedSlotIndex);
+    let forbiddenCount = modKey === 'forbidden_sage' ? 1 : 0;
+    let hasPocket = false;
+    let elemMultBonus = 0;
+    for (let i = 0; i < (run.equippedCards?.length || 0); i++) {
+      if (i === sealedSlotIndex) continue;
+      const c = run.equippedCards[i];
+      if (!c) continue;
+      if (c.id === 'forbidden_stone') forbiddenCount += 1;
+      if (c.id === 'red_stone_pocket') hasPocket = true;
+      if (c.id === 'element_array') elemMultBonus += c.state?.multBonus || 0;
+    }
+    const stoneCap = params.sageGaze
+      ? null
+      : (hasPocket ? 5 : TUNING.STAGE_RED_STONE_CAP);
+    return {
+      activeBulletCard: activeBullet,
+      activeBulletKind: activeBullet?.id === 'gold_bullet'
+        ? 'gold'
+        : activeBullet?.id === 'heavy_lead'
+          ? 'heavy_lead'
+          : 'lead',
+      forbiddenStoneCount: forbiddenCount,
+      stoneCap,
+      elemMultBonus: Number(elemMultBonus.toFixed(4))
+    };
+  }
+
+  const initialCardState = computeCardDerived();
+  params.stageRedStoneCap = initialCardState.stoneCap;
+  params.machineMult = Number((TUNING.MACHINE_MULT + (run.machineMultBonus || 0) + initialCardState.elemMultBonus).toFixed(4));
+  params.base.forbidden_stone = TUNING.BASE_SCORES.forbidden_stone + (baseBonus.red_stone || 0);
+
   const economy = createStageEconomy({
     goldPerRedStone: params.goldPerRedStone,
     stageRedStoneCap: params.stageRedStoneCap,
+    suppressStoneProduction: initialCardState.forbiddenStoneCount > 0,
     initialStageStones: TUNING.STAGE_RED_STONE_BASE,
     maxFurnaceSpawns: TUNING.MAX_FURNACE_SPAWNS
   });
@@ -95,10 +135,6 @@ export function createStageController({ world, run, stageDef, hookBus, rng, onVi
     scale: TUNING.FURNACE_SCALE_LAUNCH * params.furnaceModScale
   });
 
-  // Roll sealed_slot if active
-  const sealedSlotIndex = modKey === 'sealed_slot' ? rng.int(run.cardSlotCap) : -1;
-  run.sealedSlotIndex = sealedSlotIndex;
-
   const state = {
     stageDef,
     modKey,
@@ -111,6 +147,15 @@ export function createStageController({ world, run, stageDef, hookBus, rng, onVi
     economy: economy.state,
     boss,
     sealedSlotIndex,
+
+    // Card-derived state
+    activeBulletCard: initialCardState.activeBulletCard,
+    activeBulletKind: initialCardState.activeBulletKind,
+    forbiddenStoneCount: initialCardState.forbiddenStoneCount,
+    forbiddenRemaining: initialCardState.forbiddenStoneCount,
+    splitArrayTriggered: false,
+    compoundRange: null, // { startHalf, endHalf, ballCount, cardSlotIndex } | null
+    compoundNextGuaranteed: false,
 
     // Launch state (P0 -> P1)
     launchPower: 0.5,
@@ -244,14 +289,36 @@ export function createStageController({ world, run, stageDef, hookBus, rng, onVi
   }
 
   function applyScoreDelta(score, slotEvent = null) {
-    state.score += score;
     if (state.boss) {
+      state.score += score;
       const dmgRes = applyBossDamage(score, state.boss);
       state.boss.hp = dmgRes.newHp;
       state.boss.maxHp = dmgRes.newMaxHp;
       return dmgRes;
     }
+    // FB-053: General stage score floor clamped at 0
+    state.score = Math.max(0, state.score + score);
     return { damage: score, newHp: 0, newMaxHp: 0, mitigatedMult: 1.0 };
+  }
+
+  function refreshP0Cards() {
+    if (state.phase !== 'ready') return;
+    const derived = computeCardDerived();
+    state.activeBulletCard = derived.activeBulletCard;
+    state.activeBulletKind = derived.activeBulletKind;
+    state.forbiddenStoneCount = derived.forbiddenStoneCount;
+    state.forbiddenRemaining = derived.forbiddenStoneCount;
+    params.stageRedStoneCap = derived.stoneCap;
+    economy.state.stageRedStoneCap = derived.stoneCap;
+    economy.state.suppressStoneProduction = derived.forbiddenStoneCount > 0;
+    if (derived.forbiddenStoneCount > 0) {
+      economy.state.stageRedStone = 0;
+      economy.state.goldForStone = 0;
+    } else if (economy.state.stageRedStone < TUNING.STAGE_RED_STONE_BASE) {
+      economy.state.stageRedStone = TUNING.STAGE_RED_STONE_BASE;
+    }
+    params.machineMult = Number((TUNING.MACHINE_MULT + (run.machineMultBonus || 0) + derived.elemMultBonus).toFixed(4));
+    params.base.forbidden_stone = TUNING.BASE_SCORES.forbidden_stone + (run.baseScoreBonus?.red_stone || 0);
   }
 
   // Initialize P0 state
@@ -277,8 +344,33 @@ export function createStageController({ world, run, stageDef, hookBus, rng, onVi
 
   function fireOneLead() {
     if (state.leadsRemaining <= 0) return false;
-    const base = getBaseForKind('lead', params);
-    const ball = world.launchLead(state.launchPower, { base });
+    const bCard = state.activeBulletCard;
+    let ball = null;
+    if (bCard?.id === 'gold_bullet') {
+      const base = getBaseForKind('gold', params);
+      ball = world.launchLead(state.launchPower, {
+        kind: 'gold',
+        base,
+        baseRaw: base,
+        meta: { bulletId: 'gold_bullet' }
+      });
+    } else if (bCard?.id === 'heavy_lead') {
+      const base = getBaseForKind('lead', params);
+      ball = world.launchLead(state.launchPower, {
+        kind: 'lead',
+        base,
+        baseRaw: base,
+        mass: bCard.params?.mass ?? 1.5,
+        meta: {
+          bulletId: 'heavy_lead',
+          valveExtraSeconds: bCard.params?.valveExtraSeconds ?? 1.5,
+          furnaceBonusGold: bCard.params?.furnaceBonusGold ?? 2
+        }
+      });
+    } else {
+      const base = getBaseForKind('lead', params);
+      ball = world.launchLead(state.launchPower, { base, baseRaw: base });
+    }
     if (!ball) return false;
     state.leadsRemaining -= 1;
     state.launchCooldown = TUNING.LAUNCH_INTERVAL;
@@ -294,26 +386,34 @@ export function createStageController({ world, run, stageDef, hookBus, rng, onVi
     state.catalystFurnaceHits = 0;
 
     let extra = 0;
-    if (isBoss && !params.sageGaze && run.redStoneCurrency > 0) {
-      // User choice for prototype: auto all-in out-of-machine red stones on Boss stage.
-      extra = run.redStoneCurrency;
-      run.redStoneCurrency = 0;
-      state.bossAllInAmount = extra;
-      state.bossAllInFlashTimer = 2.6;
-      state.catalystDisplayUnlimited = true;
-    } else {
+    if (state.forbiddenStoneCount > 0) {
+      // FB-053: Forbidden stone overrides catalyst stage completely (blocks Boss all-in red stones)
       state.bossAllInAmount = 0;
       state.bossAllInFlashTimer = 0;
-      state.catalystDisplayUnlimited = economy.state.stageRedStoneCap === null;
+      state.catalystTotal = state.forbiddenStoneCount;
+      state.catalystRemaining = state.forbiddenStoneCount;
+      state.forbiddenRemaining = state.forbiddenStoneCount;
+      state.catalystDisplayUnlimited = state.forbiddenStoneCount > 3;
+    } else {
+      if (isBoss && !params.sageGaze && run.redStoneCurrency > 0) {
+        extra = run.redStoneCurrency;
+        run.redStoneCurrency = 0;
+        state.bossAllInAmount = extra;
+        state.bossAllInFlashTimer = 2.6;
+        state.catalystDisplayUnlimited = true;
+      } else {
+        state.bossAllInAmount = 0;
+        state.bossAllInFlashTimer = 0;
+        state.catalystDisplayUnlimited = economy.state.stageRedStoneCap === null;
+      }
+      state.catalystTotal = economy.state.stageRedStone + extra;
+      state.catalystRemaining = state.catalystTotal;
     }
-
-    state.catalystTotal = economy.state.stageRedStone + extra;
-    state.catalystRemaining = state.catalystTotal;
     state.catalystDropCooldown = 0.08;
 
     updateFurnaceForPhase();
     rebuildSlots();
-    emitVisual('phaseChange', { phase: 'catalyst', extra });
+    emitVisual('phaseChange', { phase: 'catalyst', extra, forbiddenCount: state.forbiddenStoneCount });
 
     if (state.catalystTotal <= 0) {
       finishCatalyst();
@@ -322,8 +422,10 @@ export function createStageController({ world, run, stageDef, hookBus, rng, onVi
 
   function dropOneCatalystStone() {
     if (state.catalystRemaining <= 0) return false;
-    const base = getBaseForKind('red_stone', params);
-    const ball = world.spawnTopDrop('red_stone', { base });
+    const isForb = state.forbiddenStoneCount > 0;
+    const kind = isForb ? 'forbidden_stone' : 'red_stone';
+    const base = getBaseForKind(kind, params);
+    const ball = world.spawnTopDrop(kind, { base, baseRaw: base });
     if (!ball) return false;
     state.catalystRemaining -= 1;
     state.catalystDropCooldown = TUNING.CATALYST_DROP_INTERVAL;
@@ -388,7 +490,69 @@ export function createStageController({ world, run, stageDef, hookBus, rng, onVi
     state.waveBallsPocketed = 0;
     state.waveDropCooldown = 0.08;
 
+    // Reset previous wave's compound chamber
+    state.compoundRange = null;
+    world.board.setCompoundRange(null);
+
+    // 《分流鍊成陣》 (split_array): roll 10% * wave per unsealed equipped card until triggered
+    if (!state.splitArrayTriggered) {
+      for (let i = 0; i < (run.equippedCards?.length || 0); i++) {
+        if (i === state.sealedSlotIndex) continue;
+        const c = run.equippedCards[i];
+        if (c && c.id === 'split_array') {
+          const chance = Math.min(1, (c.params?.chancePerWave ?? 0.1) * state.wave);
+          if (rng.next() < chance) {
+            state.splitArrayTriggered = true;
+            world.board.setAllSplits(true);
+            emitVisual('splitArrayTrigger', { slotIndex: i, wave: state.wave });
+            break;
+          }
+        }
+      }
+    }
+
     rebuildSlots();
+
+    // 《大化合槽》 (compound_chamber): roll 40% (or guaranteed after burst-block)
+    for (let i = 0; i < (run.equippedCards?.length || 0); i++) {
+      if (i === state.sealedSlotIndex) continue;
+      const c = run.equippedCards[i];
+      if (!c || c.id !== 'compound_chamber') continue;
+      const baseChance = c.params?.baseChance ?? TUNING.COMPOUND_CHAMBER_CHANCE;
+      const width = Array.isArray(c.params?.halfWidth)
+        ? (c.params.halfWidth[0] ?? TUNING.COMPOUND_CHAMBER_HALF_WIDTH)
+        : (c.params?.halfWidth ?? TUNING.COMPOUND_CHAMBER_HALF_WIDTH);
+      if (state.compoundNextGuaranteed || rng.next() < baseChance) {
+        let s = rng.int(Math.max(1, 10 - width + 1));
+        let e = Math.min(9, s + width - 1);
+        // Outer expansion if boundary cuts through an unsplit group
+        if (s % 2 === 1 && !state.slots.isSplit[Math.floor(s / 2)]) s -= 1;
+        if (e % 2 === 0 && !state.slots.isSplit[Math.floor(e / 2)]) e += 1;
+        // Burst block check (null_alchemy does NOT block)
+        let blocked = false;
+        for (let h = s; h <= e; h++) {
+          if (state.slots.halves[h].isBurst && !state.slots.halves[h].isNullAlchemy) {
+            blocked = true;
+            break;
+          }
+        }
+        if (blocked) {
+          state.compoundNextGuaranteed = true;
+        } else {
+          state.compoundNextGuaranteed = false;
+          state.compoundRange = {
+            startHalf: s,
+            endHalf: e,
+            ballCount: 0,
+            cardSlotIndex: i
+          };
+          world.board.setCompoundRange({ startHalf: s, endHalf: e });
+          emitVisual('compoundChamberTrigger', { slotIndex: i, startHalf: s, endHalf: e, wave: state.wave });
+        }
+      }
+      break; // At most 1 compound chamber generated per wave
+    }
+
     emitHook('onWaveStart', {
       wave: state.wave,
       balls: state.waveBallsTotal,
@@ -408,7 +572,58 @@ export function createStageController({ world, run, stageDef, hookBus, rng, onVi
     return true;
   }
 
+  function computeBurstIntervals(burstHalves, isSplit) {
+    if (!Array.isArray(burstHalves) || !burstHalves.length) return [];
+    const seenGroups = new Set();
+    const intervals = [];
+    for (const h of burstHalves) {
+      const g = Math.floor(h / 2);
+      if (!isSplit[g]) {
+        if (seenGroups.has(g)) continue;
+        seenGroups.add(g);
+        intervals.push([g * 2, g * 2 + 1]);
+      } else {
+        intervals.push([h, h]);
+      }
+    }
+    return intervals;
+  }
+
+  function neighborHasBall(edgeHalf, isLeft, counts, isSplit) {
+    const targetHalf = isLeft ? edgeHalf - 1 : edgeHalf + 1;
+    if (targetHalf < 0 || targetHalf > 9) return false;
+    const g = Math.floor(targetHalf / 2);
+    if (!isSplit[g]) {
+      return (counts[g * 2] || 0) + (counts[g * 2 + 1] || 0) > 0;
+    }
+    return (counts[targetHalf] || 0) > 0;
+  }
+
   function finishWave() {
+    // 《死亡鍊成》 (death_alchemy): wave completely avoided burst + balls hit both left & right neighbors
+    if (!state.waveBurstTriggered && state.slots?.burstHalves?.length) {
+      const intervals = computeBurstIntervals(state.slots.burstHalves, state.slots.isSplit);
+      for (let i = 0; i < (run.equippedCards?.length || 0); i++) {
+        if (i === state.sealedSlotIndex) continue;
+        const c = run.equippedCards[i];
+        if (!c || c.id !== 'death_alchemy') continue;
+        let hitCount = 0;
+        for (const [bStart, bEnd] of intervals) {
+          if (bStart <= 0 || bEnd >= 9) continue; // corner burst cannot trigger
+          const leftOk = neighborHasBall(bStart, true, state.waveCounts, state.slots.isSplit);
+          const rightOk = neighborHasBall(bEnd, false, state.waveCounts, state.slots.isSplit);
+          if (leftOk && rightOk) hitCount += 1;
+        }
+        if (hitCount > 0) {
+          const perHit = c.params?.livesGain ?? 1;
+          const mult = state.highFever ? TUNING.HIGH_FEVER_SLOT_MULT : 1;
+          const gained = hitCount * perHit * mult;
+          params.revivalStock += gained;
+          emitVisual('deathAlchemyTrigger', { slotIndex: i, gained, highFever: state.highFever });
+        }
+      }
+    }
+
     emitHook('onWaveEnd', {
       wave: state.wave,
       counts: state.waveCounts.slice(),
@@ -513,10 +728,28 @@ export function createStageController({ world, run, stageDef, hookBus, rng, onVi
               emitVisual('elementLit', { element: ev.element, level: ev.elementLevel });
             }
             if (res.triggeredResonance) {
+              // 《元素鍊成陣》 (element_array): +0.01 machine mult per resonance while equipped
+              for (let i = 0; i < (run.equippedCards?.length || 0); i++) {
+                if (i === state.sealedSlotIndex) continue;
+                const c = run.equippedCards[i];
+                if (!c || c.id !== 'element_array') continue;
+                const step = c.params?.multPerResonance ?? 0.01;
+                c.state = c.state || {};
+                c.state.multBonus = Number(((c.state.multBonus || 0) + step).toFixed(4));
+                params.machineMult = Number((params.machineMult + step).toFixed(4));
+                emitVisual('elementArrayBoost', { slotIndex: i, delta: step, total: c.state.multBonus });
+              }
               emitVisual('elementResonance', { furnaceOpen: res.furnaceOpen });
             }
             evaluateElementInteraction(ev.element, ev.ball, makeHookContext());
             updateFurnaceForPhase();
+          }
+          // Reinforced gear pin adds flightAdd (+1 / +2 / +3) per hit (additive before multiplicative!)
+          if (ev.pin?.gear?.level > 0 && ev.ball) {
+            const gearAdd = TUNING.GEAR_BASE_ADD[ev.pin.gear.level] ?? 0;
+            if (gearAdd > 0) {
+              ev.ball.flightAdd = (ev.ball.flightAdd || 0) + gearAdd;
+            }
           }
           emitHook('onPinHit', {
             pinId: ev.id,
@@ -578,7 +811,8 @@ export function createStageController({ world, run, stageDef, hookBus, rng, onVi
         emitVisual('furnaceEnter', { ...ev, chain: state.goldFurnaceChain });
 
         if (state.phase === 'launch') {
-          const req = economy.requestFurnaceSpawns(params.furnaceGoldOut);
+          const bonusGold = params.furnaceGoldOut > 0 ? (ev.ball?.meta?.furnaceBonusGold || 0) : 0;
+          const req = economy.requestFurnaceSpawns(params.furnaceGoldOut + bonusGold);
           if (req.spawnCount > 0) {
             if (state.goldQueue === 0) state.goldSpawnCooldown = TUNING.FURNACE_FIRST_DELAY;
             state.goldQueue += req.spawnCount;
@@ -591,6 +825,9 @@ export function createStageController({ world, run, stageDef, hookBus, rng, onVi
           }
         } else if (state.phase === 'catalyst') {
           state.catalystFurnaceHits += 1;
+          if (state.forbiddenStoneCount > 0 && ev.kind === 'forbidden_stone') {
+            state.forbiddenRemaining = Math.max(0, state.forbiddenRemaining - 1);
+          }
           if (state.boss && state.boss.armor > 0) {
             state.boss.armor = Math.max(0, state.boss.armor - 1);
             emitVisual('armorBreak', { armor: state.boss.armor });
@@ -606,7 +843,13 @@ export function createStageController({ world, run, stageDef, hookBus, rng, onVi
 
       case ENGINE_EVENTS.SCORE: {
         const half = state.slots.halves[ev.halfIndex];
-        const comboKey = ev.slotKey;
+        const inCompound = Boolean(
+          state.phase === 'fever' &&
+          state.compoundRange &&
+          ev.halfIndex >= state.compoundRange.startHalf &&
+          ev.halfIndex <= state.compoundRange.endHalf
+        );
+        const comboKey = inCompound ? 'compound' : ev.slotKey;
         const slotCombo = half.isNullAlchemy ? 0 : combo.hit(comboKey, state.phase);
 
         const res = scoreBall(ev.ball, half, {
@@ -621,7 +864,7 @@ export function createStageController({ world, run, stageDef, hookBus, rng, onVi
 
         const dmgInfo = applyScoreDelta(res.score, ev);
 
-        // Currency side-effects
+        // Currency side-effects & forbidden_stone respawn
         if (ev.kind === 'gold' && state.phase === 'launch') {
           const econ = economy.recordGoldBallScored(half.isNullAlchemy);
           if (econ.goldDelta > 0) {
@@ -631,6 +874,10 @@ export function createStageController({ world, run, stageDef, hookBus, rng, onVi
           if (econ.stonesProduced > 0) {
             emitVisual('stoneProduced', { count: econ.stonesProduced });
           }
+        } else if (ev.kind === 'forbidden_stone' && state.phase === 'catalyst') {
+          // FB-053: Forbidden stone respawns from top (even on null_alchemy) until entering furnace
+          state.catalystRemaining += 1;
+          state.catalystDropCooldown = Math.max(state.catalystDropCooldown, 0.35);
         } else if (ev.kind === 'red_stone' && state.phase === 'catalyst') {
           const gained = economy.recordRedStoneScored(half.isNullAlchemy);
           if (gained > 0) {
@@ -681,6 +928,28 @@ export function createStageController({ world, run, stageDef, hookBus, rng, onVi
           highFever: state.highFever
         });
 
+        // 《大化合槽》 3rd+ ball independent bonus (fixed 300 * wave_mult * high_fever_slot_mult * machine_mult)
+        if (inCompound && !half.isNullAlchemy) {
+          state.compoundRange.ballCount += 1;
+          if (state.compoundRange.ballCount >= TUNING.COMPOUND_CHAMBER_START_BALL) {
+            const waveMult = params.cryoRun ? 1.0 : Math.pow(params.waveBase, Math.max(0, state.wave - 1));
+            const bonusRaw = TUNING.COMPOUND_CHAMBER_BASE_SCORE * waveMult * state.highFeverSlotMult * params.machineMult;
+            const bonusScore = Math.max(1, Math.round(bonusRaw));
+            const bDmg = applyScoreDelta(bonusScore, ev);
+            emitVisual('compoundBonus', {
+              x: ev.x,
+              y: Math.max(440, ev.y - 26),
+              score: bonusScore,
+              damage: bDmg.damage,
+              count: state.compoundRange.ballCount,
+              slotIndex: state.compoundRange.cardSlotIndex,
+              highFever: state.highFever,
+              isBoss: state.isBoss,
+              bossMaxHp: state.boss?.maxHp || state.target
+            });
+          }
+        }
+
         // Burst slot hit during fever (core ball still scores normally above!)
         if (state.phase === 'fever' && half.isBurst && !half.isNullAlchemy) {
           state.waveBurstTriggered = true;
@@ -689,7 +958,29 @@ export function createStageController({ world, run, stageDef, hookBus, rng, onVi
             halfIndex: ev.halfIndex,
             group: ev.group
           });
-          emitVisual('burstHit', { x: ev.x, y: ev.y, group: ev.group, halfIndex: ev.halfIndex });
+          // 《保險絲》 immediate left-to-right burn
+          let fuseIdx = -1;
+          for (let i = 0; i < (run.equippedCards?.length || 0); i++) {
+            if (i === state.sealedSlotIndex) continue;
+            const c = run.equippedCards[i];
+            if (c && c.isFuse) { fuseIdx = i; break; }
+          }
+          if (fuseIdx >= 0) {
+            const burnedCard = run.equippedCards[fuseIdx];
+            run.equippedCards[fuseIdx] = null;
+            state.fuseBurned = true;
+            const revivedNow = !state.waveFuseRevived;
+            state.waveFuseRevived = true;
+            emitVisual('fuseBurned', {
+              x: ev.x,
+              y: ev.y,
+              slotIndex: fuseIdx,
+              cardName: burnedCard.name,
+              revivedNow
+            });
+          } else {
+            emitVisual('burstHit', { x: ev.x, y: ev.y, group: ev.group, halfIndex: ev.halfIndex });
+          }
         }
         break;
       }
@@ -797,8 +1088,8 @@ export function createStageController({ world, run, stageDef, hookBus, rng, onVi
 
   function canSkipStage() {
     if (state.phase !== 'launch' && state.phase !== 'catalyst' && state.phase !== 'fever') return false;
-    // Forbidden sage override restricts Skip to Phase 3 only.
-    if (state.modKey === 'forbidden_sage' && state.phase !== 'fever') return false;
+    // Forbidden stone / sage override restricts Skip to Phase 3 only.
+    if (state.forbiddenStoneCount > 0 && state.phase !== 'fever') return false;
     if (isBoss) return !state.boss.hpLocked && state.boss.hp <= 0;
     if (params.mustFever && !state.enteredFever) return false;
     return state.score >= state.target;
@@ -867,6 +1158,7 @@ export function createStageController({ world, run, stageDef, hookBus, rng, onVi
     elements,
     isSlotSealed,
     startLaunch,
+    refreshP0Cards,
     tick,
     canSkipStage,
     fastForwardStage,
