@@ -179,8 +179,11 @@
                 <div class="buy-upper" id="buyUpper">
                   <!-- A Page Upper: Minimal 2x4 Shop Shelf -->
                   <div class="buy-pane active shop-pane-clean" id="buyShopPane">
-                    <div class="shop-grid-4" id="shopOffersGrid"></div>
-                    <div class="shop-row2-grid" id="shopRow2Grid"></div>
+                    <div class="pane-hdr"><span>商店</span></div>
+                    <div class="shop-shelf-body">
+                      <div class="shop-grid-4" id="shopOffersGrid"></div>
+                      <div class="shop-row2-grid" id="shopRow2Grid"></div>
+                    </div>
                   </div>
 
                   <!-- Pack Open 3-Choose-1 Overlay -->
@@ -191,9 +194,12 @@
                   </div>
 
                   <!-- B Page Upper: Unlimited 4-Col Backpack -->
-                  <div class="buy-pane bp-float-wrap" id="buyBackpackPane">
+                  <div class="buy-pane" id="buyBackpackPane">
+                    <div class="pane-hdr">
+                      <span>背包<span class="hdr-count" id="buyBpCount">(0)</span></span>
+                      <button class="hdr-sort-btn" id="btnBuyBpSort" type="button" title="切換背包排序"></button>
+                    </div>
                     <div class="bp-grid" id="buyBpGrid"></div>
-                    <button class="bp-sort-fab" id="btnBuyBpSort" type="button" title="切換背包排序"></button>
                   </div>
                 </div>
 
@@ -203,7 +209,7 @@
 
                   <!-- B Page Lower: Interactive Card Alchemy Bench (FB-065) -->
                   <div class="buy-pane" id="buyAlchemyPane">
-                    <div class="alchemy-hdr">
+                    <div class="pane-hdr alchemy-hdr">
                       <span id="alchemyHdrTitle">卡牌鍊成</span>
                       <button class="recipe-ico-btn" id="btnRecipeBook" type="button" title="鍊成配方">
                         <span class="ui-svg-ico" id="recipeBookBtnIco"></span>
@@ -225,7 +231,7 @@
 
                 <!-- Fixed Bottom 3-Column Bar: Left 檯面 | Center 進關 | Right 背包 <-> 商店 -->
                 <div class="buy-bottom-bar" id="buyBottomBar">
-                  <button class="shop-act-btn" id="btnPreviewBoard" type="button" title="下滑預覽檯面（藥水／零件拖至此即購買並使用）">
+                  <button class="shop-act-btn" id="btnPreviewBoard" type="button" title="下滑預覽檯面">
                     <span class="ui-svg-ico" id="previewBtnIco"></span>
                     <span id="previewBtnLbl">檯面</span>
                   </button>
@@ -239,16 +245,18 @@
                   </button>
 
                   <div class="drag-action-zones" id="dragActionZones">
-                    <div class="drag-zone zone-use" id="dropZoneUse"></div>
                     <div class="drag-zone zone-sell" id="dropZoneSell"></div>
                   </div>
                 </div>
               </div>
 
               <div class="backpack-view" id="backpackView">
-                <div class="bp-float-wrap" id="playBpWrap">
+                <div class="play-bp-box" id="playBpWrap">
+                  <div class="pane-hdr">
+                    <span>背包<span class="hdr-count" id="playBpCount">(0)</span></span>
+                    <button class="hdr-sort-btn" id="btnPlayBpSort" type="button" title="切換背包排序"></button>
+                  </div>
                   <div class="bp-grid" id="playBpGrid"></div>
-                  <button class="bp-sort-fab" id="btnPlayBpSort" type="button" title="切換背包排序"></button>
                 </div>
                 <div style="display:flex;justify-content:center;flex:0 0 46px;">
                   <button class="shop-act-btn primary" id="btnCloseBackpack" type="button" style="width:100%;"><span class="ui-svg-ico sm" id="closeBpBtnIco"></span><span>返回檯面</span></button>
@@ -277,7 +285,12 @@
                 <div class="gauge-pill mult" id="gaugePillMult" title="機台基礎倍率"><span class="gauge-inner"><span id="gaugeMult">×1.0</span></span></div>
               </div>
 
-              <div class="dock-row-cards" id="rowCards"></div>
+              <div class="dock-cards-wrap" id="dockCardsWrap">
+                <div class="dock-row-cards" id="rowCards"></div>
+                <div class="dock-use-zone" id="dockUseZone">
+                  <span class="dock-use-pill" id="dockUsePill">立即使用</span>
+                </div>
+              </div>
 
               <div class="dock-row-wallet" id="rowWallet">
                 <div class="wallet-item gold" id="walletGoldItem" title="金幣 [貨幣]"><span class="ico-coin" aria-hidden="true"><svg viewBox="0 0 24 24"><path fill="currentColor" fill-rule="evenodd" d="M12 2.5a9.5 9.5 0 1 0 0 19 9.5 9.5 0 0 0 0-19zm0 2.6a6.9 6.9 0 1 1 0 13.8 6.9 6.9 0 0 1 0-13.8zm0 2.5L13.4 10.6 16.4 12 13.4 13.4 12 16.4 10.6 13.4 7.6 12 10.6 10.6Z"/></svg></span><span id="walletGold">20</span></div>

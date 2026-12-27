@@ -312,19 +312,24 @@ export function createSynth() {
       lastCreakAt = now;
       playDrawerCreakTick(progress, dir);
     },
-    drawerSlideBurst(dir = 1) {
-      // Fast-playback version of hand-dragging (same rail friction + micro-ratchet ticks)
-      const delays = [0, 0.028, 0.058, 0.092, 0.130, 0.172, 0.220];
-      const baseProg = [0.08, 0.22, 0.37, 0.52, 0.67, 0.82, 0.95];
-      const progs = dir >= 0 ? baseProg : [...baseProg].reverse();
-      delays.forEach((delay, i) => {
-        const taper = i === delays.length - 1 ? 0.72 : 1;
-        playDrawerCreakTick(progs[i], dir, {
+    drawerSlideBurst(dir = 1, { startP = null, remaining = 1 } = {}) {
+      const rem = Math.max(0, Math.min(1, remaining));
+      if (rem <= 0.12) return;
+      const count = Math.max(2, Math.min(5, Math.round(rem * 5)));
+      const sP = startP !== null ? Math.max(0, Math.min(1, startP)) : (dir >= 0 ? 0.08 : 0.92);
+      const eP = dir >= 0 ? 0.95 : 0.05;
+      const baseDelay = startP !== null ? 0.036 : 0;
+      for (let i = 0; i < count; i++) {
+        const frac = count === 1 ? 1 : (i + (startP !== null ? 1 : 0)) / (count - (startP !== null ? 0 : 1));
+        const prog = sP + (eP - sP) * Math.min(1, frac);
+        const delay = baseDelay + i * (0.038 + i * 0.004);
+        const taper = i === count - 1 ? 0.72 : 1;
+        playDrawerCreakTick(prog, dir, {
           delay,
           railGainScale: 0.68 * taper,
           clickGainScale: 1.0 * taper
         });
-      });
+      }
     },
     plungerOverdriveTick(power = 50) {
       const p = Math.max(0, Math.min(65, power - 35));

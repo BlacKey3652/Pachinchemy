@@ -36,6 +36,13 @@
     --card-w: 74.4px;
     --card-h: 81.8px;
     --card-ratio: 0.9091;
+
+    /* FB-087: 4 high-contrast semantic drag-guide colors (Alchemy=Blue, Slot=Gold, Buy&Use=Green, Sell=Red) */
+    --guide-alchemy: #4db8ff;
+    --guide-slot: #f5c84c;
+    --guide-buy: #56d882;
+    --guide-use: #56d882;
+    --guide-sell: #ff6b7d;
   }
 
   * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
@@ -1506,9 +1513,7 @@
     color: #ff8ea1;
     background: rgba(240,90,114,0.14);
     border-color: rgba(240,90,114,0.42);
-    cursor: pointer;
   }
-  .price-pill.is-stone:hover { background: rgba(240,90,114,0.24); border-color: #ff8ea1; }
   .price-pill.unaffordable {
     color: #ff808f;
     border-color: rgba(227,74,95,0.45);
@@ -1566,9 +1571,11 @@
 
   /* 2x4 Aligned Upper Shop Grid (Row 1: 4 Singles | Row 2: 3 Same-Size Packs + 1 Shop Refresh Button w/ Aligned Bottom Currency Bar) */
   .shop-pane-clean {
-    justify-content: center;
-    gap: 16px !important;
+    justify-content: flex-start;
+    gap: 10px !important;
   }
+  .shop-pane-clean .shop-grid-4 { margin-top: auto; }
+  .shop-pane-clean .shop-row2-grid { margin-bottom: auto; }
   .shop-row2-grid {
     display: flex;
     flex-wrap: nowrap;
@@ -1690,13 +1697,14 @@
   }
   .buy-pane.active { display: flex; }
   .buy-upper.drop-hot {
-    border-color: rgba(82,199,242,0.85);
-    box-shadow: inset 0 0 16px rgba(82,199,242,0.18);
+    border-color: rgba(224,214,198,0.78);
+    border-style: dashed;
+    box-shadow: inset 0 0 16px rgba(224,214,198,0.14);
   }
   .buy-upper.drop-hover {
-    border-color: #7ee3ff;
-    background: rgba(82,199,242,0.1);
-    box-shadow: inset 0 0 22px rgba(82,199,242,0.28);
+    border-color: #fff4df;
+    background: rgba(224,214,198,0.10);
+    box-shadow: inset 0 0 22px rgba(224,214,198,0.24);
   }
 
   /* Pack Open Multi-Choice Overlay inside Upper Shop Zone */
@@ -1728,11 +1736,11 @@
   }
 
   .buy-lower {
-    flex: 0 0 calc(var(--card-h, 82px) + 84px);
+    flex: 0 0 calc(var(--card-h, 80px) + 52px);
     background: linear-gradient(180deg, rgba(31,25,19,0.92), rgba(20,16,13,0.95));
     border: 1px solid #3f3224;
     border-radius: 10px;
-    padding: 8px 8px 10px;
+    padding: 6px 8px 7px;
     display: flex;
     flex-direction: column;
     justify-content: space-between;
@@ -2033,20 +2041,47 @@
   .stg-c-hz-bar:hover { border-color: #ff8e9e; }
 
   /* Lower B Pane: Interactive Card Alchemy Bench (Full Unified Card Size + Recipe Icon Button + Confirm Button!) */
+  .pane-hdr,
   .alchemy-hdr {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    min-height: 26px;
+    min-height: 22px;
     padding: 0 2px;
     font-size: 11.5px;
     font-weight: 800;
     color: #d6c5a3;
+    flex-shrink: 0;
+    gap: 6px;
   }
+  .hdr-count {
+    color: #9e907a;
+    font-weight: 700;
+    margin-left: 3px;
+    font-variant-numeric: tabular-nums;
+  }
+  .hdr-sort-btn {
+    height: 22px;
+    padding: 0 8px;
+    border-radius: 6px;
+    border: 1px solid #594630;
+    background: rgba(212,164,84,0.1);
+    color: #f0cf84;
+    font-size: 10.5px;
+    font-weight: 800;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    transition: background 0.14s ease, border-color 0.14s ease, transform 0.1s ease;
+  }
+  .hdr-sort-btn:hover { background: rgba(212,164,84,0.22); border-color: var(--gold); }
+  .hdr-sort-btn:active { transform: scale(0.95); }
+  .hdr-sort-btn svg { width: 12px; height: 12px; display: block; }
   .recipe-ico-btn {
-    width: 26px;
-    height: 26px;
-    border-radius: 7px;
+    width: 22px;
+    height: 22px;
+    border-radius: 6px;
     border: 1px solid #594630;
     background: rgba(212,164,84,0.1);
     color: #f0cf84;
@@ -2058,7 +2093,7 @@
   }
   .recipe-ico-btn:hover { background: rgba(212,164,84,0.22); border-color: var(--gold); }
   .recipe-ico-btn:active { transform: scale(0.94); }
-  .recipe-ico-btn svg { width: 15px; height: 15px; display: block; }
+  .recipe-ico-btn svg { width: 14px; height: 14px; display: block; }
 
   .alchemy-slots-row {
     flex: 1;
@@ -2066,7 +2101,7 @@
     align-items: center;
     justify-content: center;
     gap: 4px;
-    padding-top: 6px;
+    padding-top: 2px;
   }
   .alchemy-sock {
     width: var(--card-w, 74px);
@@ -2086,14 +2121,14 @@
     background: transparent;
   }
   .alchemy-sock.drop-hot {
-    border-color: var(--gold);
-    box-shadow: 0 0 12px rgba(245,200,76,0.34);
+    border-color: var(--guide-alchemy);
+    box-shadow: 0 0 12px color-mix(in srgb, var(--guide-alchemy) 45%, transparent), inset 0 0 10px color-mix(in srgb, var(--guide-alchemy) 18%, transparent);
   }
   .alchemy-sock.drop-hover {
-    border-color: #fff2a8;
+    border-color: #e6fffc;
     border-style: solid;
-    background: rgba(245,200,76,0.16);
-    box-shadow: 0 0 18px rgba(245,200,76,0.62);
+    background: color-mix(in srgb, var(--guide-alchemy) 20%, transparent);
+    box-shadow: 0 0 18px color-mix(in srgb, var(--guide-alchemy) 72%, transparent);
     transform: translateY(-2px);
   }
   .alchemy-sock.result {
@@ -2218,25 +2253,25 @@
     text-align: center;
     font-variant-numeric: tabular-nums;
   }
-  /* Shop Drag-to-Buy Highlight on Right Backpack Button */
+  /* Shop Drag-to-Buy Highlight on Right Backpack Button (FB-087 Emerald Green) */
   .shop-act-btn.buy-drop-hot {
-    background: linear-gradient(180deg, #3c3018, #271e0f);
-    border-color: var(--gold);
-    color: #fff2c2;
-    box-shadow: 0 0 14px rgba(245,200,76,0.38);
+    background: color-mix(in srgb, var(--guide-buy) 18%, #161410);
+    border-color: var(--guide-buy);
+    color: #e2ffe9;
+    box-shadow: 0 0 14px color-mix(in srgb, var(--guide-buy) 42%, transparent);
     transform: scale(1.03);
   }
   .shop-act-btn.buy-drop-hover {
-    background: linear-gradient(180deg, #59441d, #3a2b10);
-    border-color: #fff0a8;
-    box-shadow: 0 0 20px rgba(245,200,76,0.65);
+    background: color-mix(in srgb, var(--guide-buy) 34%, #161410);
+    border-color: #eaffef;
+    box-shadow: 0 0 20px color-mix(in srgb, var(--guide-buy) 70%, transparent);
     transform: scale(1.06);
   }
   .shop-act-btn.buy-drop-denied {
     background: rgba(82,22,28,0.85);
-    border-color: var(--danger);
+    border-color: var(--guide-sell);
     color: #ffb3bc;
-    box-shadow: 0 0 12px rgba(227,74,95,0.35);
+    box-shadow: 0 0 12px rgba(255,107,125,0.35);
   }
 
   /* Dynamic Drag Action Overlay over Fixed Bottom Bar (B Page: Use / Sell) */
@@ -2274,25 +2309,39 @@
     transform: scale(1.03);
   }
   .drag-zone.zone-sell {
-    background: rgba(96, 36, 36, 0.44);
-    border-color: #f08a6c;
-    color: #ffd3a8;
+    background: color-mix(in srgb, var(--guide-sell) 22%, #181010);
+    border-color: var(--guide-sell);
+    color: #ffdbe0;
   }
   .drag-zone.zone-sell.drop-hover {
-    background: rgba(160, 52, 48, 0.78);
+    background: color-mix(in srgb, var(--guide-sell) 44%, #181010);
     border-style: solid;
-    box-shadow: 0 0 18px rgba(240,138,108,0.55);
-    transform: scale(1.03);
+    border-color: #fff0f2;
+    box-shadow: 0 0 18px color-mix(in srgb, var(--guide-sell) 62%, transparent);
+    transform: scale(1.02);
   }
   .drag-zone.hidden { display: none; }
 
-  /* Gameplay Phase: Backpack View (Read-Only Inspect: Cards + Bottom Return ONLY!) */
+  /* Gameplay Phase: Framed Read-Only Backpack View (FB-091 aligned pixel-for-pixel with .buy-upper!) */
   .backpack-view {
     display: none;
     flex-direction: column;
-    gap: 8px;
+    gap: 7px;
     height: 100%;
     min-height: 0;
+  }
+  .play-bp-box {
+    flex: 1 1 auto;
+    min-height: 0;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    background: rgba(255,255,255,0.018);
+    border: 1px solid rgba(122,94,48,0.28);
+    border-radius: 10px;
+    padding: 7px 8px;
+    overflow: hidden;
   }
   .shop-layer.show-backpack .shop-view { display: none; }
   .shop-layer.show-backpack .backpack-view { display: flex; }
@@ -2300,12 +2349,19 @@
     flex: 1;
     min-height: 0;
     overflow-y: auto;
+    overflow-x: hidden;
     display: grid;
     grid-template-columns: repeat(4, var(--card-w, 72px));
     justify-content: center;
     align-content: start;
-    gap: 7px;
-    padding: 2px 0 4px;
+    gap: var(--card-gap, 4px);
+    padding: 2px 0 6px;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+  .bp-grid::-webkit-scrollbar,
+  .inspect-desc::-webkit-scrollbar {
+    display: none;
   }
   .bp-empty-note {
     grid-column: 1 / -1;
@@ -2330,15 +2386,15 @@
     color: #6f6454;
   }
   .slot-card.drop-hot {
-    border-color: var(--gold) !important;
+    border-color: var(--guide-slot) !important;
     border-style: dashed !important;
-    box-shadow: 0 0 12px rgba(245,200,76,0.38);
+    box-shadow: 0 0 12px color-mix(in srgb, var(--guide-slot) 44%, transparent);
   }
   .slot-card.drop-hover {
-    border-color: #fff2a8 !important;
+    border-color: #fff6c8 !important;
     border-style: solid !important;
-    background: rgba(245,200,76,0.18) !important;
-    box-shadow: 0 0 18px rgba(245,200,76,0.65);
+    background: color-mix(in srgb, var(--guide-slot) 20%, transparent) !important;
+    box-shadow: 0 0 18px color-mix(in srgb, var(--guide-slot) 70%, transparent);
     transform: translateY(-3px) scale(1.04);
   }
   .slot-card.is-dragging { opacity: 0.3; }
@@ -2944,6 +3000,314 @@
     50% { stroke-opacity: 0.3; r: 15; }
   }
   .target-ring { animation: targetPulse 1.1s ease-in-out infinite; }
+
+  /* ==================== v0.1.5.6 SANDBOX ADDITIONS (FB-080..FB-092) ==================== */
+  .shop-ico {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .card-art-orb {
+    display: inline-block;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+  .card-art-orb.sm { width: 28px; height: 28px; }
+  .card-art-orb.lg { width: 64px; height: 64px; }
+  .card-art-orb.orb-gold {
+    background: radial-gradient(circle at 35% 30%, #fff7b8, #f5c84c 52%, #9e6b14);
+    border: 1.5px solid #ffe88a;
+    box-shadow: 0 0 10px rgba(245,200,76,0.55);
+  }
+  .card-art-orb.orb-heavy-lead {
+    background: radial-gradient(circle at 35% 30%, #dce3ec, #596373 60%, #1d2129);
+    border: 1.5px solid #2b313c;
+    box-shadow: 0 0 8px rgba(150,165,190,0.3);
+  }
+  .card-art-orb.orb-forbidden {
+    background: radial-gradient(circle at 32% 30%, #ffd4f8, #c8379e 58%, #3a0b38);
+    border: 1.5px solid #f28ae6;
+    box-shadow: 0 0 12px rgba(212,74,200,0.62);
+  }
+  .card-art-orb.orb-el-fire {
+    background: radial-gradient(circle at 34% 34%, #fff7ea, #ff6a45 55%, #261a14);
+    border: 1.2px solid #ff6a45;
+  }
+  .card-art-orb.orb-el-water {
+    background: radial-gradient(circle at 34% 34%, #fff7ea, #52c7f2 55%, #261a14);
+    border: 1.2px solid #52c7f2;
+  }
+  .card-art-orb.orb-el-air {
+    background: radial-gradient(circle at 34% 34%, #fff7ea, #82e09b 55%, #261a14);
+    border: 1.2px solid #82e09b;
+  }
+  .card-art-orb.orb-el-earth {
+    background: radial-gradient(circle at 34% 34%, #fff7ea, #dfbd5b 44%, #2c1708 82%, #120803);
+    border: 1.2px solid #dfbd5b;
+  }
+  .card-art-potion {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    filter: drop-shadow(0 0 5px var(--potion-col, rgba(255,255,255,0.28)));
+  }
+  .card-art-potion.sm svg { width: 32px; height: 32px; display: block; }
+  .card-art-potion.lg svg { width: 72px; height: 72px; display: block; }
+  .card-art-svg.art-gear { display: inline-flex; align-items: center; justify-content: center; color: #c8d2e0; }
+  .card-art-svg.art-gear.sm svg { width: 28px; height: 28px; display: block; }
+  .card-art-svg.art-gear.lg svg { width: 64px; height: 64px; display: block; }
+  .sc-scale-badge {
+    position: absolute;
+    top: 2px;
+    right: 3px;
+    z-index: 3;
+    font-size: 9px;
+    font-weight: 900;
+    color: #ffe88a;
+    background: rgba(28, 22, 14, 0.9);
+    border: 1px solid rgba(245, 200, 76, 0.55);
+    border-radius: 4px;
+    padding: 0 3px;
+    line-height: 1.25;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* FB-080: Frameless bottom-right Skip SVG */
+  .pack-skip-btn {
+    position: absolute;
+    right: 8px;
+    bottom: 8px;
+    width: 38px;
+    height: 38px;
+    padding: 6px;
+    background: transparent;
+    border: none;
+    color: #efe2c8;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    filter: drop-shadow(0 2px 6px rgba(0,0,0,0.85));
+    transition: transform 0.12s ease;
+  }
+  .pack-skip-btn:active { transform: scale(0.9); }
+  .pack-skip-btn svg { width: 22px; height: 22px; display: block; }
+
+  /* FB-089: Longer pack rip-open FX (~1.05s) */
+  #buyPackOverlay.is-pack-ripping .pack-open-title,
+  #buyPackOverlay.is-pack-ripping .pack-open-cards,
+  #buyPackOverlay.is-pack-ripping .pack-skip-btn {
+    opacity: 0;
+    pointer-events: none;
+  }
+  .pack-rip-actor {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: var(--card-w, 72px);
+    height: var(--card-h, 79px);
+    padding: 6px 4px 4px;
+    border-radius: 8px;
+    border: 2px solid #f5c84c;
+    background: linear-gradient(155deg, #3b2c1d, #1c150f);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+    pointer-events: none;
+    z-index: 15;
+    box-shadow: 0 0 24px rgba(245,200,76,0.55);
+  }
+  .pack-rip-actor.part { border-color: #67c9f0; box-shadow: 0 0 24px rgba(103,201,240,0.55); }
+  .pack-rip-actor.potion { border-color: #7cd47c; box-shadow: 0 0 24px rgba(124,212,124,0.55); }
+  @keyframes packRipShake {
+    0%, 100% { filter: brightness(1); transform: translate(-50%, -50%) scale(1.18); }
+    20% { filter: brightness(1.35); transform: translate(-50%, -50%) scale(1.22) rotate(-5deg); }
+    40% { filter: brightness(1.55); transform: translate(-50%, -50%) scale(1.26) rotate(5deg); }
+    62% { filter: brightness(1.85); transform: translate(-50%, -50%) scale(1.3) rotate(-3deg); }
+    85% { filter: brightness(2.2); transform: translate(-50%, -50%) scale(1.34) rotate(2deg); }
+  }
+  .pack-rip-actor.is-shaking { animation: packRipShake 0.36s ease-out forwards; }
+  @keyframes packRipFlash {
+    0% { opacity: 0.96; transform: translate(-50%, -50%) scale(0.35); }
+    100% { opacity: 0; transform: translate(-50%, -50%) scale(3.1); }
+  }
+  .pack-rip-flash {
+    position: absolute;
+    width: 96px;
+    height: 96px;
+    border-radius: 50%;
+    pointer-events: none;
+    z-index: 14;
+    background: radial-gradient(circle, rgba(255,232,145,0.92), rgba(245,200,76,0) 70%);
+    animation: packRipFlash 0.42s ease-out forwards;
+  }
+  .pack-rip-flash.part { background: radial-gradient(circle, rgba(168,240,255,0.92), rgba(103,201,240,0) 70%); }
+  .pack-rip-flash.potion { background: radial-gradient(circle, rgba(182,248,182,0.92), rgba(124,212,124,0) 70%); }
+  @keyframes packCardFanIn {
+    0% { opacity: 0; transform: translateX(var(--fan-dx, 0px)) scale(0.5); }
+    65% { opacity: 1; transform: translateX(0) scale(1.07); }
+    100% { opacity: 1; transform: translateX(0) scale(1); }
+  }
+  .pack-card-enter { animation: packCardFanIn 0.34s cubic-bezier(0.22, 1.28, 0.36, 1) both; }
+
+  /* FB-090: Upward Use Drop Zone framing Row 3 (#rowCards) ONLY so Rows 1-2 stay clear! */
+  .dock-cards-wrap {
+    position: relative;
+  }
+  .dock-use-zone {
+    position: absolute;
+    inset: -2px;
+    border-radius: 9px;
+    border: 1.5px dashed var(--guide-use);
+    background: color-mix(in srgb, var(--guide-use) 8%, transparent);
+    box-shadow: 0 0 14px color-mix(in srgb, var(--guide-use) 38%, transparent), inset 0 0 16px color-mix(in srgb, var(--guide-use) 14%, transparent);
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.14s ease, border-color 0.14s ease, background 0.14s ease, box-shadow 0.14s ease;
+    z-index: 12;
+  }
+  .dock-use-zone.is-hot { opacity: 1; }
+  .dock-use-zone.is-hover {
+    opacity: 1;
+    border-style: solid;
+    border-color: #e6fff0;
+    background: color-mix(in srgb, var(--guide-use) 18%, transparent);
+    box-shadow: 0 0 20px color-mix(in srgb, var(--guide-use) 68%, transparent), inset 0 0 22px color-mix(in srgb, var(--guide-use) 24%, transparent);
+  }
+  .dock-use-zone.is-denied {
+    opacity: 1;
+    border-color: var(--guide-sell);
+    background: color-mix(in srgb, var(--guide-sell) 10%, transparent);
+    box-shadow: 0 0 14px color-mix(in srgb, var(--guide-sell) 42%, transparent);
+  }
+  .dock-use-pill {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    background: rgba(12, 30, 20, 0.92);
+    border: 1.5px solid var(--guide-use);
+    color: #dcffe8;
+    font-size: 12px;
+    font-weight: 900;
+    padding: 5px 14px;
+    border-radius: 999px;
+    white-space: nowrap;
+    box-shadow: 0 4px 16px rgba(0,0,0,0.65);
+  }
+  .dock-use-zone.is-denied .dock-use-pill {
+    border-color: var(--guide-sell);
+    color: #ffd0d8;
+    background: rgba(42, 14, 18, 0.92);
+  }
+
+  /* FB-082: Wuxing potion drag hint breathing glow */
+  @keyframes potionHintBreath {
+    0%, 100% {
+      border-bottom-color: var(--bar-base, #d4a454);
+      box-shadow: inset 0 -2px 0 0 transparent, 0 1px 0 0 transparent;
+    }
+    50% {
+      border-bottom-color: var(--bar-glow, #fff3c4);
+      box-shadow: inset 0 -5px 8px -2px var(--bar-glow, #fff3c4), 0 2px 8px -1px var(--bar-glow, #fff3c4);
+    }
+  }
+  .el-counter.potion-drag-hint { animation: potionHintBreath 1.15s ease-in-out infinite; }
+
+  /* FB-086: Continuous spin for Rewind-Gear silhouette on boardSvg */
+  @keyframes sandboxGearSpin {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+  }
+  .sb-gear-spin {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: sandboxGearSpin 1.8s linear infinite;
+  }
+  .sb-gear-spin.paused {
+    animation-play-state: paused;
+  }
+
+  /* FB-085 / FB-086: Interactive pin arc & thick-ring gear tuning lab */
+  .pin-lab-box {
+    background: #14161c;
+    border: 1px solid #2c3140;
+    border-radius: 8px;
+    padding: 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+  }
+  .pin-zoom-box {
+    background: radial-gradient(circle at 50% 45%, #2a2118 0%, #17120e 100%);
+    border: 1px solid #3c3124;
+    border-radius: 6px;
+    padding: 3px 2px 1px;
+  }
+  .pin-slider-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px 10px;
+  }
+  .pin-slider-item {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .pin-slider-head {
+    display: flex;
+    justify-content: space-between;
+    font-size: 11px;
+    color: #cfd3de;
+  }
+  .pin-slider-item input[type="range"] {
+    height: 14px;
+    margin: 0;
+  }
+  .pin-metrics-bar {
+    font-size: 10.5px;
+    color: var(--muted);
+    background: #101218;
+    border: 1px solid #252a38;
+    border-radius: 5px;
+    padding: 4px 7px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 10px;
+    font-variant-numeric: tabular-nums;
+  }
+  .pin-metrics-bar .warn {
+    color: #ff8090;
+    font-weight: 700;
+  }
+
+  /* FB-087: Compact 4-color swatch editor inside right panel */
+  .color-swatch-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 5px;
+    margin-top: 4px;
+  }
+  .color-swatch-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    font-size: 10px;
+    color: var(--muted);
+  }
+  .color-swatch-item input[type="color"] {
+    width: 100%;
+    height: 22px;
+    border: 1px solid #3a4050;
+    border-radius: 5px;
+    background: transparent;
+    padding: 0;
+    cursor: pointer;
+  }
 </style>
 </head>
 <body>
@@ -3125,6 +3489,7 @@
             <div class="buy-upper" id="buyUpper">
               <!-- A Page Upper: Minimal 2x4 Shop Shelf (4 Singles + 3 Compact Packs + 1 Vertical Refresh Button) -->
               <div class="buy-pane active shop-pane-clean" id="buyShopPane">
+                <div class="pane-hdr"><span>商店</span></div>
                 <div class="shop-grid-4" id="shopOffersGrid"></div>
                 <div class="shop-row2-grid" id="shopRow2Grid"></div>
               </div>
@@ -3133,11 +3498,15 @@
               <div class="pack-open-overlay" id="buyPackOverlay">
                 <div class="pack-open-title" id="packOpenTitle">煉金卡包</div>
                 <div class="pack-open-cards" id="packOpenCards"></div>
-                <button class="mini-cost-btn" id="btnSkipPack" type="button">跳過</button>
+                <button class="pack-skip-btn" id="btnSkipPack" type="button" title="跳過開包" aria-label="跳過開包"></button>
               </div>
 
               <!-- B Page Upper: Unlimited Scrolling Backpack (Matches Gameplay Read-Only Backpack!) -->
               <div class="buy-pane" id="buyBackpackPane">
+                <div class="pane-hdr">
+                  <span>背包<span class="hdr-count" id="buyBpHdrCount"></span></span>
+                  <button class="hdr-sort-btn" id="btnBuyBpSort" type="button" title="切換背包排序"></button>
+                </div>
                 <div class="bp-grid" id="buyBpGrid"></div>
               </div>
             </div>
@@ -3149,7 +3518,7 @@
 
               <!-- B Page Lower: Interactive Card Alchemy Bench -->
               <div class="buy-pane" id="buyAlchemyPane">
-                <div class="alchemy-hdr">
+                <div class="pane-hdr alchemy-hdr">
                   <span id="alchemyHdrTitle">卡牌鍊成</span>
                   <button class="recipe-ico-btn" id="btnRecipeBook" type="button" title="鍊成配方">
                     <span class="ui-svg-ico" data-ui-ico="book"></span>
@@ -3184,17 +3553,22 @@
                 <span class="bp-count-pill" id="buyTabBpCount">8</span>
               </button>
 
-              <!-- Dynamic Context Drop Zones (Replaces Bottom Bar while Dragging in B Page / Slots!) -->
+              <!-- Dynamic Context Drop Zone (FB-090: Unified Full-Width Crimson Sell on Bottom Bar) -->
               <div class="drag-action-zones" id="dragActionZones">
-                <div class="drag-zone zone-use" id="dropZoneUse"></div>
                 <div class="drag-zone zone-sell" id="dropZoneSell"></div>
               </div>
             </div>
           </div>
 
-          <!-- Gameplay Phase: Read-Only Backpack View (Identical 4-Col Grid + Bottom Return Button ONLY!) -->
+          <!-- Gameplay Phase: Framed Read-Only Backpack View (FB-091 aligned with .buy-upper!) -->
           <div class="backpack-view" id="backpackView">
-            <div class="bp-grid" id="playBpGrid"></div>
+            <div class="play-bp-box">
+              <div class="pane-hdr">
+                <span>背包<span class="hdr-count" id="playBpHdrCount"></span></span>
+                <button class="hdr-sort-btn" id="btnPlayBpSort" type="button" title="切換背包排序"></button>
+              </div>
+              <div class="bp-grid" id="playBpGrid"></div>
+            </div>
             <div style="display:flex;justify-content:center;flex:0 0 46px;">
               <button class="shop-act-btn primary" id="btnCloseBackpack" type="button" style="width:100%;"><span class="ui-svg-ico sm" data-ui-ico="down"></span><span>返回檯面</span></button>
             </div>
@@ -3238,8 +3612,11 @@
             </div>
           </div>
 
-          <!-- Row 3: Slot Cards (Primary reading area! 10:11 ratio) -->
-          <div class="dock-row-cards" id="rowCards"></div>
+          <!-- Row 3: Slot Cards (Primary reading area! 10:11 ratio; FB-090 Use drop zone wraps Row 3 ONLY) -->
+          <div class="dock-cards-wrap" id="dockCardsWrap">
+            <div class="dock-row-cards" id="rowCards"></div>
+            <div class="dock-use-zone" id="dockUseZone"><span class="dock-use-pill" id="dockUsePill"></span></div>
+          </div><!-- /.dock-cards-wrap -->
 
           <!-- Row 4: 3-Currency Inline SVG Wallet Strip (Follows Dock in Gameplay; Pinned Bottom in Buy Phase!) -->
           <div class="dock-row-wallet" id="rowWallet">
@@ -3301,6 +3678,108 @@
   </div>
 
   <div class="ctrl-scroll">
+    <!-- v0.1.5.6 Interactive Sandbox Lab (FB-085 / FB-086 / FB-087 / FB-089) -->
+    <div class="ctrl-group">
+      <div class="ctrl-group-title">
+        <span>v0.1.5.6 樣式與互動測試</span>
+        <span style="color:var(--gold);font-weight:700">沙盒挑選</span>
+      </div>
+
+      <div class="slider-head"><span>FB-085 元素釘升級樣式（點擊自動切檯面）</span></div>
+      <div class="seg-row" id="grpElPinStyle">
+        <button class="seg-btn" data-pstyle="A">A・外環光暈</button>
+        <button class="seg-btn" data-pstyle="B">B・內部幾何</button>
+        <button class="seg-btn active" data-pstyle="C">C・下緣弧刻度</button>
+        <button class="seg-btn" data-pstyle="D">D・底座光徽</button>
+      </div>
+      <div class="seg-row" id="grpElPinLv">
+        <button class="seg-btn active" data-plv="mix">混合 Lv.1-3</button>
+        <button class="seg-btn" data-plv="1">Lv.1</button>
+        <button class="seg-btn" data-plv="2">Lv.2</button>
+        <button class="seg-btn" data-plv="3">Lv.3</button>
+      </div>
+
+      <div class="slider-head"><span>FB-086 強化齒輪（逆時發條 8 齒・上緣弧刻度・無文字）</span></div>
+      <div class="seg-row" id="grpGearLv">
+        <button class="seg-btn active" data-glv="mix">混合 Lv.1-3</button>
+        <button class="seg-btn" data-glv="1">Lv.1</button>
+        <button class="seg-btn" data-glv="2">Lv.2</button>
+        <button class="seg-btn" data-glv="3">Lv.3</button>
+      </div>
+      <div class="seg-row">
+        <button class="seg-btn active" id="btnToggleElGearCoexist">元素釘疊裝齒輪</button>
+        <button class="seg-btn" id="btnTestPackAnim">測試加長開包動畫</button>
+      </div>
+      <div class="seg-row">
+        <button class="seg-btn" id="btnToggleGearPause">暫停齒輪旋轉</button>
+        <button class="seg-btn" id="btnToggleArcLayer">弧在釘下(遮內緣)</button>
+      </div>
+      <div class="pin-lab-box">
+        <div class="pin-zoom-box">
+          <svg id="pinZoomPreview" viewBox="0 0 144 44" style="width:100%;height:auto;display:block;"></svg>
+        </div>
+        <div class="pin-slider-grid">
+          <div class="pin-slider-item">
+            <div class="pin-slider-head"><span>弧半徑</span><span class="slider-val" id="vPinArcR">7.2</span></div>
+            <input type="range" id="sPinArcR" min="4.6" max="10.5" step="0.1" value="7.2" />
+          </div>
+          <div class="pin-slider-item">
+            <div class="pin-slider-head"><span>弧粗細</span><span class="slider-val" id="vPinArcW">1.3</span></div>
+            <input type="range" id="sPinArcW" min="0.8" max="4.0" step="0.1" value="1.3" />
+          </div>
+          <div class="pin-slider-item">
+            <div class="pin-slider-head"><span>單弧角度</span><span class="slider-val" id="vPinArcSpan">36°</span></div>
+            <input type="range" id="sPinArcSpan" min="8" max="48" step="1" value="36" />
+          </div>
+          <div class="pin-slider-item">
+            <div class="pin-slider-head"><span>同半段距</span><span class="slider-val" id="vPinArcPitch">55°</span></div>
+            <input type="range" id="sPinArcPitch" min="24" max="66" step="1" value="55" />
+          </div>
+          <div class="pin-slider-item">
+            <div class="pin-slider-head"><span>齒根半徑</span><span class="slider-val" id="vGearRootR">8.6</span></div>
+            <input type="range" id="sGearRootR" min="6.0" max="12.5" step="0.1" value="8.6" />
+          </div>
+          <div class="pin-slider-item">
+            <div class="pin-slider-head"><span>齒高</span><span class="slider-val" id="vGearToothH">1.5</span></div>
+            <input type="range" id="sGearToothH" min="0.8" max="4.5" step="0.1" value="1.5" />
+          </div>
+          <div class="pin-slider-item">
+            <div class="pin-slider-head"><span>內孔半徑</span><span class="slider-val" id="vGearHoleR">3.0</span></div>
+            <input type="range" id="sGearHoleR" min="2.5" max="7.0" step="0.1" value="3.0" />
+          </div>
+          <div class="pin-slider-item">
+            <div class="pin-slider-head"><span>鏤空亮邊</span><span class="slider-val" id="vCarveRim">0.20</span></div>
+            <input type="range" id="sCarveRim" min="0" max="0.6" step="0.05" value="0.20" />
+          </div>
+        </div>
+        <div class="pin-metrics-bar" id="pinMetricsBar"></div>
+        <div class="seg-row">
+          <button class="seg-btn" id="btnCopyPinParams">複製釘/齒輪參數</button>
+          <button class="seg-btn" id="btnResetPinParams">重設預設</button>
+        </div>
+      </div>
+
+      <div class="slider-head"><span>FB-087 拖曳 4 色指引預覽與調色</span></div>
+      <div class="seg-row" id="grpDragPreview">
+        <button class="seg-btn active" data-dprev="off">關閉</button>
+        <button class="seg-btn" data-dprev="alchemy">鍊成</button>
+        <button class="seg-btn" data-dprev="slot">卡槽</button>
+        <button class="seg-btn" data-dprev="buy">購買</button>
+        <button class="seg-btn" data-dprev="use">使用</button>
+        <button class="seg-btn" data-dprev="sell">賣出</button>
+        <button class="seg-btn" data-dprev="unequip">卸下</button>
+      </div>
+      <div class="color-swatch-grid">
+        <label class="color-swatch-item"><span>鍊成</span><input type="color" id="colAlchemy" value="#4db8ff" /></label>
+        <label class="color-swatch-item"><span>卡槽</span><input type="color" id="colSlot" value="#f5c84c" /></label>
+        <label class="color-swatch-item"><span>買/用</span><input type="color" id="colBuyUse" value="#56d882" /></label>
+        <label class="color-swatch-item"><span>賣出</span><input type="color" id="colSell" value="#ff6b7d" /></label>
+      </div>
+      <div class="seg-row" style="margin-top:4px;">
+        <button class="seg-btn" id="btnResetGuideColors">重置預設 4 色</button>
+      </div>
+    </div>
+
     <!-- Next-Stage Lower-Pane Minimal Layout Proposals (A / B / C) -->
     <div class="ctrl-group">
       <div class="ctrl-group-title">
@@ -3607,8 +4086,67 @@
     pack_card: `<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4.5" y="3.5" width="11.5" height="15" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M8.5 20.5h9a2 2 0 0 0 2-2V7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><polygon points="10.2,8.2 12.2,11 10.2,13.8 8.2,11" fill="currentColor"/></svg>`,
     pack_part: `<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="6.5" width="16" height="13" rx="2.4" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M9 6.5V5a1.8 1.8 0 0 1 1.8-1.8h2.4A1.8 1.8 0 0 1 15 5v1.5" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="13" r="2.8" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>`,
     pack_potion: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 3.5h5M10.5 3.5v4.8L6.2 16a3 3 0 0 0 2.6 4.5h6.4a3 3 0 0 0 2.6-4.5l-4.3-7.7V3.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M7.8 15.2c1.8-1 3.8 1 6.4 0" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>`,
-    book: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 5.5A2.5 2.5 0 0 1 7 3h11.5v16.5H7a2.5 2.5 0 0 0-2.5 2V5.5Z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/><path d="M4.5 19.5A2.5 2.5 0 0 1 7 17h11.5M9 7.5h6M9 11h4.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>`
+    book: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 5.5A2.5 2.5 0 0 1 7 3h11.5v16.5H7a2.5 2.5 0 0 0-2.5 2V5.5Z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/><path d="M4.5 19.5A2.5 2.5 0 0 1 7 17h11.5M9 7.5h6M9 11h4.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>`,
+    sort: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M8 5l-3.2 3.4M8 5l3.2 3.4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M16 19V5M16 19l-3.2-3.4M16 19l3.2-3.4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+    skip: `<svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="4,5 15,12 4,19" fill="currentColor" stroke="none"/><line x1="18.5" y1="5.5" x2="18.5" y2="18.5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>`
   };
+
+  // FB-081 / FB-063: Shared card art renderer aligned with prototype v0.1.5.5+
+  const WUXING_POTION_META = {
+    potion_earth: { color: '#d8a657', path: 'M12 4.4V19.2 M6 11.8H18 M4 19.2H20', group: 0 },
+    potion_metal: { color: '#e8e3d5', path: 'M4.6 11.8L12 4.4L19.4 11.8 M7.6 14.8L12 19.2L16.4 14.8 M5.2 19.2H18.8', group: 1 },
+    potion_water: { color: '#67c9f0', path: 'M12 4.4V19.2 M6 11.8H12 M12 11.8L18 5.8 M12 11.8L6 17.8 M12 11.8L18 17.8', group: 2 },
+    potion_wood:  { color: '#7cd47c', path: 'M12 4.4V19.2 M6 11.8H18 M12 11.8L6 17.8 M12 11.8L18 17.8', group: 3 },
+    potion_fire:  { color: '#ff7c5c', path: 'M12 4.4V11.8 M12 11.8L6 5.8 M12 11.8L18 5.8 M12 11.8L6 17.8 M12 11.8L18 17.8', group: 4 }
+  };
+  const CARD_ORB_MAP = {
+    gold_bullet: 'orb-gold',
+    heavy_lead: 'orb-heavy-lead',
+    forbidden_stone: 'orb-forbidden',
+    part_fire_stone: 'orb-el-fire',
+    part_water_stone: 'orb-el-water',
+    part_air_stone: 'orb-el-air',
+    part_earth_stone: 'orb-el-earth'
+  };
+  const POTION_WUXING_GROUP = {
+    potion_earth: 0,
+    potion_metal: 1,
+    potion_water: 2,
+    potion_wood: 3,
+    potion_fire: 4
+  };
+  const SORT_MODE_LABELS = { kind: '品類', rarity: '稀有度', acquired: '入手' };
+  const RARITY_RANK = { N: 0, R: 1, SR: 2, UR: 3, LR: 4 };
+  const DEFAULT_GUIDE_COLORS = {
+    alchemy: '#4db8ff',
+    slot: '#f5c84c',
+    buy: '#56d882',
+    use: '#56d882',
+    sell: '#ff6b7d'
+  };
+
+  function renderWuxingPotionSvg(color, pathD) {
+    return `<svg viewBox="0 0 36 36" aria-hidden="true">
+      <path d="M14.4 5.4v5.0c-4.5 1.6-7.6 5.9-7.6 10.9a11.2 11.2 0 0 0 22.4 0c0-5.0-3.1-9.3-7.6-10.9V5.4Z" fill="${color}" fill-opacity="0.18"/>
+      <path d="M12.6 5.4h10.8 M14.4 5.4v5.0c-4.5 1.6-7.6 5.9-7.6 10.9a11.2 11.2 0 0 0 22.4 0c0-5.0-3.1-9.3-7.6-10.9V5.4" fill="none" stroke="rgba(244,234,214,0.88)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+      <g transform="translate(8.88 12.6) scale(0.76)">
+        <path d="${pathD}" fill="none" stroke="${color}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+      </g>
+    </svg>`;
+  }
+
+  function renderCardArtHtml(card, size = 'card') {
+    if (!card) return '';
+    const sz = size === 'large' ? 'lg' : 'sm';
+    const orbCls = CARD_ORB_MAP[card.id];
+    if (orbCls) return `<span class="card-art-orb ${orbCls} ${sz}" aria-hidden="true"></span>`;
+    const pot = WUXING_POTION_META[card.id];
+    if (pot) return `<span class="card-art-potion ${sz}" style="--potion-col:${pot.color};" aria-hidden="true">${renderWuxingPotionSvg(pot.color, pot.path)}</span>`;
+    if (card.id === 'reinforced_gear') {
+      return `<span class="card-art-svg art-gear ${sz}" aria-hidden="true"><svg viewBox="0 0 24 24"><path fill="currentColor" fill-rule="evenodd" d="${GEAR_OUTER_D} M12 7.5a4.5 4.5 0 1 0 0 9 4.5 4.5 0 1 0 0-9Z"/><circle cx="12" cy="12" r="2.1" fill="currentColor" opacity="0.65"/></svg></span>`;
+    }
+    return `<span>${card.icon || '🃏'}</span>`;
+  }
 
   const WUXING_META = [
     { key: 'earth', label: '土', color: '#d8a657' },
@@ -3646,6 +4184,19 @@
       if (UI_SVGS[k]) el.innerHTML = UI_SVGS[k];
     });
   }
+
+  const DEFAULT_PIN_TUNE = {
+    arcR: 7.2,
+    arcWidth: 1.3,
+    arcSpanDeg: 36,
+    arcPitchDeg: 55,
+    gearRootR: 8.6,
+    gearToothH: 1.5,
+    gearHoleR: 3.0,
+    carveRimAlpha: 0.20,
+    arcLayer: 'above_pin', // 'above_pin' | 'under_pin'
+    gearSpinPaused: false
+  };
 
   const state = {
     ...DEFAULT_LAYOUT,
@@ -3710,7 +4261,15 @@
     pendingPart: null,       // { name, returnTab: 'shop'|'backpack' } — non-cancellable pin targeting!
     alchemyInputs: [null, null], // Interactive alchemy material sockets (Slot A, Slot B)
     alchemyOutput: null,         // Output socket (Slot C — take-only, NEVER accepts drops!)
-    stageLayout: 'C'             // Lower A Next-Stage minimal layout proposal: A | B | C
+    stageLayout: 'C',            // Lower A Next-Stage minimal layout proposal: A | B | C
+    bpSortMode: 'kind',          // 'kind' | 'rarity' | 'acquired'
+    elPinStyle: 'C',             // FB-085: C (bottom arcs) confirmed default
+    elPinLv: 'mix',              // FB-085: mix | 1 | 2 | 3
+    gearLv: 'mix',               // FB-086: mix | 1 | 2 | 3
+    elGearCoexist: true,         // FB-085/086 coexistence preview ON by default
+    pinTune: { ...DEFAULT_PIN_TUNE },
+    dragPreview: 'off',          // FB-087: off | alchemy | slot | buy | use | sell | unequip
+    guideColors: { ...DEFAULT_GUIDE_COLORS }
   };
 
   function isBuyPhase() { return state.macroMode === 'buy'; }
@@ -4348,7 +4907,28 @@
   }
   function sortedBackpack() {
     const order = { card: 0, part: 1, potion: 2 };
-    return [...state.backpack].sort((a, b) => (order[a.kind] ?? 9) - (order[b.kind] ?? 9));
+    const list = [...state.backpack];
+    if (state.bpSortMode === 'rarity') {
+      return list.sort((a, b) => (RARITY_RANK[b.rarity] ?? 0) - (RARITY_RANK[a.rarity] ?? 0) || (order[a.kind] ?? 9) - (order[b.kind] ?? 9));
+    }
+    if (state.bpSortMode === 'acquired') {
+      return list.reverse();
+    }
+    return list.sort((a, b) => (order[a.kind] ?? 9) - (order[b.kind] ?? 9));
+  }
+
+  function syncSortButtons() {
+    const lbl = SORT_MODE_LABELS[state.bpSortMode] || '品類';
+    const html = `${UI_SVGS.sort}<span>${lbl}</span>`;
+    ['btnBuyBpSort', 'btnPlayBpSort'].forEach(id => {
+      const b = $(id);
+      if (b) b.innerHTML = html;
+    });
+    const cnt = state.backpack.length ? ` (${state.backpack.length})` : '';
+    ['buyBpHdrCount', 'playBpHdrCount'].forEach(id => {
+      const s = $(id);
+      if (s) s.textContent = cnt;
+    });
   }
 
   function syncWallets() {
@@ -4373,17 +4953,13 @@
     }
   }
 
-  function buildCardFaceHtml(c, { showPrice = false, showTag = true } = {}) {
-    const dotCls = c.kind === 'card'
-      ? (c.cat === 'array' ? 'array' : '')
-      : (c.kind === 'part' ? 'part' : 'potion');
-    const tagHtml = showTag && c.kind === 'part'
-      ? `<span class="shop-tag${c.duration === 'temporary' ? ' temp' : ''}">${c.duration === 'temporary' ? '臨時' : '永久'}</span>`
+  function buildCardFaceHtml(c) {
+    const scaleTag = c.id === 'element_array'
+      ? `<span class="sc-scale-badge">+0.00</span>`
       : '';
     return `
-      <span class="sc-cat-dot ${dotCls}"></span>
-      ${tagHtml}
-      <span class="shop-ico">${c.icon}</span>
+      ${scaleTag}
+      <span class="shop-ico">${renderCardArtHtml(c, 'card')}</span>
       <span class="shop-name">${c.name}</span>
     `;
   }
@@ -4443,6 +5019,58 @@
     return applyConsumableImmediate(offer, 'shop');
   }
 
+  function playPackOpenAnim(pk) {
+    const buyUpper = $('buyUpper');
+    const overlay = $('buyPackOverlay');
+    if (!buyUpper || !overlay || !pk) return;
+    buyUpper.querySelectorAll('.pack-rip-actor, .pack-rip-flash').forEach(n => n.remove());
+    overlay.classList.add('is-pack-ripping');
+
+    const upW = buyUpper.offsetWidth || 354;
+    const upH = buyUpper.offsetHeight || 320;
+    const cx = upW / 2;
+    const cy = upH / 2;
+    const kindCls = pk.kind === 'part' ? 'part' : pk.kind === 'potion' ? 'potion' : 'card';
+    const actor = document.createElement('div');
+    actor.className = `pack-rip-actor ${kindCls}`;
+    actor.innerHTML = `<span class="pack-svg-ico ${kindCls === 'card' ? '' : kindCls}">${UI_SVGS[pk.key] || UI_SVGS.pack_card}</span><span class="shop-name">${pk.name}</span>`;
+    actor.style.left = `${cx.toFixed(1)}px`;
+    actor.style.top = `${(cy + 40).toFixed(1)}px`;
+    actor.style.transform = 'translate(-50%, -50%) scale(0.92)';
+    buyUpper.appendChild(actor);
+
+    requestAnimationFrame(() => {
+      actor.style.transition = 'top 280ms cubic-bezier(0.22, 1, 0.36, 1), transform 280ms cubic-bezier(0.22, 1, 0.36, 1)';
+      actor.style.top = `${cy.toFixed(1)}px`;
+      actor.style.transform = 'translate(-50%, -50%) scale(1.18)';
+    });
+
+    setTimeout(() => {
+      if (!actor.isConnected) return;
+      actor.style.transition = 'none';
+      actor.classList.add('is-shaking');
+      const flash = document.createElement('div');
+      flash.className = `pack-rip-flash ${kindCls}`;
+      flash.style.left = `${cx.toFixed(1)}px`;
+      flash.style.top = `${cy.toFixed(1)}px`;
+      buyUpper.appendChild(flash);
+
+      setTimeout(() => {
+        actor.remove();
+        flash.remove();
+        overlay.classList.remove('is-pack-ripping');
+        const fanOffsets = [-28, 0, 28];
+        $('packOpenCards')?.querySelectorAll('.shop-card').forEach((cardEl, i) => {
+          cardEl.classList.remove('pack-card-enter');
+          cardEl.style.setProperty('--fan-dx', `${fanOffsets[i] ?? 0}px`);
+          cardEl.style.animationDelay = `${i * 90}ms`;
+          void cardEl.offsetWidth;
+          cardEl.classList.add('pack-card-enter');
+        });
+      }, 360);
+    }, 280);
+  }
+
   function buyAndOpenPack(packIdx) {
     const pk = state.shopPacks[packIdx];
     if (!pk || pk.sold) return false;
@@ -4450,8 +5078,9 @@
     state.gold -= pk.price;
     pk.sold = true;
     const ids = pickRandomIds(WAVE1_IDS[pk.kind], 3);
-    state.openPack = { packName: pk.name, packKind: pk.kind, cards: ids.map(id => makeCardInst(id)) };
+    state.openPack = { packName: pk.name, packKind: pk.kind, key: pk.key, cards: ids.map(id => makeCardInst(id)) };
     syncUI();
+    playPackOpenAnim(pk);
     toast(`開啟「${pk.name}」（-${pk.price} 金幣）`);
     return true;
   }
@@ -4882,7 +5511,7 @@
     openInspectCard({
       rarity: c.rarity,
       badge: cardBadgeText(c),
-      art: c.icon,
+      art: renderCardArtHtml(c, 'large'),
       title: c.name,
       sub: c.stat,
       desc: c.desc,
@@ -4905,12 +5534,53 @@
     $('btnToggleBuyTab').classList.remove('buy-drop-hot', 'buy-drop-hover', 'buy-drop-denied');
     resetPreviewBtnVisual();
     $('buyUpper').classList.remove('drop-hot', 'drop-hover');
-    $('dropZoneUse').classList.remove('drop-hover', 'hidden');
     $('dropZoneSell').classList.remove('drop-hover');
+    $('dockUseZone')?.classList.remove('is-hot', 'is-hover', 'is-denied');
+    document.querySelectorAll('#rowElementsInner .el-counter.potion-drag-hint').forEach(el => el.classList.remove('potion-drag-hint'));
     document.querySelectorAll('.slot-card').forEach(s => s.classList.remove('drop-hot', 'drop-hover', 'is-dragging'));
     document.querySelectorAll('.alchemy-sock').forEach(s => s.classList.remove('drop-hot', 'drop-hover'));
     document.querySelectorAll('.shop-card, .pack-card').forEach(s => s.classList.remove('is-dragging'));
     syncBuyTabButton();
+  }
+
+  function applyGuideColors() {
+    const r = document.documentElement.style;
+    r.setProperty('--guide-alchemy', state.guideColors.alchemy);
+    r.setProperty('--guide-slot', state.guideColors.slot);
+    r.setProperty('--guide-buy', state.guideColors.buy);
+    r.setProperty('--guide-use', state.guideColors.use);
+    r.setProperty('--guide-sell', state.guideColors.sell);
+  }
+
+  function applyDragPreview() {
+    clearDragVisuals();
+    const m = state.dragPreview;
+    if (m === 'off') return;
+    if (m === 'alchemy') {
+      $('alchemySlot0')?.classList.add('drop-hot');
+      $('alchemySlot1')?.classList.add('drop-hover');
+    } else if (m === 'slot') {
+      document.querySelectorAll('#rowCards .slot-card').forEach((s, i) => {
+        s.classList.add(i === 1 ? 'drop-hover' : 'drop-hot');
+      });
+    } else if (m === 'buy') {
+      const btn = $('btnToggleBuyTab');
+      btn.classList.add('buy-drop-hot');
+      $('buyTabBtnIco').innerHTML = UI_SVGS.backpack;
+      $('buyTabBtnLbl').textContent = '購買 -8';
+      $('buyTabBpCount').style.display = 'none';
+    } else if (m === 'use') {
+      const dz = $('dockUseZone');
+      dz?.classList.add('is-hot');
+      if ($('dockUsePill')) $('dockUsePill').textContent = '購買並使用 -4';
+      document.querySelector('#rowElementsInner .el-counter[data-g="4"]')?.classList.add('potion-drag-hint');
+    } else if (m === 'sell') {
+      $('buyBottomBar').classList.add('drag-actions-mode');
+      $('dropZoneSell').innerHTML = `<span class="ui-svg-ico sm">${SVG_COIN}</span><span>賣出 (+6)</span>`;
+      $('dropZoneSell').classList.add('drop-hover');
+    } else if (m === 'unequip') {
+      $('buyUpper').classList.add('drop-hot');
+    }
   }
 
   function pointInEl(x, y, el) {
@@ -4936,7 +5606,13 @@
       ghost.style.top = y + 'px';
       ghost.classList.add('show');
 
-      // Activate context-appropriate drop zones!
+      // FB-082: highlight matching Wuxing counter slot bottom bar when dragging a Wuxing potion
+      if (!meta.isPack && meta.card && Object.prototype.hasOwnProperty.call(POTION_WUXING_GROUP, meta.card.id)) {
+        const g = POTION_WUXING_GROUP[meta.card.id];
+        document.querySelector(`#rowElementsInner .el-counter[data-g="${g}"]`)?.classList.add('potion-drag-hint');
+      }
+
+      // Activate context-appropriate drop zones (FB-087 5-color guide + FB-090 upward use / unified bottom sell)!
       if (meta.source === 'shop_offer' || meta.source === 'shop_pack') {
         const price = meta.isPack ? meta.pack.price : meta.card.price;
         const ok = state.gold >= price;
@@ -4949,21 +5625,18 @@
         if (meta.source === 'shop_offer' && meta.card.kind === 'card' && ok) {
           document.querySelectorAll('#rowCards .slot-card.is-empty').forEach(s => s.classList.add('drop-hot'));
         }
-        // Shop single Part/Potion -> ALSO allow dragging to bottom-left 檯面 to Buy & Use immediately!
+        // FB-090: Shop single Part/Potion -> drag UP to Rows 1-3 (#dockUpperZone) to Buy & Use!
         if (meta.source === 'shop_offer' && (meta.card.kind === 'part' || meta.card.kind === 'potion')) {
-          const pBtn = $('btnPreviewBoard');
-          pBtn.classList.add(ok ? 'use-drop-hot' : 'buy-drop-denied');
-          $('previewBtnIco').innerHTML = ok ? UI_SVGS.bolt : UI_SVGS.cross;
-          $('previewBtnLbl').textContent = ok ? `買並用 -${price}` : '金幣不足';
+          const dz = $('dockUseZone');
+          dz?.classList.add(ok ? 'is-hot' : 'is-denied');
+          if ($('dockUsePill')) $('dockUsePill').textContent = ok ? `購買並使用 -${price}` : '金幣不足';
         }
       } else if (meta.source === 'pack_choice') {
         const pKind = state.openPack?.packKind || meta.card.kind;
         if (pKind === 'part' || pKind === 'potion') {
-          // Part/Potion pack choice: MUST use immediately via bottom-left 檯面!
-          const pBtn = $('btnPreviewBoard');
-          pBtn.classList.add('use-drop-hot');
-          $('previewBtnIco').innerHTML = UI_SVGS.bolt;
-          $('previewBtnLbl').textContent = pKind === 'part' ? '選釘使用' : '立即使用';
+          const dz = $('dockUseZone');
+          dz?.classList.add('is-hot');
+          if ($('dockUsePill')) $('dockUsePill').textContent = pKind === 'part' ? '選釘使用' : '立即使用';
         } else {
           const btn = $('btnToggleBuyTab');
           btn.classList.add('buy-drop-hot');
@@ -4978,10 +5651,9 @@
         $('buyBottomBar').classList.add('drag-actions-mode');
         $('dropZoneSell').innerHTML = `<span class="ui-svg-ico sm">${SVG_COIN}</span><span>賣出 (+${sellVal})</span>`;
         if (meta.source !== 'equipped_slot' && (c.kind === 'part' || c.kind === 'potion')) {
-          $('dropZoneUse').classList.remove('hidden');
-          $('dropZoneUse').innerHTML = `<span class="ui-svg-ico sm">${UI_SVGS.bolt}</span><span>${c.kind === 'part' ? '選釘' : '使用'}</span>`;
-        } else {
-          $('dropZoneUse').classList.add('hidden');
+          const dz = $('dockUseZone');
+          dz?.classList.add('is-hot');
+          if ($('dockUsePill')) $('dockUsePill').textContent = c.kind === 'part' ? '選釘使用' : '立即使用';
         }
         if (c.kind === 'card') {
           document.querySelectorAll('#rowCards .slot-card').forEach(s => {
@@ -4989,11 +5661,9 @@
             s.classList.add('drop-hot');
           });
         }
-        // Highlight Backpack area when dragging from Equipped Slots or Alchemy Bench!
         if (meta.source !== 'buy_backpack' && isBuyPhase() && state.buyTab === 'backpack') {
           $('buyUpper').classList.add('drop-hot');
         }
-        // Highlight Alchemy Input Slots 0 & 1 (NEVER Output Slot C — take-only!)
         if (isBuyPhase() && state.buyTab === 'backpack' && meta.source !== 'alchemy_output') {
           [0, 1].forEach(idx => {
             if (meta.source === 'alchemy_input' && meta.alchIdx === idx) return;
@@ -5008,10 +5678,9 @@
       $('dragGhost').style.top = y + 'px';
 
       $('btnToggleBuyTab').classList.remove('buy-drop-hover');
-      $('btnPreviewBoard').classList.remove('use-drop-hover');
-      $('dropZoneUse').classList.remove('drop-hover');
       $('dropZoneSell').classList.remove('drop-hover');
       $('buyUpper').classList.remove('drop-hover');
+      $('dockUseZone')?.classList.remove('is-hover');
       document.querySelectorAll('#rowCards .slot-card').forEach(s => s.classList.remove('drop-hover'));
       document.querySelectorAll('.alchemy-sock').forEach(s => s.classList.remove('drop-hover'));
 
@@ -5019,17 +5688,17 @@
         if ($('btnToggleBuyTab').classList.contains('buy-drop-hot') && pointInEl(x, y, $('btnToggleBuyTab'))) {
           $('btnToggleBuyTab').classList.add('buy-drop-hover');
         }
-        if ($('btnPreviewBoard').classList.contains('use-drop-hot') && pointInEl(x, y, $('btnPreviewBoard'))) {
-          $('btnPreviewBoard').classList.add('use-drop-hover');
+        if ($('dockUseZone')?.classList.contains('is-hot') && pointInEl(x, y, $('dockCardsWrap'))) {
+          $('dockUseZone').classList.add('is-hover');
         }
         document.querySelectorAll('#rowCards .slot-card.drop-hot').forEach(s => {
           if (pointInEl(x, y, s)) s.classList.add('drop-hover');
         });
       } else if (meta.source === 'buy_backpack' || meta.source === 'equipped_slot' || meta.source === 'alchemy_input' || meta.source === 'alchemy_output') {
-        if (!$('dropZoneUse').classList.contains('hidden') && pointInEl(x, y, $('dropZoneUse'))) {
-          $('dropZoneUse').classList.add('drop-hover');
-        } else if (pointInEl(x, y, $('dropZoneSell'))) {
+        if (pointInEl(x, y, $('dropZoneSell'))) {
           $('dropZoneSell').classList.add('drop-hover');
+        } else if ($('dockUseZone')?.classList.contains('is-hot') && pointInEl(x, y, $('dockCardsWrap'))) {
+          $('dockUseZone').classList.add('is-hover');
         } else {
           let hitAlch = false;
           document.querySelectorAll('.alchemy-sock.drop-hot').forEach(s => {
@@ -5082,8 +5751,7 @@
       const hoveredSlot = document.querySelector('#rowCards .slot-card.drop-hover');
       const hoveredAlch = document.querySelector('.alchemy-sock.drop-hover');
       const overBuyBtn = $('btnToggleBuyTab').classList.contains('buy-drop-hover');
-      const overPreviewUse = $('btnPreviewBoard').classList.contains('use-drop-hover');
-      const overUse = $('dropZoneUse').classList.contains('drop-hover');
+      const overUpperUse = $('dockUseZone')?.classList.contains('is-hover');
       const overSell = $('dropZoneSell').classList.contains('drop-hover');
       const overBackpackArea = $('buyUpper').classList.contains('drop-hover');
       clearDragVisuals();
@@ -5091,15 +5759,15 @@
 
       if (meta.source === 'shop_offer') {
         if (overBuyBtn) buyOfferToBackpack(meta.offerIdx);
-        else if (overPreviewUse) buyOfferAndUse(meta.offerIdx);
+        else if (overUpperUse) buyOfferAndUse(meta.offerIdx);
         else if (hoveredSlot) buyOfferToSlot(meta.offerIdx, Number(hoveredSlot.dataset.slotIdx));
       } else if (meta.source === 'shop_pack') {
         if (overBuyBtn) buyAndOpenPack(meta.packIdx);
       } else if (meta.source === 'pack_choice') {
-        if (overPreviewUse || overBuyBtn) claimPackCard(meta.choiceIdx);
+        if (overUpperUse || overBuyBtn) claimPackCard(meta.choiceIdx);
         else if (hoveredSlot) claimPackCard(meta.choiceIdx, Number(hoveredSlot.dataset.slotIdx));
       } else if (meta.source === 'buy_backpack') {
-        if (overUse) useBackpackCard(meta.card.uid);
+        if (overUpperUse) useBackpackCard(meta.card.uid);
         else if (overSell) sellFromBackpack(meta.card.uid);
         else if (hoveredAlch) moveToAlchemyInput('buy_backpack', meta.card.uid, Number(hoveredAlch.dataset.alchIdx));
         else if (hoveredSlot) equipFromBackpack(meta.card.uid, Number(hoveredSlot.dataset.slotIdx));
@@ -5109,13 +5777,13 @@
         else if (overBackpackArea) unequipSlot(meta.slotIdx);
         else if (hoveredSlot) swapSlots(meta.slotIdx, Number(hoveredSlot.dataset.slotIdx));
       } else if (meta.source === 'alchemy_input') {
-        if (overUse) useFromAlchemy('alchemy_input', meta.alchIdx);
+        if (overUpperUse) useFromAlchemy('alchemy_input', meta.alchIdx);
         else if (overSell) sellFromAlchemy('alchemy_input', meta.alchIdx);
         else if (hoveredAlch) moveToAlchemyInput('alchemy_input', meta.alchIdx, Number(hoveredAlch.dataset.alchIdx));
         else if (overBackpackArea) moveFromAlchemyInputToBackpack(meta.alchIdx);
         else if (hoveredSlot) moveFromAlchemyInputToSlot(meta.alchIdx, Number(hoveredSlot.dataset.slotIdx));
       } else if (meta.source === 'alchemy_output') {
-        if (overUse) useFromAlchemy('alchemy_output', 0);
+        if (overUpperUse) useFromAlchemy('alchemy_output', 0);
         else if (overSell) sellFromAlchemy('alchemy_output', 0);
         else if (overBackpackArea) claimAlchemyOutputToBackpack();
         else if (hoveredSlot) claimAlchemyOutputToSlot(Number(hoveredSlot.dataset.slotIdx));
@@ -5241,7 +5909,6 @@
     const rfCostBar = document.createElement('span');
     rfCostBar.className = 'price-pill is-stone' + (state.sageStone < rCost ? ' unaffordable' : '');
     rfCostBar.innerHTML = `<span class="ico-sage-gem">${SVG_SAGE_GEM}</span><span>${rCost}</span>`;
-    rfCostBar.onclick = () => rerollShop();
 
     rfWrap.appendChild(rfBtn);
     rfWrap.appendChild(rfCostBar);
@@ -5278,26 +5945,27 @@
     const hCost = hazardRerollCost();
     const cantAffordHz = state.sageStone < hCost;
     const stagePane = $('buyStagePane');
+    const stageHdrHtml = `<div class="pane-hdr"><span>關卡資訊</span></div>`;
 
     if (state.stageLayout === 'A') {
-      // Proposal A: 3-Segment Minimal Showcase
       const orbCls = isBoss ? 'is-boss' : isMid ? 'is-mid' : 'is-calm';
       const orbInner = isCalm ? `<span class="ui-svg-ico lg">${UI_SVGS.calm}</span>` : s.icon;
       stagePane.innerHTML = `
-        <div class="stg-a-wrap">
-          <div style="display:flex;align-items:center;justify-content:space-between;">
-            <span class="stg-c-code">${titleTxt}${armorTag}</span>
+        ${stageHdrHtml}
+        <div class="stg-a-wrap" style="flex:1;justify-content:center;gap:6px;">
+          <div style="display:flex;align-items:center;justify-content:space-between;padding:0 2px;">
+            <span class="stg-c-code" style="color:${isBoss ? '#ff8e9e' : '#ffe599'};">${titleTxt}${armorTag}</span>
             ${rewardHtml}
           </div>
           <div class="stg-a-body">
-            <div class="stg-a-orb ${orbCls}" id="buyStageInspectHit">${orbInner}</div>
+            <div class="stg-a-orb ${orbCls}" id="buyStageInspectHit" style="width:46px;height:46px;font-size:20px;">${orbInner}</div>
             <div class="stg-a-mid${isCalm ? ' is-calm' : ''}" id="buyStageMidHit">
-              <div class="stg-target-big">${targetIco}<span>${s.target}</span></div>
+              <div class="stg-target-big" style="font-size:19px;">${targetIco}<span>${s.target}</span></div>
               ${!isCalm ? `<span class="stg-hz-name">${s.mod}</span>` : ''}
             </div>
             ${!isCalm ? `
               <div class="shop-offer-wrap">
-                <button class="refresh-vert-btn${cantAffordHz ? ' unaffordable' : ''}" id="btnRerollHazard" type="button" style="height:56px;" title="刷新干擾"><span class="rf-ico" style="width:24px;height:24px;">${UI_SVGS.refresh}</span></button>
+                <button class="refresh-vert-btn${cantAffordHz ? ' unaffordable' : ''}" id="btnRerollHazard" type="button" style="height:44px;flex:0 0 44px;" title="刷新干擾"><span class="rf-ico" style="width:20px;height:20px;">${UI_SVGS.refresh}</span></button>
                 <span class="price-pill is-stone${cantAffordHz ? ' unaffordable' : ''}" id="btnRerollHazardCost"><span class="ico-sage-gem">${SVG_SAGE_GEM}</span><span>${hCost}</span></span>
               </div>
             ` : ''}
@@ -5305,20 +5973,20 @@
         </div>
       `;
     } else if (state.stageLayout === 'B') {
-      // Proposal B: Top HUD-Mirror Strip + Bottom Dedicated Hazard Capsule Row
       const dotCls = isBoss ? 'is-boss' : isMid ? 'is-mid' : '';
       stagePane.innerHTML = `
-        <div class="stg-b-wrap">
-          <div class="stg-b-hud${isBoss ? ' is-boss' : ''}">
+        ${stageHdrHtml}
+        <div class="stg-b-wrap" style="flex:1;justify-content:center;gap:6px;">
+          <div class="stg-b-hud${isBoss ? ' is-boss' : ''}" style="padding:5px 10px;">
             <div class="stg-b-left"><span class="stg-b-dot ${dotCls}"></span><span>${titleTxt}</span>${armorTag}</div>
-            <div class="stg-target-big" style="font-size:18px;">${targetIco}<span>${s.target}</span></div>
+            <div class="stg-target-big" style="font-size:17px;">${targetIco}<span>${s.target}</span></div>
             ${rewardHtml}
           </div>
           ${!isCalm ? `
-            <div class="stg-b-mod${isBoss ? ' is-boss' : ''}" id="buyStageInspectHit">
+            <div class="stg-b-mod${isBoss ? ' is-boss' : ''}" id="buyStageInspectHit" style="padding:6px 10px;">
               <div class="stg-b-mod-left">
                 <div class="stg-b-mod-ico">${s.icon}</div>
-                <span class="stg-hz-name" style="font-size:13.5px;">${s.mod}</span>
+                <span class="stg-hz-name" style="font-size:12.5px;">${s.mod}</span>
               </div>
               <button class="stg-b-rf-btn${cantAffordHz ? ' unaffordable' : ''}" id="btnRerollHazard" type="button" title="刷新干擾">
                 <span class="ui-svg-ico">${UI_SVGS.refresh}</span>
@@ -5327,36 +5995,36 @@
               </button>
             </div>
           ` : `
-            <div class="stg-b-mod is-calm">
+            <div class="stg-b-mod is-calm" style="padding:6px 10px;">
               <span class="ui-svg-ico" style="color:#7d7467;">${UI_SVGS.calm}</span>
             </div>
           `}
         </div>
       `;
     } else {
-      // Proposal C (Recommended): Unified 4-Column Grid Alignment (Col 1-2 Stage Box | Col 3 Card-Sized Hazard Card | Col 4 Aligned Refresh!)
       stagePane.innerHTML = `
-        <div class="stg-c-row">
-          <div class="stg-c-main${isBoss ? ' is-boss' : ''}${isCalm ? ' is-calm' : ''}">
+        ${stageHdrHtml}
+        <div class="stg-c-row" style="flex:1;align-items:center;">
+          <div class="stg-c-main${isBoss ? ' is-boss' : ''}${isCalm ? ' is-calm' : ''}" style="min-height:0;height:var(--card-h,74px);padding:8px 10px;justify-content:space-between;">
             <div class="stg-c-main-top">
-              <span class="stg-c-code">${titleTxt}${armorTag}</span>
+              <span class="stg-c-code" style="color:${isBoss ? '#ff8e9e' : '#ffe599'};">${titleTxt}${armorTag}</span>
               ${rewardHtml}
             </div>
             <div class="stg-c-main-mid">
-              <div class="stg-target-big">${targetIco}<span>${s.target}</span></div>
+              <div class="stg-target-big" style="font-size:20px;">${targetIco}<span>${s.target}</span></div>
             </div>
           </div>
           ${!isCalm ? `
-            <div class="stg-c-hz-wrap">
-              <div class="stg-c-hz-card" id="buyStageInspectHit" title="點擊查看干擾大卡">
-                <div class="stg-c-hz-ico">${s.icon}</div>
-                <span class="shop-name">${s.mod}</span>
+            <div class="stg-c-hz-wrap" id="buyStageInspectHit" style="cursor:pointer;" title="點擊查看干擾大卡">
+              <div class="stg-c-hz-card" style="height:calc(var(--card-h,74px) - 24px);flex:0 0 calc(var(--card-h,74px) - 24px);">
+                <div class="stg-c-hz-ico" style="font-size:20px;">${s.icon}</div>
+                <span class="shop-name" style="font-size:9.5px;">${s.mod}</span>
               </div>
               <span class="stg-c-hz-bar" id="buyStageInspectBar">${isBoss ? 'Boss' : '干擾'}</span>
             </div>
             <div class="shop-offer-wrap">
-              <button class="refresh-vert-btn${cantAffordHz ? ' unaffordable' : ''}" id="btnRerollHazard" type="button" title="花費賢者之石刷新干擾">
-                <span class="rf-ico">${UI_SVGS.refresh}</span>
+              <button class="refresh-vert-btn${cantAffordHz ? ' unaffordable' : ''}" id="btnRerollHazard" type="button" style="height:calc(var(--card-h,74px) - 24px);flex:0 0 calc(var(--card-h,74px) - 24px);" title="花費賢者之石刷新干擾">
+                <span class="rf-ico" style="width:22px;height:22px;">${UI_SVGS.refresh}</span>
               </button>
               <span class="price-pill is-stone${cantAffordHz ? ' unaffordable' : ''}" id="btnRerollHazardCost">
                 <span class="ico-sage-gem">${SVG_SAGE_GEM}</span><span>${hCost}</span>
@@ -5379,6 +6047,7 @@
     if (btnHzCost) btnHzCost.onclick = (e) => { e.stopPropagation(); rerollStageHazard(); };
 
     // 5. Upper B: Buy-Phase Backpack Grid (4-col 10:11 cards, visually identical to Gameplay Backpack!)
+    syncSortButtons();
     const buyGrid = $('buyBpGrid');
     buyGrid.innerHTML = '';
     const items = sortedBackpack();
@@ -5465,10 +6134,11 @@
       }
 
       const showSeal = Boolean(c.sealed) && state.stage === 'mid' && !buy;
+      const scaleTag = c.id === 'element_array' ? `<span class="sc-scale-badge">+0.00</span>` : '';
       el.className = `slot-card r-${c.rarity}${showSeal ? ' sealed' : ''}`;
       el.innerHTML = `
-        <span class="sc-cat-dot ${c.cat === 'array' ? 'array' : ''}"></span>
-        <div class="sc-art-wrap"><div class="sc-icon">${c.icon}</div></div>
+        ${scaleTag}
+        <div class="sc-art-wrap"><div class="sc-icon">${renderCardArtHtml(c, 'card')}</div></div>
         <div class="sc-title">${c.name}</div>
         ${showSeal ? `<div class="seal-lock"><span class="ui-svg-ico sm">${UI_SVGS.lock}</span></div>` : ''}
       `;
@@ -5567,33 +6237,145 @@
       [89,185],[186,199],[279,205],[148,230],[219,230],[64,258],[304,258],[119,282],[181,282],[246,282],
       [86,306],[277,306],[62,345],[303,345],[90,382],[279,382],[122,412],[246,412]
     ];
-    let pins = '';
+    // FB-086: Thick-ring Rewind-Gear 8-tooth path (r_hole=5.4, r_root=10.4, r_tip=13.0) so r=8.1 carved arcs fit dead-center!
+    const buildThickGearPath = (rRoot = 10.4, rTip = 13.0, teeth = 8) => {
+      const step = (Math.PI * 2) / teeth;
+      const rootHalf = step * 0.25;
+      const tipHalf = step * 0.16;
+      const pt = (ang, r) => `${(Math.cos(ang) * r).toFixed(2)} ${(Math.sin(ang) * r).toFixed(2)}`;
+      let d = '';
+      for (let i = 0; i < teeth; i++) {
+        const c = i * step;
+        const a0 = c - rootHalf;
+        const a1 = c - tipHalf;
+        const a2 = c + tipHalf;
+        const a3 = c + rootHalf;
+        const aNext = (i + 1) * step - rootHalf;
+        d += (i === 0 ? `M ${pt(a0, rRoot)}` : ` L ${pt(a0, rRoot)}`);
+        d += ` L ${pt(a1, rTip)}`;
+        d += ` A ${rTip} ${rTip} 0 0 1 ${pt(a2, rTip)}`;
+        d += ` L ${pt(a3, rRoot)}`;
+        d += ` A ${rRoot} ${rRoot} 0 0 1 ${pt(aNext, rRoot)}`;
+      }
+      return d + ' Z';
+    };
+    const pt = state.pinTune;
+    const gearRootR = pt.gearRootR;
+    const gearTipR = +(pt.gearRootR + pt.gearToothH).toFixed(2);
+    const gearHoleR = Math.min(pt.gearHoleR, Math.max(2.0, gearRootR - 0.4));
+    const THICK_GEAR_D = buildThickGearPath(gearRootR, gearTipR, 8);
+    const spinCls = pt.gearSpinPaused ? 'sb-gear-spin paused' : 'sb-gear-spin';
+    const renderRewindGearSvg = (cx, cy, elIdx, gradPrefix = '') => {
+      const grad = elIdx >= 0 ? `gearEl${elIdx}Grad` : 'gearSilverGrad';
+      const elStrokes = ['#ffb39e', '#b5ecff', '#c6ffd4', '#fff0b8'];
+      const stroke = elIdx >= 0 ? elStrokes[elIdx] : '#e4edf7';
+      const glow = elIdx >= 0 ? `filter="drop-shadow(0 0 2.5px ${elColors[elIdx]})"` : '';
+      const rH = gearHoleR.toFixed(2);
+      return `<g transform="translate(${cx} ${cy})" ${glow}>
+        <g class="${spinCls}">
+          <path fill="url(#${gradPrefix}${grad})" stroke="${stroke}" stroke-width="0.6" fill-rule="evenodd" d="${THICK_GEAR_D} M ${rH} 0 A ${rH} ${rH} 0 1 0 ${-rH} 0 A ${rH} ${rH} 0 1 0 ${rH} 0 Z"/>
+        </g>
+      </g>`;
+    };
+    // FB-085 / FB-086: Live-tunable pin-hugging arcs & carved cutout ticks
+    const renderArcTicks = (x, y, lv, col, isTop, carved) => {
+      if (lv < 1) return '';
+      const arcR = pt.arcR;
+      const arcW = pt.arcWidth;
+      const halfSpan = (pt.arcSpanDeg * 0.5 * Math.PI) / 180;
+      const baseDeg = isTop ? -90 : 90;
+      const offsetsDeg = lv === 1 ? [0] : lv === 2 ? [-pt.arcPitchDeg * 0.5, pt.arcPitchDeg * 0.5] : [-pt.arcPitchDeg, 0, pt.arcPitchDeg];
+      return offsetsDeg.map((off) => {
+        const c = ((baseDeg + off) * Math.PI) / 180;
+        const a0 = c - halfSpan;
+        const a1 = c + halfSpan;
+        const x0 = x + Math.cos(a0) * arcR, y0 = y + Math.sin(a0) * arcR;
+        const x1 = x + Math.cos(a1) * arcR, y1 = y + Math.sin(a1) * arcR;
+        const d = `M ${x0.toFixed(2)} ${y0.toFixed(2)} A ${arcR} ${arcR} 0 0 1 ${x1.toFixed(2)} ${y1.toFixed(2)}`;
+        if (carved) {
+          const rim = pt.carveRimAlpha > 0.001
+            ? `<path d="${d}" fill="none" stroke="rgba(255,255,255,${pt.carveRimAlpha.toFixed(2)})" stroke-width="${(arcW + 0.45).toFixed(2)}" stroke-linecap="round"/>`
+            : '';
+          return `${rim}<path d="${d}" fill="none" stroke="#100c09" stroke-width="${arcW.toFixed(2)}" stroke-linecap="round"/>`;
+        }
+        return `<path d="${d}" fill="none" stroke="${col}" stroke-width="${arcW.toFixed(2)}" stroke-linecap="round" filter="drop-shadow(0 0 2.2px ${col})"/>`;
+      }).join('');
+    };
+    const renderElPinUpgrade = (x, y, elPinR, col, elLv, style, hasGear) => {
+      if (style === 'C') {
+        return renderArcTicks(x, y, elLv, col, false, hasGear);
+      }
+      if (elLv <= 1) return '';
+      if (style === 'A') {
+        let out = `<circle cx="${x}" cy="${y}" r="${elPinR + 2.3}" fill="none" stroke="${col}" stroke-width="${elLv >= 3 ? 1.8 : 1.3}" stroke-opacity="0.9"/>`;
+        if (elLv >= 3) {
+          out += `<circle cx="${x}" cy="${y}" r="${elPinR + 4.4}" fill="none" stroke="${col}" stroke-width="1.2" stroke-opacity="0.72" stroke-dasharray="3 2"/>`;
+        }
+        return out;
+      }
+      if (style === 'B') {
+        if (elLv === 2) {
+          return `<polygon points="${x},${y-3} ${x+3},${y} ${x},${y+3} ${x-3},${y}" fill="none" stroke="#fff7df" stroke-width="1.15" opacity="0.92" pointer-events="none"/>`;
+        }
+        return `<polygon points="${x},${y-3.6} ${x+1.3},${y-1.3} ${x+3.6},${y} ${x+1.3},${y+1.3} ${x},${y+3.6} ${x-1.3},${y+1.3} ${x-3.6},${y} ${x-1.3},${y-1.3}" fill="${col}" stroke="#ffffff" stroke-width="0.6" opacity="0.98" pointer-events="none"/>`;
+      }
+      const auraR = elLv >= 3 ? (hasGear ? 16.4 : elPinR + 5.8) : (hasGear ? 14.0 : elPinR + 3.6);
+      const op = elLv >= 3 ? 0.52 : 0.34;
+      let out = `<circle cx="${x}" cy="${y}" r="${auraR}" fill="${col}" fill-opacity="${op}" pointer-events="none"/>`;
+      if (elLv >= 3) {
+        out += `<circle cx="${x}" cy="${y}" r="${hasGear ? 13.8 : elPinR + 2.2}" fill="none" stroke="${col}" stroke-width="1.3" stroke-opacity="0.92"/>`;
+      }
+      return out;
+    };
+    const mixElLevels = { 1: 1, 2: 2, 15: 3, 17: 3 };
+    const mixGearLevels = { 6: 1, 16: 2, 7: 3 };
+    let pinBackLayer = '';
+    let pinArcsLayer = '';
+    let pinCoreLayer = '';
+    let pinStyleABLayer = '';
     pinCoords.forEach(([x, y], idx) => {
-      const hasGear = idx === 6 || idx === 16;
       const elIdx = idx === 1 ? 0 : idx === 2 ? 1 : idx === 15 ? 2 : idx === 17 ? 3 : -1;
       const isEl = elIdx >= 0;
       const isEarth = elIdx === 3;
       const col = isEl ? elColors[elIdx] : '#d49d55';
       const stroke = isEl ? col : '#7d5e35';
+      const elLv = isEl ? (state.elPinLv === 'mix' ? (mixElLevels[idx] || 1) : Number(state.elPinLv)) : 1;
+      const baseGearLv = (idx === 6 || idx === 16 || idx === 7)
+        ? (state.gearLv === 'mix' ? mixGearLevels[idx] : Number(state.gearLv))
+        : 0;
+      const hasGear = baseGearLv > 0 || (state.elGearCoexist && isEl);
+      const gearLv = hasGear ? (baseGearLv > 0 ? baseGearLv : (state.gearLv === 'mix' ? elLv : Number(state.gearLv))) : 0;
+
+      if (isEl && state.elPinStyle === 'D') {
+        pinBackLayer += renderElPinUpgrade(x, y, isEarth ? 6 : 5.5, col, elLv, 'D', hasGear);
+      }
       if (hasGear) {
-        pins += `<circle cx="${x}" cy="${y}" r="10" fill="none" stroke="#c89242" stroke-width="2" stroke-dasharray="3 2.5"/>`;
+        pinBackLayer += renderRewindGearSvg(x, y, elIdx);
+        // Top-edge carved cutout arcs for gear level (always rendered ABOVE gear!)
+        pinArcsLayer += renderArcTicks(x, y, gearLv, isEl ? col : '#dce7f7', true, true);
       }
       if (isTarget && (idx === 7 || idx === 22 || idx === 23)) {
-        pins += `<circle cx="${x}" cy="${y}" r="12" fill="none" stroke="#57c7e8" stroke-width="2" class="target-ring" style="cursor:pointer"/>`;
+        pinBackLayer += `<circle cx="${x}" cy="${y}" r="12" fill="none" stroke="#57c7e8" stroke-width="2" class="target-ring" style="cursor:pointer"/>`;
       }
       if (isEl) {
-        // v0.1.4 confirmed FB-010 element pins: r=5.5 (Earth r=6.0 #dfbd5b deep dark rim), thin 0.75px border, no outer ring
         const gradId = isEarth ? 'elGradEarthBright' : `elGrad${elIdx}`;
         const elPinR = isEarth ? 6 : 5.5;
-        pins += `<circle cx="${x}" cy="${y}" r="${elPinR}" fill="url(#${gradId})" stroke="${stroke}" stroke-width="0.75"/>`;
+        pinCoreLayer += `<circle cx="${x}" cy="${y}" r="${elPinR}" fill="url(#${gradId})" stroke="${stroke}" stroke-width="0.75"/>`;
+        if (state.elPinStyle === 'C') {
+          pinArcsLayer += renderElPinUpgrade(x, y, elPinR, col, elLv, 'C', hasGear);
+        } else if (state.elPinStyle === 'A' || state.elPinStyle === 'B') {
+          pinStyleABLayer += renderElPinUpgrade(x, y, elPinR, col, elLv, state.elPinStyle, hasGear);
+        }
       } else {
-        // Normal copper pin: r=4.65, NO outer border (stroke="none"), H=34° highlight gradient + single dark slotted groove
-        pins += `<circle cx="${x}" cy="${y}" r="4.65" fill="url(#copperPinGrad)" stroke="none"/>`;
+        pinCoreLayer += `<circle cx="${x}" cy="${y}" r="4.65" fill="url(#copperPinGrad)" stroke="none"/>`;
         const deg = ((idx * 37 + 22) % 150) - 75;
         const rLen = 2.85;
-        pins += `<line x1="${x - rLen}" y1="${y}" x2="${x + rLen}" y2="${y}" transform="rotate(${deg} ${x} ${y})" stroke="#38230e" stroke-width="1.25" stroke-linecap="round" pointer-events="none"/>`;
+        pinCoreLayer += `<line x1="${x - rLen}" y1="${y}" x2="${x + rLen}" y2="${y}" transform="rotate(${deg} ${x} ${y})" stroke="#38230e" stroke-width="1.25" stroke-linecap="round" pointer-events="none"/>`;
       }
     });
+    const pinsComposed = pt.arcLayer === 'under_pin'
+      ? (pinBackLayer + pinArcsLayer + pinCoreLayer + pinStyleABLayer)
+      : (pinBackLayer + pinCoreLayer + pinArcsLayer + pinStyleABLayer);
 
     // Bottom Pockets & Physical Dividers:
     // Entire upper playfield (arch, pins, furnace, surround rails, dividers) shifts DOWN by +8 units (reclaimed +8px goes to Top HUD: 70px!),
@@ -5800,6 +6582,32 @@
           <stop offset="55%" stop-color="${earthHex}"/>
           <stop offset="100%" stop-color="#fff7ea"/>
         </radialGradient>
+        <!-- FB-086: Reinforced Gear gradients (fixed silver-steel for copper pins + element-synced colors) -->
+        <linearGradient id="gearSilverGrad" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stop-color="#f0f5fc"/>
+          <stop offset="50%" stop-color="#a9b7c8"/>
+          <stop offset="100%" stop-color="#5c6878"/>
+        </linearGradient>
+        <linearGradient id="gearEl0Grad" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stop-color="#ffd0c2"/>
+          <stop offset="50%" stop-color="#ff6a45"/>
+          <stop offset="100%" stop-color="#8a2410"/>
+        </linearGradient>
+        <linearGradient id="gearEl1Grad" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stop-color="#c9f0ff"/>
+          <stop offset="50%" stop-color="#52c7f2"/>
+          <stop offset="100%" stop-color="#135b7c"/>
+        </linearGradient>
+        <linearGradient id="gearEl2Grad" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stop-color="#d4fae0"/>
+          <stop offset="50%" stop-color="#82e09b"/>
+          <stop offset="100%" stop-color="#216b3a"/>
+        </linearGradient>
+        <linearGradient id="gearEl3Grad" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stop-color="#fff0c4"/>
+          <stop offset="50%" stop-color="#dfbd5b"/>
+          <stop offset="100%" stop-color="#755312"/>
+        </linearGradient>
       </defs>
       <!-- Upper Playfield shifted down +8 units (reclaimed 8px given to Top HUD -> 70px; scoring pockets cover lower 8 units of dividers!) -->
       <g transform="translate(0, ${shiftY})">
@@ -5817,7 +6625,7 @@
         ${furnaceSurroundRails}
         ${furnaceMarkup}
         ${valves}
-        ${pins}
+        ${pinsComposed}
 
         <!-- Demo Balls (Core Ball uses Obsidian Black-Orange-Red Core!) -->
         <circle cx="164" cy="122" r="5.7" fill="#d8dde6" stroke="#444" stroke-width="1"/>
@@ -5875,6 +6683,130 @@
         }
       });
     });
+
+    // Self-contained 4-pin enlarged macro preview inside right tuning lab
+    const pz = $('pinZoomPreview');
+    if (pz) {
+      const fireLv = state.elPinLv === 'mix' ? 3 : Number(state.elPinLv);
+      const waterElLv = state.elPinLv === 'mix' ? 3 : Number(state.elPinLv);
+      const waterGLv = state.gearLv === 'mix' ? 3 : Number(state.gearLv);
+      const copperGLv = state.gearLv === 'mix' ? 3 : Number(state.gearLv);
+      const earthElLv = state.elPinLv === 'mix' ? 2 : Number(state.elPinLv);
+      const earthGLv = state.gearLv === 'mix' ? 1 : Number(state.gearLv);
+      const samples = [
+        { cx: 18, elIdx: 0, hasGear: false, elLv: fireLv, gLv: 0, label: `純火 Lv.${fireLv}` },
+        { cx: 54, elIdx: 1, hasGear: true, elLv: waterElLv, gLv: waterGLv, label: `水+齒 ${waterElLv}/${waterGLv}` },
+        { cx: 90, elIdx: -1, hasGear: true, elLv: 0, gLv: copperGLv, label: `銅+銀齒 Lv.${copperGLv}` },
+        { cx: 126, elIdx: 3, hasGear: true, elLv: earthElLv, gLv: earthGLv, label: `土+齒 ${earthElLv}/${earthGLv}` }
+      ];
+      let pzBack = '', pzArcs = '', pzCore = '', pzAB = '', pzLabels = '';
+      samples.forEach(s => {
+        const y = 18;
+        const isEl = s.elIdx >= 0;
+        const isEarth = s.elIdx === 3;
+        const col = isEl ? elColors[s.elIdx] : '#d49d55';
+        const stroke = isEl ? col : '#7d5e35';
+        if (isEl && state.elPinStyle === 'D') {
+          pzBack += renderElPinUpgrade(s.cx, y, isEarth ? 6 : 5.5, col, s.elLv, 'D', s.hasGear);
+        }
+        if (s.hasGear) {
+          pzBack += renderRewindGearSvg(s.cx, y, s.elIdx, 'pz_');
+          pzArcs += renderArcTicks(s.cx, y, s.gLv, isEl ? col : '#dce7f7', true, true);
+        }
+        if (isEl) {
+          const gradId = isEarth ? 'pz_elGradEarthBright' : `pz_elGrad${s.elIdx}`;
+          const elPinR = isEarth ? 6 : 5.5;
+          pzCore += `<circle cx="${s.cx}" cy="${y}" r="${elPinR}" fill="url(#${gradId})" stroke="${stroke}" stroke-width="0.75"/>`;
+          if (state.elPinStyle === 'C') {
+            pzArcs += renderElPinUpgrade(s.cx, y, elPinR, col, s.elLv, 'C', s.hasGear);
+          } else if (state.elPinStyle === 'A' || state.elPinStyle === 'B') {
+            pzAB += renderElPinUpgrade(s.cx, y, elPinR, col, s.elLv, state.elPinStyle, s.hasGear);
+          }
+        } else {
+          pzCore += `<circle cx="${s.cx}" cy="${y}" r="4.65" fill="url(#pz_copperPinGrad)" stroke="none"/>`;
+          pzCore += `<line x1="${s.cx - 2.85}" y1="${y}" x2="${s.cx + 2.85}" y2="${y}" transform="rotate(-24 ${s.cx} ${y})" stroke="#38230e" stroke-width="1.25" stroke-linecap="round"/>`;
+        }
+        pzLabels += `<text x="${s.cx}" y="39" text-anchor="middle" fill="#b6bdce" font-size="5.3" font-weight="700">${s.label}</text>`;
+      });
+      const pzBody = pt.arcLayer === 'under_pin'
+        ? (pzBack + pzArcs + pzCore + pzAB)
+        : (pzBack + pzCore + pzArcs + pzAB);
+      pz.innerHTML = `
+        <defs>
+          <radialGradient id="pz_copperPinGrad" cx="50%" cy="50%" r="50%" fx="34%" fy="34%">
+            <stop offset="0%" stop-color="#ffd9a8"/>
+            <stop offset="55%" stop-color="#d49d55"/>
+            <stop offset="100%" stop-color="#6e4a1d"/>
+          </radialGradient>
+          <radialGradient id="pz_elGrad0" cx="50%" cy="50%" r="50%" fx="34%" fy="34%">
+            <stop offset="0%" stop-color="#fff7ea"/>
+            <stop offset="55%" stop-color="${elColors[0]}"/>
+            <stop offset="100%" stop-color="#261a14"/>
+          </radialGradient>
+          <radialGradient id="pz_elGrad1" cx="50%" cy="50%" r="50%" fx="34%" fy="34%">
+            <stop offset="0%" stop-color="#fff7ea"/>
+            <stop offset="55%" stop-color="${elColors[1]}"/>
+            <stop offset="100%" stop-color="#261a14"/>
+          </radialGradient>
+          <radialGradient id="pz_elGrad2" cx="50%" cy="50%" r="50%" fx="34%" fy="34%">
+            <stop offset="0%" stop-color="#fff7ea"/>
+            <stop offset="55%" stop-color="${elColors[2]}"/>
+            <stop offset="100%" stop-color="#261a14"/>
+          </radialGradient>
+          <radialGradient id="pz_elGradEarthBright" cx="50%" cy="50%" r="50%" fx="34%" fy="34%">
+            <stop offset="0%" stop-color="#fff7ea"/>
+            <stop offset="44%" stop-color="${earthHex}"/>
+            <stop offset="80%" stop-color="#2c1708"/>
+            <stop offset="100%" stop-color="#120803"/>
+          </radialGradient>
+          <linearGradient id="pz_gearSilverGrad" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="#f0f5fc"/>
+            <stop offset="50%" stop-color="#a9b7c8"/>
+            <stop offset="100%" stop-color="#5c6878"/>
+          </linearGradient>
+          <linearGradient id="pz_gearEl0Grad" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="#ffd0c2"/>
+            <stop offset="50%" stop-color="#ff6a45"/>
+            <stop offset="100%" stop-color="#8a2410"/>
+          </linearGradient>
+          <linearGradient id="pz_gearEl1Grad" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="#c9f0ff"/>
+            <stop offset="50%" stop-color="#52c7f2"/>
+            <stop offset="100%" stop-color="#135b7c"/>
+          </linearGradient>
+          <linearGradient id="pz_gearEl2Grad" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="#d4fae0"/>
+            <stop offset="50%" stop-color="#82e09b"/>
+            <stop offset="100%" stop-color="#216b3a"/>
+          </linearGradient>
+          <linearGradient id="pz_gearEl3Grad" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="#fff0c4"/>
+            <stop offset="50%" stop-color="#dfbd5b"/>
+            <stop offset="100%" stop-color="#755312"/>
+          </linearGradient>
+        </defs>
+        ${pzBody}
+        ${pzLabels}
+      `;
+    }
+    updatePinMetricsBar();
+  }
+
+  function updatePinMetricsBar() {
+    const bar = $('pinMetricsBar');
+    if (!bar) return;
+    const pt = state.pinTune;
+    const intraGap = Math.round(pt.arcPitchDeg - pt.arcSpanDeg);
+    const equatorGap = Math.round(180 - 2 * pt.arcPitchDeg - pt.arcSpanDeg);
+    const effHole = Math.min(pt.gearHoleR, Math.max(2.0, pt.gearRootR - 0.4));
+    const ringThick = Math.max(0.4, pt.gearRootR - effHole);
+    const outerR = pt.gearRootR + pt.gearToothH;
+    bar.innerHTML = `
+      <span class="${intraGap < 0 ? 'warn' : ''}">同隙 ${intraGap}°</span>
+      <span class="${equatorGap < 0 ? 'warn' : ''}">上下隙 ${equatorGap}°</span>
+      <span>環厚 ${ringThick.toFixed(1)}</span>
+      <span>外徑 ${outerR.toFixed(1)}</span>
+    `;
   }
 
   function getCabinetTravelPx() {
@@ -6327,6 +7259,214 @@
     syncUI();
   };
 
+  // FB-088: Unified header sort buttons (buy & play backpacks stay synced)
+  const cycleBpSort = () => {
+    const modes = ['kind', 'rarity', 'acquired'];
+    state.bpSortMode = modes[(modes.indexOf(state.bpSortMode) + 1) % modes.length];
+    syncUI();
+  };
+  if ($('btnBuyBpSort')) $('btnBuyBpSort').onclick = cycleBpSort;
+  if ($('btnPlayBpSort')) $('btnPlayBpSort').onclick = cycleBpSort;
+  if ($('btnSkipPack')) $('btnSkipPack').innerHTML = UI_SVGS.skip;
+
+  // FB-085 / FB-086 / FB-087 / FB-089: Right-panel lab controls
+  const activateGroupBtn = (grpId, attr, val) => {
+    document.querySelectorAll(`#${grpId} .seg-btn`).forEach(b => b.classList.toggle('active', b.dataset[attr] === val));
+  };
+  const showBoardPreviewForPins = () => {
+    state.macroMode = 'buy';
+    state.buySub = 'preview';
+    syncUI();
+  };
+  document.querySelectorAll('#grpElPinStyle .seg-btn').forEach(btn => {
+    btn.onclick = () => {
+      state.elPinStyle = btn.dataset.pstyle;
+      activateGroupBtn('grpElPinStyle', 'pstyle', state.elPinStyle);
+      showBoardPreviewForPins();
+    };
+  });
+  document.querySelectorAll('#grpElPinLv .seg-btn').forEach(btn => {
+    btn.onclick = () => {
+      state.elPinLv = btn.dataset.plv;
+      activateGroupBtn('grpElPinLv', 'plv', state.elPinLv);
+      showBoardPreviewForPins();
+    };
+  });
+  document.querySelectorAll('#grpGearLv .seg-btn').forEach(btn => {
+    btn.onclick = () => {
+      state.gearLv = btn.dataset.glv;
+      activateGroupBtn('grpGearLv', 'glv', state.gearLv);
+      showBoardPreviewForPins();
+    };
+  });
+  if ($('btnToggleElGearCoexist')) {
+    $('btnToggleElGearCoexist').onclick = () => {
+      state.elGearCoexist = !state.elGearCoexist;
+      $('btnToggleElGearCoexist').classList.toggle('active', state.elGearCoexist);
+      showBoardPreviewForPins();
+    };
+  }
+  const PIN_SLIDER_MAP = [
+    { id: 'sPinArcR', valId: 'vPinArcR', key: 'arcR', fmt: v => v.toFixed(1) },
+    { id: 'sPinArcW', valId: 'vPinArcW', key: 'arcWidth', fmt: v => v.toFixed(1) },
+    { id: 'sPinArcSpan', valId: 'vPinArcSpan', key: 'arcSpanDeg', fmt: v => `${Math.round(v)}°` },
+    { id: 'sPinArcPitch', valId: 'vPinArcPitch', key: 'arcPitchDeg', fmt: v => `${Math.round(v)}°` },
+    { id: 'sGearRootR', valId: 'vGearRootR', key: 'gearRootR', fmt: v => v.toFixed(1) },
+    { id: 'sGearToothH', valId: 'vGearToothH', key: 'gearToothH', fmt: v => v.toFixed(1) },
+    { id: 'sGearHoleR', valId: 'vGearHoleR', key: 'gearHoleR', fmt: v => v.toFixed(1) },
+    { id: 'sCarveRim', valId: 'vCarveRim', key: 'carveRimAlpha', fmt: v => v.toFixed(2) }
+  ];
+  const syncPinTuneControls = () => {
+    const pt = state.pinTune;
+    PIN_SLIDER_MAP.forEach(({ id, valId, key, fmt }) => {
+      const inp = $(id);
+      const lbl = $(valId);
+      if (inp) inp.value = pt[key];
+      if (lbl) lbl.textContent = fmt(pt[key]);
+    });
+    if ($('btnToggleGearPause')) $('btnToggleGearPause').classList.toggle('active', pt.gearSpinPaused);
+    if ($('btnToggleArcLayer')) $('btnToggleArcLayer').classList.toggle('active', pt.arcLayer === 'under_pin');
+    updatePinMetricsBar();
+  };
+  const ensureBoardVisibleAndRedrawPins = () => {
+    const boardHidden = isDrawerOpen();
+    if (boardHidden) {
+      state.macroMode = 'buy';
+      state.buySub = 'preview';
+      syncUI();
+    } else {
+      renderBoardSvg();
+    }
+  };
+  PIN_SLIDER_MAP.forEach(({ id, valId, key, fmt }) => {
+    const inp = $(id);
+    if (!inp) return;
+    inp.addEventListener('input', (e) => {
+      const v = parseFloat(e.target.value);
+      state.pinTune[key] = v;
+      if ($(valId)) $(valId).textContent = fmt(v);
+      ensureBoardVisibleAndRedrawPins();
+    });
+  });
+  if ($('btnToggleGearPause')) {
+    $('btnToggleGearPause').onclick = () => {
+      state.pinTune.gearSpinPaused = !state.pinTune.gearSpinPaused;
+      $('btnToggleGearPause').classList.toggle('active', state.pinTune.gearSpinPaused);
+      ensureBoardVisibleAndRedrawPins();
+    };
+  }
+  if ($('btnToggleArcLayer')) {
+    $('btnToggleArcLayer').onclick = () => {
+      state.pinTune.arcLayer = state.pinTune.arcLayer === 'under_pin' ? 'above_pin' : 'under_pin';
+      $('btnToggleArcLayer').classList.toggle('active', state.pinTune.arcLayer === 'under_pin');
+      ensureBoardVisibleAndRedrawPins();
+    };
+  }
+  if ($('btnCopyPinParams')) {
+    $('btnCopyPinParams').onclick = async () => {
+      const pt = state.pinTune;
+      const json = JSON.stringify({
+        arcR: pt.arcR,
+        arcWidth: pt.arcWidth,
+        arcSpanDeg: pt.arcSpanDeg,
+        arcPitchDeg: pt.arcPitchDeg,
+        gearRootR: pt.gearRootR,
+        gearToothH: pt.gearToothH,
+        gearHoleR: pt.gearHoleR,
+        carveRimAlpha: pt.carveRimAlpha,
+        arcLayer: pt.arcLayer
+      }, null, 2);
+      try {
+        await navigator.clipboard.writeText(json);
+        toast('已複製釘/齒輪參數 JSON，可直接貼回套用');
+      } catch {
+        window.prompt('複製以下參數：', json);
+      }
+    };
+  }
+  if ($('btnResetPinParams')) {
+    $('btnResetPinParams').onclick = () => {
+      state.pinTune = { ...DEFAULT_PIN_TUNE };
+      syncPinTuneControls();
+      renderBoardSvg();
+      toast('已重設釘/齒輪預設參數');
+    };
+  }
+  if ($('btnTestPackAnim')) {
+    $('btnTestPackAnim').onclick = () => {
+      state.macroMode = 'buy';
+      state.buySub = 'shop';
+      state.buyTab = 'shop';
+      const pk = SHOP_PACK_DEFS[2]; // potion pack showcases cork-free SVG nicely
+      const ids = pickRandomIds(WAVE1_IDS.potion, 3);
+      state.openPack = { packName: pk.name, packKind: pk.kind, key: pk.key, cards: ids.map(id => makeCardInst(id)) };
+      syncUI();
+      playPackOpenAnim(pk);
+    };
+  }
+  document.querySelectorAll('#grpDragPreview .seg-btn').forEach(btn => {
+    btn.onclick = () => {
+      const m = btn.dataset.dprev;
+      state.dragPreview = m;
+      activateGroupBtn('grpDragPreview', 'dprev', m);
+      if (m !== 'off') {
+        state.macroMode = 'buy';
+        state.buySub = 'shop';
+        if (m === 'alchemy' || m === 'sell' || m === 'unequip') state.buyTab = 'backpack';
+        else if (m === 'buy') state.buyTab = 'shop';
+      }
+      syncUI();
+      applyDragPreview();
+    };
+  });
+  const bindGuideColor = (id, key) => {
+    const inp = $(id);
+    if (!inp) return;
+    inp.addEventListener('input', (e) => {
+      state.guideColors[key] = e.target.value;
+      applyGuideColors();
+      if (state.dragPreview === 'off') {
+        state.dragPreview = key;
+        activateGroupBtn('grpDragPreview', 'dprev', key);
+        state.macroMode = 'buy';
+        state.buySub = 'shop';
+        if (key === 'alchemy' || key === 'sell') state.buyTab = 'backpack';
+        syncUI();
+      }
+      applyDragPreview();
+    });
+  };
+  bindGuideColor('colAlchemy', 'alchemy');
+  bindGuideColor('colSlot', 'slot');
+  if ($('colBuyUse')) {
+    $('colBuyUse').addEventListener('input', (e) => {
+      state.guideColors.buy = e.target.value;
+      state.guideColors.use = e.target.value;
+      applyGuideColors();
+      if (state.dragPreview === 'off') {
+        state.dragPreview = 'use';
+        activateGroupBtn('grpDragPreview', 'dprev', 'use');
+        state.macroMode = 'buy';
+        state.buySub = 'shop';
+        syncUI();
+      }
+      applyDragPreview();
+    });
+  }
+  bindGuideColor('colSell', 'sell');
+  if ($('btnResetGuideColors')) {
+    $('btnResetGuideColors').onclick = () => {
+      state.guideColors = { ...DEFAULT_GUIDE_COLORS };
+      $('colAlchemy').value = DEFAULT_GUIDE_COLORS.alchemy;
+      $('colSlot').value = DEFAULT_GUIDE_COLORS.slot;
+      if ($('colBuyUse')) $('colBuyUse').value = DEFAULT_GUIDE_COLORS.buy;
+      $('colSell').value = DEFAULT_GUIDE_COLORS.sell;
+      applyGuideColors();
+      applyDragPreview();
+      toast('已重置 4 色指引預設值');
+    };
+  }
+
   // Arc Carousel with tactile detent resistance + discrete snap
   const arcStage = $('arcStage');
   let arcDrag = false, arcStartX = 0, arcStartFocus = 0, arcRawFocus = 0, arcDraggingMoved = false;
@@ -6577,6 +7717,7 @@
 
   loadLayoutPrefs();
   syncSlidersFromState();
+  syncPinTuneControls();
   initArcNodes();
   syncUI();
 })();

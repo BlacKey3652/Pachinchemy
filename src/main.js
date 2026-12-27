@@ -1477,15 +1477,19 @@ function restartRun(seed) {
   showToast(`已開新局 Seed: ${run.seed}`);
 }
 
-function setDrawerOpen(open, { fromDrag = false } = {}) {
+function setDrawerOpen(open, { fromDrag = false, startP = null, remaining = 1 } = {}) {
   if (resumeFrozen) return;
   if (run.macroMode === 'play' && stage?.state.phase === 'ready' && open) return;
   const next = Boolean(open);
   const changed = next !== drawerOpen;
   drawerOpen = next;
   pausedByDrawer = run.macroMode === 'play' && drawerOpen;
-  if (changed && !fromDrag) {
-    synth.drawerSlideBurst(next ? 1 : -1);
+  if (changed) {
+    if (!fromDrag) {
+      synth.drawerSlideBurst(next ? 1 : -1);
+    } else if (remaining > 0.28) {
+      synth.drawerSlideBurst(next ? 1 : -1, { startP, remaining });
+    }
   }
   syncUI();
 }

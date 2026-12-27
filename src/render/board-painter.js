@@ -11,6 +11,18 @@ export const BOARD_VIEW = Object.freeze({
   h: 538
 });
 
+export const PIN_VISUAL_SPEC = Object.freeze({
+  arcR: 7.2,
+  arcWidth: 1.3,
+  arcSpanDeg: 36,
+  arcPitchDeg: 55,
+  gearRootR: 8.6,
+  gearToothH: 1.5, // rTip = 10.1
+  gearHoleR: 3.0,
+  gearTeeth: 8,
+  carveRimAlpha: 0.20
+});
+
 export function createBoardPainter(canvas, board) {
   const logicalW = board.width;
   const logicalH = board.height;
@@ -21,8 +33,17 @@ export function createBoardPainter(canvas, board) {
   const staticCtx = staticCanvas.getContext('2d');
 
   let dpr = 1;
-  let cachedPinCount = -1;
+  let cachedPinSig = '';
   let renderScale = 1;
+
+  function computePinSignature() {
+    let sig = `${board.pins.length}|`;
+    for (let i = 0; i < board.pins.length; i++) {
+      const p = board.pins[i];
+      sig += `${p.id}:${p.element || ''}:${p.level || 1}:${p.gear?.level || 0};`;
+    }
+    return sig;
+  }
 
   function resize() {
     const rect = canvas.getBoundingClientRect();
@@ -124,12 +145,17 @@ export function createBoardPainter(canvas, board) {
       c.restore();
     }
 
-    // Copper pins (and optional element/gear overlays)
+    // Non-geared copper & element pins (+ Scheme C glowing bottom arcs).
+    // Geared pins are rendered entirely in the dynamic pass so rotating gears never occlude pins or carved arcs.
     for (const pin of board.pins) {
-      drawPin(c, pin);
+      if (pin.gear) continue;
+      drawPinBody(c, pin);
+      if (pin.element && ELEMENT_COLORS[pin.element]) {
+        drawArcTicks(c, pin.x, pin.y, Math.max(1, Math.min(3, pin.level || 1)), ELEMENT_COLORS[pin.element], false, false);
+      }
     }
 
-    cachedPinCount = board.pins.length;
+    cachedPinSig = computePinSignature();
   }
 
   const ELEMENT_COLORS = {
@@ -139,7 +165,75 @@ export function createBoardPainter(canvas, board) {
     earth: '#dfbd5b'
   };
 
-  function drawPin(c, pin) {
+  const GEAR_METAL_STOPS = {
+    silver: ['#f0f5fc', '#a9b7c8', '#5c6878', '#e4edf7'],
+    fire: ['#ffd0c2', '#ff6a45', '#8a2410', '#ffb39e'],
+    water: ['#c9f0ff', '#52c7f2', '#135b7c', '#b5ecff'],
+    air: ['#d4fae0', '#82e09b', '#216b3a', '#c6ffd4'],
+    earth: ['#fff0c4', '#dfbd5b', '#755312', '#fff0b8']
+  };
+
+  function traceThickGearContour(c, rRoot, rTip, teeth) {
+    const step = (Math.PI * 2) / teeth;
+    const rootHalf = step * 0.25;
+    const tipHalf = step * 0.16;
+    c.moveTo(Math.cos(-rootHalf) * rRoot, Math.sin(-rootHalf) * rRoot);
+    for (let i = 0; i < teeth; i++) {
+      const center = i * step;
+      const a0 = center - rootHalf;
+      const a1 = center - tipHalf;
+      const a2 = center + tipHalf;
+      const a3 = center + rootHalf;
+      const aNext = (i + 1) * step - rootHalf;
+      if (i > 0) c.lineTo(Math.cos(a0) * rRoot, Math.sin(a0) * rRoot);
+      c.lineTo(Math.cos(a1) * rTip, Math.sin(a1) * rTip);
+      c.arc(0, 0, rTip, a1, a2, false);
+      c.lineTo(Math.cos(a3) * rRoot, Math.sin(a3) * rRoot);
+      c.arc(0, 0, rRoot, a3, aNext, false);
+    }
+    c.closePath();
+  }
+
+  function drawArcTicks(c, x, y, lv, col, isTop, carved) {
+    if (lv < 1) return;
+    const { arcR, arcWidth, arcSpanDeg, arcPitchDeg, carveRimAlpha } = PIN_VISUAL_SPEC;
+    const halfSpan = (arcSpanDeg * 0.5 * Math.PI) / 180;
+    const baseDeg = isTop ? -90 : 90;
+    const offsetsDeg = lv === 1 ? [0] : lv === 2 ? [-arcPitchDeg * 0.5, arcPitchDeg * 0.5] : [-arcPitchDeg, 0, arcPitchDeg];
+    c.save();
+    c.lineCap = 'round';
+    for (let i = 0; i < offsetsDeg.length; i++) {
+      const center = ((baseDeg + offsetsDeg[i]) * Math.PI) / 180;
+      const a0 = center - halfSpan;
+      const a1 = center + halfSpan;
+      if (carved) {
+        if (carveRimAlpha > 0.001) {
+          c.strokeStyle = `rgba(255, 255, 255, ${carveRimAlpha.toFixed(2)})`;
+          c.lineWidth = arcWidth + 0.45;
+          c.beginPath();
+          c.arc(x, y, arcR, a0, a1, false);
+          c.stroke();
+        }
+        c.strokeStyle = '#100c09';
+        c.lineWidth = arcWidth;
+        c.beginPath();
+        c.arc(x, y, arcR, a0, a1, false);
+        c.stroke();
+      } else {
+        c.shadowColor = col;
+        c.shadowBlur = 4.5;
+        c.strokeStyle = col;
+        c.lineWidth = arcWidth;
+        c.beginPath();
+        c.arc(x, y, arcR, a0, a1, false);
+        c.stroke();
+        c.shadowBlur = 0;
+      }
+    }
+    c.restore();
+  }
+
+  function drawPinBody(c, pin) {
     if (pin.element && ELEMENT_COLORS[pin.element]) {
       // Visual radius enlarged slightly without altering physical pin.r (4.65)
       const visR = pin.element === 'earth' ? 6.0 : 5.5;
@@ -162,17 +256,6 @@ export function createBoardPainter(canvas, board) {
       c.lineWidth = 0.75;
       c.strokeStyle = col;
       c.stroke();
-      // Subtle upgrade level dots for element pins Lv.2-3
-      if ((pin.level || 1) >= 2) {
-        c.fillStyle = '#fff9e6';
-        const cnt = Math.min(3, pin.level);
-        const startX = pin.x - (cnt - 1) * 2.2;
-        for (let k = 0; k < cnt; k++) {
-          c.beginPath();
-          c.arc(startX + k * 4.4, pin.y - visR - 2.6, 1.3, 0, Math.PI * 2);
-          c.fill();
-        }
-      }
       return;
     }
 
@@ -203,41 +286,57 @@ export function createBoardPainter(canvas, board) {
     c.restore();
   }
 
+  function drawThickRewindGear(c, pin, simTime) {
+    const { gearRootR, gearToothH, gearHoleR, gearTeeth } = PIN_VISUAL_SPEC;
+    const rTip = gearRootR + gearToothH;
+    const ang = simTime * (pin.gear.omega ?? 3.5);
+    const key = pin.element && GEAR_METAL_STOPS[pin.element] ? pin.element : 'silver';
+    const [c0, c1, c2, strokeCol] = GEAR_METAL_STOPS[key];
+
+    c.save();
+    c.translate(pin.x, pin.y);
+    if (pin.element && ELEMENT_COLORS[pin.element]) {
+      c.shadowColor = ELEMENT_COLORS[pin.element];
+      c.shadowBlur = 5;
+    }
+    c.rotate(ang);
+
+    const grad = c.createLinearGradient(-rTip, -rTip, rTip, rTip);
+    grad.addColorStop(0, c0);
+    grad.addColorStop(0.5, c1);
+    grad.addColorStop(1, c2);
+
+    c.beginPath();
+    traceThickGearContour(c, gearRootR, rTip, gearTeeth);
+    c.moveTo(gearHoleR, 0);
+    c.arc(0, 0, gearHoleR, 0, Math.PI * 2, true);
+    c.fillStyle = grad;
+    c.fill('evenodd');
+
+    c.shadowBlur = 0;
+    c.beginPath();
+    traceThickGearContour(c, gearRootR, rTip, gearTeeth);
+    c.lineWidth = 0.6;
+    c.strokeStyle = strokeCol;
+    c.stroke();
+    c.restore();
+  }
+
   function drawDynamicGears(c, simTime) {
     for (let i = 0; i < board.pins.length; i++) {
       const pin = board.pins[i];
       if (!pin.gear) continue;
-      const lv = Math.max(1, Math.min(3, pin.gear.level || 1));
-      const rOuter = pin.r + (pin.gear.radiusDelta ?? 0.9) + 3.4;
-      const teeth = 8;
-      const ang = simTime * (pin.gear.omega ?? 8);
-      c.save();
-      c.translate(pin.x, pin.y);
-      c.rotate(ang);
-      c.strokeStyle = lv >= 3 ? '#ffe07d' : lv === 2 ? '#f0b84e' : '#c89242';
-      c.lineWidth = 1.9;
-      c.beginPath();
-      for (let t = 0; t < teeth; t++) {
-        const a0 = (t / teeth) * Math.PI * 2;
-        const a1 = a0 + Math.PI / (teeth * 1.9);
-        const a2 = a0 + Math.PI / teeth;
-        if (t === 0) c.moveTo(Math.cos(a0) * (rOuter - 1.5), Math.sin(a0) * (rOuter - 1.5));
-        else c.lineTo(Math.cos(a0) * (rOuter - 1.5), Math.sin(a0) * (rOuter - 1.5));
-        c.lineTo(Math.cos(a1) * (rOuter + 1.5), Math.sin(a1) * (rOuter + 1.5));
-        c.lineTo(Math.cos(a2) * (rOuter - 1.5), Math.sin(a2) * (rOuter - 1.5));
-      }
-      c.closePath();
-      c.stroke();
-      c.restore();
-
-      if (lv >= 2) {
-        c.save();
-        c.fillStyle = '#ffe58a';
-        c.font = '800 8px "Segoe UI", sans-serif';
-        c.textAlign = 'center';
-        c.textBaseline = 'top';
-        c.fillText(`G${lv}`, pin.x, pin.y + rOuter + 1);
-        c.restore();
+      // 1. Thick-ring 8-tooth rotating Rewind-Gear underneath
+      drawThickRewindGear(c, pin, simTime);
+      // 2. Pin core cleanly on top of gear hub
+      drawPinBody(c, pin);
+      // 3a. Top carved cutout arcs for gear level (Lv.1-3, NO G2/G3 text!)
+      const gLv = Math.max(1, Math.min(3, pin.gear.level || 1));
+      drawArcTicks(c, pin.x, pin.y, gLv, '#dce7f7', true, true);
+      // 3b. Bottom carved cutout arcs for element pin level (Lv.1-3)
+      if (pin.element && ELEMENT_COLORS[pin.element]) {
+        const elLv = Math.max(1, Math.min(3, pin.level || 1));
+        drawArcTicks(c, pin.x, pin.y, elLv, ELEMENT_COLORS[pin.element], false, true);
       }
     }
   }
@@ -810,7 +909,7 @@ export function createBoardPainter(canvas, board) {
 
   function render({ world, stageState, elementSnap, plunger, effects, isP0, partTargetPinIds = null }) {
     if (!world) return;
-    if (board.pins.length !== cachedPinCount) rebuildStaticLayer();
+    if (computePinSignature() !== cachedPinSig) rebuildStaticLayer();
 
     const cssW = canvas.width / dpr;
     const cssH = canvas.height / dpr;

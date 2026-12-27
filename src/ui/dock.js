@@ -641,7 +641,10 @@ export function createDockController({
       else if (velY > 0.32) targetOpen = false;
       else targetOpen = startP === 0 ? curP > 0.3 : curP > 0.7;
 
-      setDrawerOpen(targetOpen, { fromDrag: true });
+      const clampedCur = Math.max(0, Math.min(1, curP));
+      const targetP = targetOpen ? 1 : 0;
+      const remaining = Math.abs(targetP - clampedCur);
+      setDrawerOpen(targetOpen, { fromDrag: true, startP: clampedCur, remaining });
     }
 
     el.addEventListener('pointerdown', (e) => {

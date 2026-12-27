@@ -61,6 +61,7 @@
     import { createHaptics } from '../src/ui/haptics.js';
     import { buildCardFaceHtml } from '../src/ui/shop-view.js';
     import { createNumberRoller } from '../src/ui/number-roller.js';
+    import { PIN_VISUAL_SPEC, createBoardPainter } from '../src/render/board-painter.js';
 
     const results = [];
     const resultsEl = document.getElementById('results');
@@ -740,7 +741,7 @@
 
     // Test 19: Wave-1 20-card catalog & APP_VERSION
     test('v0.1.5 / FB-051/052：20 張第一波卡牌載入、定價/回收價與四碼版本號', () => {
-      assert(TUNING.APP_VERSION === 'v0.1.5.5' && /^v0\.1\.5\.\d+$/.test(TUNING.APP_VERSION), `APP_VERSION 應為 v0.1.5.5，實得 ${TUNING.APP_VERSION}`);
+      assert(TUNING.APP_VERSION === 'v0.1.5.6' && /^v0\.1\.5\.\d+$/.test(TUNING.APP_VERSION), `APP_VERSION 應為 v0.1.5.6，實得 ${TUNING.APP_VERSION}`);
       assert(WAVE1_CARD_IDS.length === 20, `預期 20 張第一波卡牌，實得 ${WAVE1_CARD_IDS.length}`);
       assert(catalog.all.length === 20, `catalog.all 應載入 20 張，實得 ${catalog.all.length}`);
       assert(catalog.byKind.card.length === 9, `卡槽煉金卡應有 9 張，實得 ${catalog.byKind.card.length}`);
@@ -1124,6 +1125,54 @@
       synth.drawerSlideBurst(1);
       synth.drawerSlideBurst(-1);
       return `buyUnsealed=OK, forbBase=6, potionNoCork=5/5, drawerBurst=OK`;
+    });
+
+    // Test 31: v0.1.5.6 pin visual spec, painter auto-rebuild on gear/element change, proportional drawerSlideBurst (FB-084/085/086)
+    test('v0.1.5.6 / FB-084～092：方案 C 貼釘刻弧／厚環齒輪參數、動態簽章重繪與棘輪比例補播', () => {
+      assert(TUNING.APP_VERSION === 'v0.1.5.6', `版本常數應為 v0.1.5.6，實得 ${TUNING.APP_VERSION}`);
+      assert(PIN_VISUAL_SPEC.arcR === 7.2 && PIN_VISUAL_SPEC.arcWidth === 1.3, 'arcR/arcWidth 應為 7.2/1.3');
+      assert(PIN_VISUAL_SPEC.arcSpanDeg === 36 && PIN_VISUAL_SPEC.arcPitchDeg === 55, 'arcSpan/arcPitch 應為 36/55');
+      assert(PIN_VISUAL_SPEC.gearRootR === 8.6 && PIN_VISUAL_SPEC.gearToothH === 1.5 && PIN_VISUAL_SPEC.gearHoleR === 3.0, 'gear 幾何應為 8.6/1.5/3.0');
+      assert(PIN_VISUAL_SPEC.carveRimAlpha === 0.20, 'carveRimAlpha 應為 0.20');
+
+      const b = createBoard(CLASSIC_CABINET);
+      const w = new World(b, { seed: 20261229 });
+      const canvas = document.createElement('canvas');
+      canvas.width = 400;
+      canvas.height = 560;
+      const painter = createBoardPainter(canvas, b);
+      // Configure mixed pins: copper, pure element Lv.1/2/3, copper+gear Lv.2, element+gear Lv.3
+      b.pins[1].element = 'fire'; b.pins[1].level = 1;
+      b.pins[2].element = 'water'; b.pins[2].level = 2;
+      b.pins[3].element = 'air'; b.pins[3].level = 3;
+      b.pins[4].gear = { level: 2, omega: 3.5 };
+      b.pins[5].element = 'earth'; b.pins[5].level = 3; b.pins[5].gear = { level: 3, omega: 3.5 };
+      painter.render({
+        world: w,
+        stageState: null,
+        elementSnap: null,
+        plunger: null,
+        effects: null,
+        isP0: true
+      });
+      // Mutate gear level in-place to confirm computePinSignature triggers rebuild without throwing
+      b.pins[5].gear.level = 1;
+      painter.render({
+        world: w,
+        stageState: null,
+        elementSnap: null,
+        plunger: null,
+        effects: null,
+        isP0: true
+      });
+
+      const synth = createSynth();
+      synth.setMuted(true);
+      synth.drawerSlideBurst(1);
+      synth.drawerSlideBurst(-1);
+      synth.drawerSlideBurst(1, { startP: 0.15, remaining: 0.85 });
+      synth.drawerSlideBurst(-1, { startP: 0.92, remaining: 0.08 });
+      return `ver=${TUNING.APP_VERSION}, spec=7.2/1.3/36/55+8.6/1.5/3.0, painter=OK, burst=OK`;
     });
 
     // Render report

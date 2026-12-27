@@ -29,6 +29,13 @@
   --card-w: 74.4px;
   --card-h: 81.8px;
   --card-ratio: 0.9091;
+
+  /* FB-087: 4 high-contrast semantic drag-guide colors (Alchemy=Blue, Slot=Gold, Buy&Use=Green, Sell=Red) */
+  --guide-alchemy: #4db8ff;
+  --guide-slot: #f5c84c;
+  --guide-buy: #56d882;
+  --guide-use: #56d882;
+  --guide-sell: #ff6b7d;
 }
 
 * {
@@ -1542,12 +1549,26 @@ html.is-standalone {
   box-shadow: 0 4px 12px rgba(212, 164, 84, 0.28);
 }
 
-/* Gameplay Read-Only Backpack View (cards/empty slots + bottom return button ONLY!) */
+/* Gameplay Read-Only Backpack View (FB-091 aligned pixel-for-pixel with .buy-upper!) */
 .backpack-view {
   display: none;
   flex-direction: column;
-  gap: 10px;
+  gap: 7px;
   height: 100%;
+  min-height: 0;
+}
+.play-bp-box {
+  flex: 1;
+  min-height: 0;
+  position: relative;
+  border-radius: 10px;
+  background: rgba(14, 11, 8, 0.62);
+  border: 1px solid rgba(212, 164, 84, 0.2);
+  padding: 7px 8px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
 }
 .shop-layer.show-backpack .shop-view,
 .shop-layer.show-backpack #buyDrawerRoot { display: none; }
@@ -1762,6 +1783,10 @@ html.is-standalone {
   color: var(--gold);
 }
 
+.dock-cards-wrap {
+  position: relative;
+  flex: 0 0 auto;
+}
 .dock-row-cards {
   flex: 0 0 auto;
   display: flex;
@@ -1769,6 +1794,53 @@ html.is-standalone {
   justify-content: center;
   gap: var(--card-gap);
   padding: 2px 0;
+}
+/* FB-090: Upward Use Drop Zone framing Row 3 (#rowCards) ONLY so Rows 1-2 stay clear! */
+.dock-use-zone {
+  position: absolute;
+  inset: -2px;
+  border-radius: 9px;
+  border: 1.5px dashed var(--guide-use);
+  background: color-mix(in srgb, var(--guide-use) 8%, transparent);
+  box-shadow: 0 0 14px color-mix(in srgb, var(--guide-use) 38%, transparent), inset 0 0 16px color-mix(in srgb, var(--guide-use) 14%, transparent);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.14s ease, border-color 0.14s ease, background 0.14s ease, box-shadow 0.14s ease;
+  z-index: 12;
+}
+.dock-use-zone.is-hot { opacity: 1; }
+.dock-use-zone.is-hover {
+  opacity: 1;
+  border-style: solid;
+  border-color: #e6fff0;
+  background: color-mix(in srgb, var(--guide-use) 18%, transparent);
+  box-shadow: 0 0 20px color-mix(in srgb, var(--guide-use) 68%, transparent), inset 0 0 22px color-mix(in srgb, var(--guide-use) 24%, transparent);
+}
+.dock-use-zone.is-denied {
+  opacity: 1;
+  border-color: var(--guide-sell);
+  background: color-mix(in srgb, var(--guide-sell) 10%, transparent);
+  box-shadow: 0 0 14px color-mix(in srgb, var(--guide-sell) 42%, transparent);
+}
+.dock-use-pill {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  background: rgba(12, 30, 20, 0.92);
+  border: 1.5px solid var(--guide-use);
+  color: #dcffe8;
+  font-size: 12px;
+  font-weight: 900;
+  padding: 5px 14px;
+  border-radius: 999px;
+  white-space: nowrap;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.65);
+}
+.dock-use-zone.is-denied .dock-use-pill {
+  border-color: var(--guide-sell);
+  color: #ffd0d8;
+  background: rgba(42, 14, 18, 0.92);
 }
 
 .slot-card {
@@ -2792,13 +2864,15 @@ html.is-standalone {
   max-width: 100%;
 }
 .slot-card.drop-hot {
-  border-color: #6ce8dc;
-  box-shadow: 0 0 12px rgba(108, 232, 220, 0.55), inset 0 0 10px rgba(108, 232, 220, 0.25);
+  border-color: var(--guide-slot) !important;
+  border-style: dashed !important;
+  box-shadow: 0 0 12px color-mix(in srgb, var(--guide-slot) 44%, transparent);
 }
 .slot-card.drop-hover {
-  border-color: #fff3b8;
-  background: linear-gradient(180deg, #3c3422, #1f1a10);
-  box-shadow: 0 0 16px rgba(245, 200, 76, 0.85);
+  border-color: #fff6c8 !important;
+  border-style: solid !important;
+  background: color-mix(in srgb, var(--guide-slot) 20%, transparent) !important;
+  box-shadow: 0 0 18px color-mix(in srgb, var(--guide-slot) 70%, transparent);
 }
 
 /* Part pin-selection non-cancellable banner */
@@ -2841,36 +2915,46 @@ html.is-standalone {
   flex-direction: column;
 }
 .buy-upper.drop-hot {
-  border-color: rgba(82, 199, 242, 0.85);
-  box-shadow: inset 0 0 16px rgba(82, 199, 242, 0.18);
+  border-color: rgba(224, 214, 198, 0.78);
+  border-style: dashed;
+  box-shadow: inset 0 0 16px rgba(224, 214, 198, 0.14);
 }
 .buy-upper.drop-hover {
-  border-color: #7ee3ff;
+  border-color: #fff4df;
   border-style: dashed;
-  background: rgba(82, 199, 242, 0.1);
-  box-shadow: inset 0 0 22px rgba(82, 199, 242, 0.28);
+  background: rgba(224, 214, 198, 0.1);
+  box-shadow: inset 0 0 22px rgba(224, 214, 198, 0.24);
 }
 .buy-lower {
   position: relative;
-  flex: 0 0 calc(var(--card-h, 82px) + 84px);
+  flex: 0 0 calc(var(--card-h, 80px) + 52px);
   border-radius: 10px;
   background: linear-gradient(180deg, rgba(31, 25, 19, 0.92), rgba(20, 16, 13, 0.95));
   border: 1px solid #3f3224;
-  padding: 8px 8px 10px;
+  padding: 6px 8px 7px;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
   overflow: hidden;
 }
 #buyStagePane {
+  justify-content: flex-start;
+  gap: 5px;
+}
+.stage-info-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
   justify-content: center;
+  gap: 5px;
 }
 .buy-pane {
   display: none;
   flex: 1;
   min-height: 0;
   flex-direction: column;
-  gap: 8px;
+  gap: 7px;
 }
 .buy-pane.active {
   display: flex;
@@ -2885,7 +2969,7 @@ html.is-standalone {
   pointer-events: none;
 }
 .buy-upper > .buy-pane { inset: 7px 8px; }
-.buy-lower > .buy-pane { inset: 8px 8px 10px; }
+.buy-lower > .buy-pane { inset: 6px 8px 7px; }
 .buy-upper > .buy-pane.active,
 .buy-lower > .buy-pane.active {
   opacity: 1;
@@ -2900,8 +2984,16 @@ html.is-standalone {
   z-index: 1;
 }
 .shop-pane-clean {
+  justify-content: flex-start;
+  gap: 6px;
+}
+.shop-shelf-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
   justify-content: center;
-  gap: 16px;
+  gap: 12px;
 }
 .shop-grid-4, .shop-row2-grid {
   display: flex;
@@ -3051,15 +3143,15 @@ html.is-standalone {
 }
 .refresh-vert-btn:active { transform: scale(0.96); }
 .refresh-vert-btn.compact-hz {
-  width: 48px;
-  height: 54px;
-  flex: 0 0 48px;
-  padding: 6px 3px 5px;
+  width: 46px;
+  height: 48px;
+  flex: 0 0 46px;
+  padding: 5px 3px 4px;
   justify-content: space-between;
   background: linear-gradient(180deg, #31212a, #1c1218);
   border-color: rgba(240, 90, 114, 0.55);
   color: #ffdbe2;
-  gap: 3px;
+  gap: 2px;
 }
 .refresh-vert-btn.unaffordable { opacity: 0.45; border-color: rgba(227, 74, 95, 0.5); }
 .refresh-vert-btn .rf-ico { width: 32px; height: 32px; display: inline-flex; color: #f3d28c; }
@@ -3149,34 +3241,61 @@ html.is-standalone {
 .stage-mod-card {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 7px;
   background: rgba(34, 24, 20, 0.85);
   border: 1px solid rgba(212, 164, 84, 0.32);
   border-radius: 8px;
-  padding: 7px 8px;
+  padding: 5px 7px;
   cursor: pointer;
 }
 .stage-mod-card.is-calm { cursor: default; opacity: 0.82; }
 .stage-mod-ico { font-size: 22px; width: 28px; display: flex; justify-content: center; flex-shrink: 0; }
 .stage-mod-body { flex: 1; min-width: 0; }
 .stage-mod-name { font-size: 12px; font-weight: 900; color: #ffe5a3; }
-.stage-mod-desc { font-size: 10.5px; color: #c7bba6; line-height: 1.35; }
+.stage-mod-desc { font-size: 10.5px; color: #c7bba6; line-height: 1.3; }
 
-/* Lower B Pane: Interactive Card Alchemy Bench (FB-065) */
+/* Unified 4-Box Pane Headers (FB-088 / FB-091) */
+.pane-hdr,
 .alchemy-hdr {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  min-height: 26px;
+  min-height: 22px;
   padding: 0 2px;
   font-size: 11.5px;
   font-weight: 800;
   color: #d6c5a3;
+  flex-shrink: 0;
+  gap: 6px;
 }
+.hdr-count {
+  color: #9e907a;
+  font-weight: 700;
+  margin-left: 3px;
+  font-variant-numeric: tabular-nums;
+}
+.hdr-sort-btn {
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 6px;
+  border: 1px solid #594630;
+  background: rgba(212, 164, 84, 0.1);
+  color: #f0cf84;
+  font-size: 10.5px;
+  font-weight: 800;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  transition: background 0.14s ease, border-color 0.14s ease, transform 0.1s ease;
+}
+.hdr-sort-btn:hover { background: rgba(212, 164, 84, 0.22); border-color: var(--gold); }
+.hdr-sort-btn:active { transform: scale(0.95); }
+.hdr-sort-btn svg { width: 12px; height: 12px; display: block; }
 .recipe-ico-btn {
-  width: 26px;
-  height: 26px;
-  border-radius: 7px;
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
   border: 1px solid #594630;
   background: rgba(212, 164, 84, 0.1);
   color: #f0cf84;
@@ -3188,14 +3307,14 @@ html.is-standalone {
 }
 .recipe-ico-btn:hover { background: rgba(212, 164, 84, 0.22); border-color: var(--gold); }
 .recipe-ico-btn:active { transform: scale(0.94); }
-.recipe-ico-btn svg { width: 15px; height: 15px; display: block; }
+.recipe-ico-btn svg { width: 14px; height: 14px; display: block; }
 .alchemy-slots-row {
   flex: 1;
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 4px;
-  padding-top: 6px;
+  padding-top: 2px;
 }
 .alchemy-sock {
   width: var(--card-w, 74px);
@@ -3215,14 +3334,14 @@ html.is-standalone {
   background: transparent;
 }
 .alchemy-sock.drop-hot {
-  border-color: var(--gold);
-  box-shadow: 0 0 12px rgba(245, 200, 76, 0.34);
+  border-color: var(--guide-alchemy);
+  box-shadow: 0 0 12px color-mix(in srgb, var(--guide-alchemy) 45%, transparent), inset 0 0 10px color-mix(in srgb, var(--guide-alchemy) 18%, transparent);
 }
 .alchemy-sock.drop-hover {
-  border-color: #fff2a8;
+  border-color: #e6fffc;
   border-style: solid;
-  background: rgba(245, 200, 76, 0.16);
-  box-shadow: 0 0 18px rgba(245, 200, 76, 0.62);
+  background: color-mix(in srgb, var(--guide-alchemy) 20%, transparent);
+  box-shadow: 0 0 18px color-mix(in srgb, var(--guide-alchemy) 72%, transparent);
   transform: translateY(-2px);
 }
 .alchemy-sock.result {
@@ -3307,8 +3426,27 @@ html.is-standalone {
   align-content: start;
   justify-content: center;
   justify-items: center;
-  padding: 2px 2px 44px;
+  padding: 2px 2px 6px;
   touch-action: pan-y;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+/* FB-092: Hide native white desktop scrollbars inside mobile shell */
+.bp-grid::-webkit-scrollbar,
+.menu-body::-webkit-scrollbar,
+.inspect-desc::-webkit-scrollbar,
+.summary-list::-webkit-scrollbar,
+.dbg-log::-webkit-scrollbar,
+.modal-card::-webkit-scrollbar {
+  display: none;
+}
+.menu-body,
+.inspect-desc,
+.summary-list,
+.dbg-log,
+.modal-card {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
 }
 .bp-sort-fab {
   position: absolute;
@@ -3387,22 +3525,25 @@ html.is-standalone {
   padding: 0 5px;
   line-height: 1.35;
 }
-.shop-act-btn.buy-drop-hot, .shop-act-btn.use-drop-hot {
-  border-color: #68e8dd;
-  background: rgba(34, 96, 94, 0.85);
-  color: #c8fff9;
-  box-shadow: 0 0 12px rgba(104, 232, 221, 0.45);
-}
-.shop-act-btn.buy-drop-hover, .shop-act-btn.use-drop-hover {
-  border-color: #fff3b8;
-  background: rgba(112, 168, 92, 0.92);
-  color: #ffffff;
+.shop-act-btn.buy-drop-hot {
+  background: color-mix(in srgb, var(--guide-buy) 18%, #161410);
+  border-color: var(--guide-buy);
+  color: #e2ffe9;
+  box-shadow: 0 0 14px color-mix(in srgb, var(--guide-buy) 42%, transparent);
   transform: scale(1.03);
 }
+.shop-act-btn.buy-drop-hover {
+  background: color-mix(in srgb, var(--guide-buy) 34%, #161410);
+  border-color: #eaffef;
+  color: #ffffff;
+  box-shadow: 0 0 20px color-mix(in srgb, var(--guide-buy) 70%, transparent);
+  transform: scale(1.06);
+}
 .shop-act-btn.buy-drop-denied {
-  border-color: #e34a5f;
+  border-color: var(--guide-sell);
   background: rgba(88, 22, 32, 0.85);
   color: #ffb8c2;
+  box-shadow: 0 0 12px rgba(255, 107, 125, 0.35);
 }
 .drag-action-zones {
   position: absolute;
@@ -3423,23 +3564,21 @@ html.is-standalone {
   gap: 5px;
   font-size: 13px;
   font-weight: 900;
-  border: 1.5px solid rgba(255, 255, 255, 0.25);
+  border: 1.5px dashed;
+  transition: transform 0.12s ease, background 0.12s ease, box-shadow 0.12s ease;
 }
 .drag-zone.hidden { display: none; }
-.drag-zone.zone-use {
-  background: rgba(30, 86, 118, 0.94);
-  border-color: #67c9f0;
-  color: #d6f3ff;
-}
 .drag-zone.zone-sell {
-  background: rgba(118, 34, 48, 0.94);
-  border-color: #ff6b7d;
+  background: color-mix(in srgb, var(--guide-sell) 22%, #181010);
+  border-color: var(--guide-sell);
   color: #ffdbe0;
 }
-.drag-zone.drop-hover {
-  transform: scale(1.03);
-  filter: brightness(1.22);
-  border-color: #fff3b8;
+.drag-zone.zone-sell.drop-hover {
+  background: color-mix(in srgb, var(--guide-sell) 44%, #181010);
+  border-style: solid;
+  border-color: #fff0f2;
+  box-shadow: 0 0 18px color-mix(in srgb, var(--guide-sell) 62%, transparent);
+  transform: scale(1.02);
 }
 
 /* 1:1 local-coordinate Drag Ghost inside #phoneScreen (FB-069) */
@@ -3588,17 +3727,18 @@ html.is-standalone {
 .pack-rip-actor.part { border-color: #67c9f0; box-shadow: 0 0 24px rgba(103, 201, 240, 0.55); }
 .pack-rip-actor.potion { border-color: #7cd47c; box-shadow: 0 0 24px rgba(124, 212, 124, 0.55); }
 @keyframes packRipShake {
-  0%, 100% { filter: brightness(1); }
-  25% { filter: brightness(1.45) rotate(-4deg); }
-  55% { filter: brightness(1.75) rotate(4deg); }
-  85% { filter: brightness(2.0); }
+  0%, 100% { filter: brightness(1); transform: translate(-50%, -50%) scale(1.18); }
+  20% { filter: brightness(1.35); transform: translate(-50%, -50%) scale(1.22) rotate(-5deg); }
+  40% { filter: brightness(1.55); transform: translate(-50%, -50%) scale(1.26) rotate(5deg); }
+  62% { filter: brightness(1.85); transform: translate(-50%, -50%) scale(1.3) rotate(-3deg); }
+  85% { filter: brightness(2.2); transform: translate(-50%, -50%) scale(1.34) rotate(2deg); }
 }
 .pack-rip-actor.is-shaking {
-  animation: packRipShake 0.16s ease-out;
+  animation: packRipShake 0.36s ease-out forwards;
 }
 @keyframes packRipFlash {
-  0% { opacity: 0.95; transform: translate(-50%, -50%) scale(0.4); }
-  100% { opacity: 0; transform: translate(-50%, -50%) scale(2.8); }
+  0% { opacity: 0.96; transform: translate(-50%, -50%) scale(0.35); }
+  100% { opacity: 0; transform: translate(-50%, -50%) scale(3.1); }
 }
 .pack-rip-flash {
   position: absolute;
@@ -3608,7 +3748,7 @@ html.is-standalone {
   pointer-events: none;
   z-index: 14;
   background: radial-gradient(circle, rgba(255, 232, 145, 0.92), rgba(245, 200, 76, 0) 70%);
-  animation: packRipFlash 0.24s ease-out forwards;
+  animation: packRipFlash 0.42s ease-out forwards;
 }
 .pack-rip-flash.part {
   background: radial-gradient(circle, rgba(168, 240, 255, 0.92), rgba(103, 201, 240, 0) 70%);
@@ -3617,12 +3757,12 @@ html.is-standalone {
   background: radial-gradient(circle, rgba(182, 248, 182, 0.92), rgba(124, 212, 124, 0) 70%);
 }
 @keyframes packCardFanIn {
-  0% { opacity: 0; transform: translateX(var(--fan-dx, 0px)) scale(0.55); }
-  68% { opacity: 1; transform: translateX(0) scale(1.06); }
+  0% { opacity: 0; transform: translateX(var(--fan-dx, 0px)) scale(0.5); }
+  65% { opacity: 1; transform: translateX(0) scale(1.07); }
   100% { opacity: 1; transform: translateX(0) scale(1); }
 }
 .pack-card-enter {
-  animation: packCardFanIn 0.24s cubic-bezier(0.22, 1.28, 0.36, 1) both;
+  animation: packCardFanIn 0.34s cubic-bezier(0.22, 1.28, 0.36, 1) both;
 }
 
 /* Full-size Inspect Card Action Buttons */

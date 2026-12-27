@@ -112,6 +112,8 @@ export function createShopView({
   const btnSkipPack = document.getElementById('btnSkipPack');
   const buyBpGrid = document.getElementById('buyBpGrid');
   const playBpGrid = document.getElementById('playBpGrid');
+  const buyBpCount = document.getElementById('buyBpCount');
+  const playBpCount = document.getElementById('playBpCount');
   const btnBuyBpSort = document.getElementById('btnBuyBpSort');
   const btnPlayBpSort = document.getElementById('btnPlayBpSort');
   const alchemySlot0 = document.getElementById('alchemySlot0');
@@ -128,8 +130,10 @@ export function createShopView({
   const buyTabBtnIco = document.getElementById('buyTabBtnIco');
   const buyTabBtnLbl = document.getElementById('buyTabBtnLbl');
   const buyTabBpCount = document.getElementById('buyTabBpCount');
-  const dropZoneUse = document.getElementById('dropZoneUse');
   const dropZoneSell = document.getElementById('dropZoneSell');
+  const dockCardsWrap = document.getElementById('dockCardsWrap');
+  const dockUseZone = document.getElementById('dockUseZone');
+  const dockUsePill = document.getElementById('dockUsePill');
   const dragGhost = document.getElementById('dragGhost');
   const previewReturnZone = document.getElementById('previewReturnZone');
   const btnCloseBackpack = document.getElementById('btnCloseBackpack');
@@ -139,6 +143,7 @@ export function createShopView({
   const closeBpBtnIco = document.getElementById('closeBpBtnIco');
   const recipeBookBtnIco = document.getElementById('recipeBookBtnIco');
   const alchemyConfirmIco = document.getElementById('alchemyConfirmIco');
+  if (previewBtnIco) previewBtnIco.innerHTML = UI_SVGS.arch;
   if (nextStageBtnIco) nextStageBtnIco.innerHTML = UI_SVGS.play;
   if (closeBpBtnIco) closeBpBtnIco.innerHTML = UI_SVGS.down;
   if (recipeBookBtnIco) recipeBookBtnIco.innerHTML = UI_SVGS.book;
@@ -276,9 +281,20 @@ export function createShopView({
 
   function resetPreviewBtnVisual() {
     if (!btnPreviewBoard) return;
-    btnPreviewBoard.classList.remove('use-drop-hot', 'use-drop-hover', 'buy-drop-denied');
     if (previewBtnIco) previewBtnIco.innerHTML = UI_SVGS.arch;
     if (previewBtnLbl) previewBtnLbl.textContent = '檯面';
+  }
+
+  function clearDockUseZone() {
+    dockUseZone?.classList.remove('is-hot', 'is-hover', 'is-denied');
+  }
+
+  function showDockUseZone(label, denied = false) {
+    if (!dockUseZone) return;
+    if (dockUsePill) dockUsePill.textContent = label;
+    dockUseZone.classList.toggle('is-hot', !denied);
+    dockUseZone.classList.toggle('is-denied', denied);
+    dockUseZone.classList.remove('is-hover');
   }
 
   function syncBuyTabButton(overrideCount = null) {
@@ -316,7 +332,7 @@ export function createShopView({
     btnToggleBuyTab?.classList.remove('buy-drop-hot', 'buy-drop-hover', 'buy-drop-denied');
     syncBuyTabButton();
     resetPreviewBtnVisual();
-    dropZoneUse?.classList.remove('drop-hover', 'hidden');
+    clearDockUseZone();
     dropZoneSell?.classList.remove('drop-hover');
     buyUpper?.classList.remove('drop-hot', 'drop-hover');
     document.querySelectorAll('#rowCards .slot-card').forEach((s) => s.classList.remove('drop-hot', 'drop-hover'));
@@ -401,16 +417,13 @@ export function createShopView({
           document.querySelectorAll('#rowCards .slot-card.is-empty').forEach((s) => s.classList.add('drop-hot'));
         }
         if (meta.source === 'shop_offer' && (meta.card.kind === 'part' || meta.card.kind === 'potion')) {
-          btnPreviewBoard?.classList.add(ok ? 'use-drop-hot' : 'buy-drop-denied');
-          if (previewBtnIco) previewBtnIco.innerHTML = ok ? UI_SVGS.bolt : UI_SVGS.cross;
-          if (previewBtnLbl) previewBtnLbl.textContent = ok ? `買並用 -${price}` : '金幣不足';
+          const lbl = meta.card.kind === 'part' ? `買並選釘 -${price}` : `買並用 -${price}`;
+          showDockUseZone(ok ? lbl : '金幣不足', !ok);
         }
       } else if (meta.source === 'pack_choice') {
         const pKind = run.openPack?.packKind || meta.card.kind;
         if (pKind === 'part' || pKind === 'potion') {
-          btnPreviewBoard?.classList.add('use-drop-hot');
-          if (previewBtnIco) previewBtnIco.innerHTML = UI_SVGS.bolt;
-          if (previewBtnLbl) previewBtnLbl.textContent = pKind === 'part' ? '選釘使用' : '立即使用';
+          showDockUseZone(pKind === 'part' ? '選釘使用' : '立即使用', false);
         } else {
           btnToggleBuyTab?.classList.add('buy-drop-hot');
           if (buyTabBtnIco) buyTabBtnIco.innerHTML = UI_SVGS.backpack;
@@ -431,12 +444,7 @@ export function createShopView({
             dropZoneSell.innerHTML = `<span class="ui-svg-ico sm">${SVG_COIN}</span><span>賣出 (+${c.sellValue})</span>`;
           }
           if (meta.source !== 'equipped_slot' && (c.kind === 'part' || c.kind === 'potion')) {
-            dropZoneUse?.classList.remove('hidden');
-            if (dropZoneUse) {
-              dropZoneUse.innerHTML = `<span class="ui-svg-ico sm">${UI_SVGS.bolt}</span><span>${c.kind === 'part' ? '使用選釘' : '立即使用'}</span>`;
-            }
-          } else {
-            dropZoneUse?.classList.add('hidden');
+            showDockUseZone(c.kind === 'part' ? '選釘使用' : '立即使用', false);
           }
         }
         if (c.kind === 'card') {
@@ -472,8 +480,7 @@ export function createShopView({
       smoothTilt = smoothTilt * 0.58 + targetTilt * 0.42;
 
       btnToggleBuyTab?.classList.remove('buy-drop-hover');
-      btnPreviewBoard?.classList.remove('use-drop-hover');
-      dropZoneUse?.classList.remove('drop-hover');
+      dockUseZone?.classList.remove('is-hover');
       dropZoneSell?.classList.remove('drop-hover');
       buyUpper?.classList.remove('drop-hover');
       document.querySelectorAll('#rowCards .slot-card').forEach((s) => s.classList.remove('drop-hover'));
@@ -490,11 +497,11 @@ export function createShopView({
         } else if (btnToggleBuyTab?.classList.contains('buy-drop-denied') && pointInEl(x, y, btnToggleBuyTab)) {
           nextHoverKey = 'buy-denied';
           overDenied = true;
-        } else if (btnPreviewBoard?.classList.contains('use-drop-hot') && pointInEl(x, y, btnPreviewBoard)) {
-          btnPreviewBoard.classList.add('use-drop-hover');
-          nextHoverKey = 'preview-use';
-        } else if (btnPreviewBoard?.classList.contains('buy-drop-denied') && pointInEl(x, y, btnPreviewBoard)) {
-          nextHoverKey = 'preview-denied';
+        } else if (dockUseZone?.classList.contains('is-hot') && pointInEl(x, y, dockCardsWrap, MAGNET_PAD_PX)) {
+          dockUseZone.classList.add('is-hover');
+          nextHoverKey = 'dock-use';
+        } else if (dockUseZone?.classList.contains('is-denied') && pointInEl(x, y, dockCardsWrap, MAGNET_PAD_PX)) {
+          nextHoverKey = 'dock-use-denied';
           overDenied = true;
         } else {
           const hotSlots = Array.from(document.querySelectorAll('#rowCards .slot-card.drop-hot'));
@@ -511,9 +518,9 @@ export function createShopView({
         meta.source === 'alchemy_input' ||
         meta.source === 'alchemy_output'
       ) {
-        if (run.macroMode === 'buy' && dropZoneUse && !dropZoneUse.classList.contains('hidden') && pointInEl(x, y, dropZoneUse)) {
-          dropZoneUse.classList.add('drop-hover');
-          nextHoverKey = 'zone-use';
+        if (dockUseZone?.classList.contains('is-hot') && pointInEl(x, y, dockCardsWrap, MAGNET_PAD_PX)) {
+          dockUseZone.classList.add('is-hover');
+          nextHoverKey = 'dock-use';
         } else if (run.macroMode === 'buy' && dropZoneSell && pointInEl(x, y, dropZoneSell)) {
           dropZoneSell.classList.add('drop-hover');
           nextHoverKey = 'zone-sell';
@@ -616,8 +623,7 @@ export function createShopView({
       const hoveredSlot = document.querySelector('#rowCards .slot-card.drop-hover');
       const hoveredAlch = document.querySelector('.alchemy-sock.drop-hover');
       const overBuyBtn = btnToggleBuyTab?.classList.contains('buy-drop-hover');
-      const overPreviewUse = btnPreviewBoard?.classList.contains('use-drop-hover');
-      const overUse = dropZoneUse?.classList.contains('drop-hover');
+      const overDockUse = dockUseZone?.classList.contains('is-hover');
       const overSell = dropZoneSell?.classList.contains('drop-hover');
       const overUnequip = buyUpper?.classList.contains('drop-hover');
 
@@ -625,15 +631,15 @@ export function createShopView({
       if (!cancelled) {
         if (meta.source === 'shop_offer') {
           if (overBuyBtn) actionFn = () => onBuyOfferToBackpack?.(meta.offerIdx);
-          else if (overPreviewUse) actionFn = () => onBuyOfferAndUse?.(meta.offerIdx);
+          else if (overDockUse) actionFn = () => onBuyOfferAndUse?.(meta.offerIdx);
           else if (hoveredSlot) actionFn = () => onBuyOfferToSlot?.(meta.offerIdx, Number(hoveredSlot.dataset.slotIdx));
         } else if (meta.source === 'shop_pack') {
           if (overBuyBtn) actionFn = () => onBuyAndOpenPack?.(meta.packIdx);
         } else if (meta.source === 'pack_choice') {
-          if (overPreviewUse || overBuyBtn) actionFn = () => onClaimPackCard?.(meta.choiceIdx, -1);
+          if (overDockUse || overBuyBtn) actionFn = () => onClaimPackCard?.(meta.choiceIdx, -1);
           else if (hoveredSlot) actionFn = () => onClaimPackCard?.(meta.choiceIdx, Number(hoveredSlot.dataset.slotIdx));
         } else if (meta.source === 'buy_backpack') {
-          if (overUse) actionFn = () => onUseBackpackCard?.(meta.card.uid);
+          if (overDockUse) actionFn = () => onUseBackpackCard?.(meta.card.uid);
           else if (overSell) actionFn = () => onSellFromBackpack?.(meta.card.uid);
           else if (hoveredAlch) actionFn = () => onMoveToAlchemyInput?.('buy_backpack', meta.card.uid, Number(hoveredAlch.dataset.alchIdx));
           else if (hoveredSlot) actionFn = () => onEquipFromBackpack?.(meta.card.uid, Number(hoveredSlot.dataset.slotIdx));
@@ -643,13 +649,13 @@ export function createShopView({
           else if (overUnequip) actionFn = () => onUnequipSlot?.(meta.slotIdx);
           else if (hoveredSlot) actionFn = () => onSwapSlots?.(meta.slotIdx, Number(hoveredSlot.dataset.slotIdx));
         } else if (meta.source === 'alchemy_input') {
-          if (overUse) actionFn = () => onUseFromAlchemy?.('alchemy_input', meta.alchIdx);
+          if (overDockUse) actionFn = () => onUseFromAlchemy?.('alchemy_input', meta.alchIdx);
           else if (overSell) actionFn = () => onSellFromAlchemy?.('alchemy_input', meta.alchIdx);
           else if (hoveredAlch) actionFn = () => onMoveToAlchemyInput?.('alchemy_input', meta.alchIdx, Number(hoveredAlch.dataset.alchIdx));
           else if (overUnequip) actionFn = () => onMoveFromAlchemyToBackpack?.(meta.alchIdx);
           else if (hoveredSlot) actionFn = () => onMoveFromAlchemyToSlot?.(meta.alchIdx, Number(hoveredSlot.dataset.slotIdx));
         } else if (meta.source === 'alchemy_output') {
-          if (overUse) actionFn = () => onUseFromAlchemy?.('alchemy_output', 0);
+          if (overDockUse) actionFn = () => onUseFromAlchemy?.('alchemy_output', 0);
           else if (overSell) actionFn = () => onSellFromAlchemy?.('alchemy_output', 0);
           else if (overUnequip) actionFn = () => onClaimAlchemyOutputToBackpack?.();
           else if (hoveredSlot) actionFn = () => onClaimAlchemyOutputToSlot?.(Number(hoveredSlot.dataset.slotIdx));
@@ -719,6 +725,7 @@ export function createShopView({
   }
 
   function renderBuyBackpackGrid() {
+    if (buyBpCount) buyBpCount.textContent = `(${run.backpack.length})`;
     if (!buyBpGrid) return;
     buyBpGrid.innerHTML = '';
     const items = sortedBackpack();
@@ -733,6 +740,7 @@ export function createShopView({
 
   function renderGameplayBackpack() {
     syncSortButtons();
+    if (playBpCount) playBpCount.textContent = `(${run.backpack.length})`;
     if (!playBpGrid) return;
     playBpGrid.innerHTML = '';
     const items = sortedBackpack();
@@ -893,7 +901,7 @@ export function createShopView({
       }
     }
 
-    // 4. Lower A: Upcoming Stage Info & Vertical Hazard Refresh Button
+    // 4. Lower A: Upcoming Stage Info (FB-088 pure text header + details in lower body)
     if (buyStagePane && stageDef) {
       const isBoss = stageDef.type === 'boss';
       const isMid = stageDef.type === 'mid';
@@ -902,20 +910,23 @@ export function createShopView({
       const titleTxt = isBoss ? `${stageDef.code} ${stageDef.bossName || '黃銅鍋爐偶'}` : `${stageDef.code} 關`;
       const hCost = getHazardRerollCost(stageDef.type, run.hazardRerollCount);
       buyStagePane.innerHTML = `
-        <div class="stage-info-top">
-          <div class="stage-info-badge">
-            <span class="stage-type-pill ${pillCls}">${pillLbl}</span>
-            <span>${titleTxt}</span>
+        <div class="pane-hdr"><span>關卡資訊</span></div>
+        <div class="stage-info-body">
+          <div class="stage-info-top">
+            <div class="stage-info-badge">
+              <span class="stage-type-pill ${pillCls}">${pillLbl}</span>
+              <span>${titleTxt}</span>
+            </div>
+            <div class="stage-info-target">${isBoss ? SVG_BLOOD_DROP : SVG_TARGET}<span>${stageDef.target.toLocaleString()}</span></div>
           </div>
-          <div class="stage-info-target">${isBoss ? SVG_BLOOD_DROP : SVG_TARGET}<span>${stageDef.target.toLocaleString()}</span></div>
-        </div>
-        <div class="stage-mod-card${stageDef.type === 'small' ? ' is-calm' : ''}" id="buyStageModCard">
-          <div class="stage-mod-ico">${stageDef.modifier?.icon || `<span class="ui-svg-ico lg">${UI_SVGS.calm}</span>`}</div>
-          <div class="stage-mod-body">
-            <div class="stage-mod-name">${stageDef.modifier?.name || '無關卡干擾'}</div>
-            <div class="stage-mod-desc">${stageDef.modifier?.desc || '純分數達標關卡，無額外干擾。'}</div>
+          <div class="stage-mod-card${stageDef.type === 'small' ? ' is-calm' : ''}" id="buyStageModCard">
+            <div class="stage-mod-ico">${stageDef.modifier?.icon || `<span class="ui-svg-ico lg">${UI_SVGS.calm}</span>`}</div>
+            <div class="stage-mod-body">
+              <div class="stage-mod-name">${stageDef.modifier?.name || '無關卡干擾'}</div>
+              <div class="stage-mod-desc">${stageDef.modifier?.desc || '純分數達標關卡，無額外干擾。'}</div>
+            </div>
+            ${stageDef.type !== 'small' ? `<button class="refresh-vert-btn compact-hz${run.redStoneCurrency < hCost ? ' unaffordable' : ''}" id="btnRerollHazard" type="button" title="花費賢者之石刷新關卡干擾"><span class="rf-ico">${UI_SVGS.refresh}</span><span class="rf-cost"><span class="ico-sage-gem">${SVG_SAGE_GEM}</span><span>${hCost}</span></span></button>` : ''}
           </div>
-          ${stageDef.type !== 'small' ? `<button class="refresh-vert-btn compact-hz${run.redStoneCurrency < hCost ? ' unaffordable' : ''}" id="btnRerollHazard" type="button" title="花費賢者之石刷新關卡干擾"><span class="rf-ico">${UI_SVGS.refresh}</span><span class="rf-cost"><span class="ico-sage-gem">${SVG_SAGE_GEM}</span><span>${hCost}</span></span></button>` : ''}
         </div>
       `;
       const modCard = buyStagePane.querySelector('#buyStageModCard');
@@ -1002,16 +1013,22 @@ export function createShopView({
     const actor = document.createElement('div');
     actor.className = `pack-rip-actor ${kindCls}`;
     actor.innerHTML = `<span class="pack-svg-ico ${kindCls === 'card' ? '' : kindCls}">${UI_SVGS[pk.key] || UI_SVGS.pack_card}</span><span class="shop-name">${pk.name}</span>`;
-    actor.style.transform = `translate3d(${sx.toFixed(1)}px, ${sy.toFixed(1)}px, 0) translate(-50%, -50%) scale(0.95)`;
+    actor.style.left = `${sx.toFixed(1)}px`;
+    actor.style.top = `${sy.toFixed(1)}px`;
+    actor.style.transform = 'translate(-50%, -50%) scale(0.95)';
     buyUpper.appendChild(actor);
 
     requestAnimationFrame(() => {
-      actor.style.transition = 'transform 160ms cubic-bezier(0.22, 1, 0.36, 1)';
-      actor.style.transform = `translate3d(${cx.toFixed(1)}px, ${cy.toFixed(1)}px, 0) translate(-50%, -50%) scale(1.16)`;
+      actor.style.transition = 'left 280ms cubic-bezier(0.22, 1, 0.36, 1), top 280ms cubic-bezier(0.22, 1, 0.36, 1), transform 280ms cubic-bezier(0.22, 1, 0.36, 1)';
+      actor.style.left = `${cx.toFixed(1)}px`;
+      actor.style.top = `${cy.toFixed(1)}px`;
+      actor.style.transform = 'translate(-50%, -50%) scale(1.18)';
     });
 
     setTimeout(() => {
       if (!actor.isConnected) return;
+      actor.style.transition = 'none';
+      actor.style.transform = '';
       actor.classList.add('is-shaking');
       const flash = document.createElement('div');
       flash.className = `pack-rip-flash ${kindCls}`;
@@ -1025,16 +1042,16 @@ export function createShopView({
         actor.remove();
         flash.remove();
         buyPackOverlay.classList.remove('is-pack-ripping');
-        const fanOffsets = [-22, 0, 22];
+        const fanOffsets = [-24, 0, 24];
         packOpenCards?.querySelectorAll('.shop-card').forEach((cardEl, i) => {
           cardEl.classList.remove('pack-card-enter');
           cardEl.style.setProperty('--fan-dx', `${fanOffsets[i] ?? 0}px`);
-          cardEl.style.animationDelay = `${i * 45}ms`;
+          cardEl.style.animationDelay = `${i * 90}ms`;
           void cardEl.offsetWidth;
           cardEl.classList.add('pack-card-enter');
         });
-      }, 170);
-    }, 160);
+      }, 360);
+    }, 280);
   }
 
   function animatePanePair(outEl, inEl, toBackpack, delayMs, seq) {
