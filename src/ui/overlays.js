@@ -444,7 +444,6 @@ export function createOverlays({
         const el = document.createElement('div');
         el.className = `shop-card r-${c.rarity} settle-reward-card`;
         el.innerHTML = `
-          <span class="sc-cat-dot ${c.catGroup === 'array' ? 'array' : ''}"></span>
           ${badgeHtml}
           <span class="shop-ico">${renderCardArtHtml(c, 'card')}</span>
           <span class="shop-name">${c.name}</span>

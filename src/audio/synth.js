@@ -10,6 +10,7 @@ export function createSynth() {
   let lastPinAt = 0;
   let lastBallAt = 0;
   let lastMapTickAt = 0;
+  let lastSnapAt = 0;
   let lastCreakAt = 0;
   let lastHopAt = 0;
 
@@ -213,6 +214,42 @@ export function createSynth() {
     cardClose() {
       bandpassNoise({ startFreq: 1400, endFreq: 540, duration: 0.065, gain: 0.05, q: 1.8 });
       tone({ type: 'triangle', freq: 460, endFreq: 250, duration: 0.075, gain: 0.05, attack: 0.003 });
+    },
+    cardNudge() {
+      bandpassNoise({ startFreq: 980, endFreq: 1240, duration: 0.024, gain: 0.032, q: 2.8 });
+      tone({ type: 'triangle', freq: 520, endFreq: 620, duration: 0.025, gain: 0.032, attack: 0.002 });
+    },
+    cardPickup() {
+      bandpassNoise({ startFreq: 760, endFreq: 1550, duration: 0.045, gain: 0.05, q: 2.0 });
+      tone({ type: 'triangle', freq: 340, endFreq: 510, duration: 0.045, gain: 0.05, attack: 0.002 });
+    },
+    cardSnap() {
+      const now = performance.now();
+      if (now - lastSnapAt < 40) return;
+      lastSnapAt = now;
+      tone({ type: 'triangle', freq: 1180, endFreq: 720, duration: 0.018, gain: 0.042, attack: 0.001 });
+      tone({ type: 'sine', freq: 1950, endFreq: 1300, duration: 0.014, gain: 0.024, attack: 0.001 });
+    },
+    cardDrop() {
+      tone({ type: 'triangle', freq: 260, endFreq: 185, duration: 0.055, gain: 0.075, attack: 0.002 });
+      tone({ type: 'triangle', freq: 780, endFreq: 520, duration: 0.03, gain: 0.052, attack: 0.001 });
+    },
+    cardReturn() {
+      tone({ type: 'triangle', freq: 420, endFreq: 270, duration: 0.065, gain: 0.042, attack: 0.002 });
+    },
+    cardDenied() {
+      tone({ type: 'triangle', freq: 155, endFreq: 110, duration: 0.065, gain: 0.075, attack: 0.002 });
+      tone({ type: 'triangle', freq: 130, endFreq: 95, duration: 0.065, gain: 0.075, delay: 0.075, attack: 0.002 });
+    },
+    packRip() {
+      bandpassNoise({ startFreq: 1800, endFreq: 420, duration: 0.14, gain: 0.075, q: 1.6 });
+      [587.33, 880, 1174.66].forEach((f, i) => {
+        tone({ type: 'triangle', freq: f, duration: 0.12, gain: 0.065, delay: 0.04 + i * 0.04, attack: 0.002 });
+      });
+    },
+    cardFlyArrive() {
+      tone({ type: 'triangle', freq: 660, endFreq: 990, duration: 0.07, gain: 0.06, attack: 0.002 });
+      tone({ type: 'sine', freq: 1320, duration: 0.06, gain: 0.038, delay: 0.02, attack: 0.002 });
     },
     drawerCreak(progress = 0.5, dir = 1) {
       // Brass rail slide friction + fine mechanical ratchet click

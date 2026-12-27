@@ -688,10 +688,14 @@ function buyOfferAndUse(offerIdx) {
   useConsumableCard(offer.card, { fromTab: 'shop', consumeFromBackpack: false });
 }
 
-function buyAndOpenPack(packIdx) {
+function buyAndOpenPack(packIdx, fromRect = null) {
   const pk = run.shopPacks[packIdx];
   if (!pk || pk.sold) return;
-  if (run.gold < pk.price) { showToast('金幣不足'); return; }
+  if (run.gold < pk.price) {
+    shopView.triggerDeniedFeedback(null);
+    showToast('金幣不足');
+    return;
+  }
   run.gold -= pk.price;
   pk.sold = true;
   const stageDef = run.getCurrentStage();
@@ -704,6 +708,59 @@ function buyAndOpenPack(packIdx) {
   run.openPack = { packKind: pk.kind, packName: pk.name, cards: choices };
   synth.cardOpen();
   haptics.tap();
+  shopView.render(run.getCurrentStage());
+  shopView.playPackOpenAnim(pk, fromRect);
+  syncUI();
+}
+
+function quickBuyOffer(offerIdx, fromEl) {
+  const offer = run.shopOffers[offerIdx];
+  if (!offer || offer.sold) return;
+  if (run.gold < offer.card.price) {
+    shopView.triggerDeniedFeedback(fromEl);
+    showToast('金幣不足');
+    return;
+  }
+  const rect = fromEl ? fromEl.getBoundingClientRect() : null;
+  run.gold -= offer.card.price;
+  offer.sold = true;
+  run.addCardToBackpack(offer.card);
+  synth.goldScore(1);
+  haptics.tap();
+  showToast(`購買《${offer.card.name}》`);
+  shopView.playFlyToBackpack(offer.card, rect, () => shopView.syncBuyTabBadge());
+  shopView.render(run.getCurrentStage());
+  syncUI();
+}
+
+function quickBuyPack(packIdx, fromEl) {
+  const pk = run.shopPacks[packIdx];
+  if (!pk || pk.sold) return;
+  if (run.gold < pk.price) {
+    shopView.triggerDeniedFeedback(fromEl);
+    showToast('金幣不足');
+    return;
+  }
+  const rect = fromEl ? fromEl.getBoundingClientRect() : null;
+  buyAndOpenPack(packIdx, rect);
+}
+
+function quickClaimPackCard(choiceIdx, fromEl) {
+  const pk = run.openPack;
+  if (!pk) return;
+  const chosen = pk.cards[choiceIdx];
+  if (!chosen) return;
+  if (pk.packKind === 'part' || pk.packKind === 'potion') {
+    claimPackCard(choiceIdx, -1);
+    return;
+  }
+  const rect = fromEl ? fromEl.getBoundingClientRect() : null;
+  run.openPack = null;
+  run.addCardToBackpack(chosen);
+  synth.goldScore(2);
+  haptics.tap();
+  showToast(`已收錄《${chosen.name}》`);
+  shopView.playFlyToBackpack(chosen, rect, () => shopView.syncBuyTabBadge());
   shopView.render(run.getCurrentStage());
   syncUI();
 }
@@ -792,6 +849,8 @@ function sellCardFromSlot(slotIdx) {
 
 const shopView = createShopView({
   run,
+  synth,
+  haptics,
   onEnterStage: () => {
     haptics.tap();
     enterPlayStage();
@@ -807,6 +866,9 @@ const shopView = createShopView({
   onBuyOfferAndUse: buyOfferAndUse,
   onBuyAndOpenPack: buyAndOpenPack,
   onClaimPackCard: claimPackCard,
+  onQuickBuyOffer: quickBuyOffer,
+  onQuickBuyPack: quickBuyPack,
+  onQuickClaimPackCard: quickClaimPackCard,
   onSkipPack: () => {
     run.openPack = null;
     shopView.render(run.getCurrentStage());

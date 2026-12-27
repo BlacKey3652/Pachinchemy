@@ -15,33 +15,50 @@ const SORT_MODE_LABELS = Object.freeze({
 
 export function buildCardFaceHtml(card) {
   if (!card) return '';
-  const durTag = card.duration
-    ? `<span class="dur-tag${card.duration === 'temporary' ? ' temp' : ''}">${card.duration === 'temporary' ? '臨時' : '永久'}</span>`
-    : '';
-  const catDot = card.kind === 'card'
-    ? `<span class="sc-cat-dot ${card.catGroup === 'array' ? 'array' : ''}"></span>`
-    : '';
   const stat = getCardDynamicStat(card);
   const scaleTag = stat
     ? `<span class="sc-scale-badge"><span class="sc-scale-val">${stat.badgeText}</span></span>`
     : '';
   return `
-    ${catDot}
-    ${durTag}
     ${scaleTag}
     <span class="shop-ico">${renderCardArtHtml(card, 'card')}</span>
     <span class="shop-name">${card.name}</span>
   `;
 }
 
-function pointInEl(x, y, el) {
+const HOLD_GLOW_MS = 180;
+const LONG_PRESS_MS = 400;
+const DOUBLE_TAP_MS = 320;
+const DRAG_THRESH_PX = 8;
+const MAGNET_PAD_PX = 10;
+
+function pointInEl(x, y, el, pad = 0) {
   if (!el) return false;
   const r = el.getBoundingClientRect();
-  return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
+  return x >= r.left - pad && x <= r.right + pad && y >= r.top - pad && y <= r.bottom + pad;
+}
+
+function findNearestDropEl(x, y, els, pad = MAGNET_PAD_PX) {
+  let best = null;
+  let bestD2 = Infinity;
+  for (const el of els) {
+    if (!pointInEl(x, y, el, pad)) continue;
+    const r = el.getBoundingClientRect();
+    const cx = r.left + r.width / 2;
+    const cy = r.top + r.height / 2;
+    const d2 = (x - cx) * (x - cx) + (y - cy) * (y - cy);
+    if (d2 < bestD2) {
+      bestD2 = d2;
+      best = el;
+    }
+  }
+  return best;
 }
 
 export function createShopView({
   run,
+  synth,
+  haptics,
   onEnterStage,
   onPreviewBoard,
   onInspectStage,
@@ -51,6 +68,9 @@ export function createShopView({
   onBuyOfferAndUse,
   onBuyAndOpenPack,
   onClaimPackCard,
+  onQuickBuyOffer,
+  onQuickBuyPack,
+  onQuickClaimPackCard,
   onSkipPack,
   onRerollShop,
   onRerollHazard,
@@ -70,6 +90,7 @@ export function createShopView({
   onConfirmAlchemy,
   onOpenRecipeBook
 }) {
+  const phoneScreen = document.getElementById('mainStage') || document.getElementById('phoneScreen');
   const buyShopPane = document.getElementById('buyShopPane');
   const buyBackpackPane = document.getElementById('buyBackpackPane');
   const buyStagePane = document.getElementById('buyStagePane');
@@ -119,6 +140,102 @@ export function createShopView({
   let closeBackpackCb = null;
   let returnShopCb = null;
   let activeCardDrag = null;
+  let activeOriginEl = null;
+  let returnAnimTimer = null;
+  let lastTapState = { key: null, ts: 0 };
+  let tabSwitchSeq = 0;
+  let pendingBadgeHold = false;
+
+  function clientToPhoneLocal(clientX, clientY) {
+    if (!phoneScreen) return { x: clientX, y: clientY };
+    const r = phoneScreen.getBoundingClientRect();
+    const scaleX = r.width / (phoneScreen.offsetWidth || r.width || 1);
+    const scaleY = r.height / (phoneScreen.offsetHeight || r.height || 1);
+    return {
+      x: (clientX - r.left) / (scaleX || 1),
+      y: (clientY - r.top) / (scaleY || 1)
+    };
+  }
+
+  function elRectInPhoneLocal(el) {
+    if (!el) return null;
+    if (typeof el.cx === 'number' && typeof el.cy === 'number') return el;
+    const r = (typeof el.getBoundingClientRect === 'function') ? el.getBoundingClientRect() : el;
+    if (!phoneScreen) {
+      return { left: r.left, top: r.top, width: r.width, height: r.height, cx: r.left + r.width / 2, cy: r.top + r.height / 2 };
+    }
+    const pr = phoneScreen.getBoundingClientRect();
+    const scaleX = pr.width / (phoneScreen.offsetWidth || pr.width || 1);
+    const scaleY = pr.height / (phoneScreen.offsetHeight || pr.height || 1);
+    const left = (r.left - pr.left) / (scaleX || 1);
+    const top = (r.top - pr.top) / (scaleY || 1);
+    const width = r.width / (scaleX || 1);
+    const height = r.height / (scaleY || 1);
+    return { left, top, width, height, cx: left + width / 2, cy: top + height / 2 };
+  }
+
+  function elRectInParentLocal(el, parentEl) {
+    if (!el || !parentEl) return null;
+    const r = (typeof el.left === 'number' && typeof el.top === 'number' && !el.getBoundingClientRect)
+      ? el
+      : el.getBoundingClientRect();
+    const pr = parentEl.getBoundingClientRect();
+    const scaleX = pr.width / (parentEl.offsetWidth || pr.width || 1);
+    const scaleY = pr.height / (parentEl.offsetHeight || pr.height || 1);
+    const left = (r.left - pr.left) / (scaleX || 1);
+    const top = (r.top - pr.top) / (scaleY || 1);
+    const width = r.width / (scaleX || 1);
+    const height = r.height / (scaleY || 1);
+    return { left, top, width, height, cx: left + width / 2, cy: top + height / 2 };
+  }
+
+  function triggerCardNudge(el) {
+    if (!el) return;
+    el.classList.remove('card-nudge');
+    void el.offsetWidth;
+    el.classList.add('card-nudge');
+    synth?.cardNudge?.();
+    setTimeout(() => el.classList.remove('card-nudge'), 200);
+  }
+
+  function triggerDeniedFeedback(el = null) {
+    synth?.cardDenied?.();
+    haptics?.denied?.();
+    if (el) {
+      el.classList.remove('is-denied-shake');
+      void el.offsetWidth;
+      el.classList.add('is-denied-shake');
+      setTimeout(() => el.classList.remove('is-denied-shake'), 280);
+    }
+  }
+
+  function cancelReturnAnim() {
+    if (returnAnimTimer !== null) {
+      clearTimeout(returnAnimTimer);
+      returnAnimTimer = null;
+    }
+    if (activeOriginEl) {
+      activeOriginEl.classList.remove('is-drag-origin');
+      activeOriginEl = null;
+    }
+    if (dragGhost) {
+      dragGhost.classList.remove('is-returning', 'is-snapped', 'show');
+      dragGhost.style.transform = '';
+      dragGhost.innerHTML = '';
+    }
+  }
+
+  function setGhostTransform(gx, gy, deg = 0) {
+    if (!dragGhost) return;
+    dragGhost.style.transform = `translate3d(${gx.toFixed(1)}px, ${gy.toFixed(1)}px, 0) translate(-50%, -50%) rotate(${deg.toFixed(2)}deg)`;
+  }
+
+  function tapKeyForMeta(meta) {
+    if (meta.source === 'shop_offer') return `offer-${meta.offerIdx}`;
+    if (meta.source === 'shop_pack') return `pack-${meta.packIdx}`;
+    if (meta.source === 'pack_choice') return `choice-${meta.choiceIdx}`;
+    return null;
+  }
 
   function sortedBackpack() {
     return sortBackpackCards(run.backpack, run.backpackSortMode || 'kind');
@@ -155,19 +272,37 @@ export function createShopView({
     if (previewBtnLbl) previewBtnLbl.textContent = '檯面';
   }
 
-  function syncBuyTabButton() {
+  function syncBuyTabButton(overrideCount = null) {
     const isBp = buyTab === 'backpack';
     if (buyTabBtnIco) buyTabBtnIco.innerHTML = isBp ? UI_SVGS.shop : UI_SVGS.backpack;
     if (buyTabBtnLbl) buyTabBtnLbl.textContent = isBp ? '商店' : '背包';
     if (buyTabBpCount) {
-      buyTabBpCount.textContent = String(run.backpack.length);
+      if (overrideCount !== null) {
+        buyTabBpCount.textContent = String(overrideCount);
+      } else if (!pendingBadgeHold) {
+        buyTabBpCount.textContent = String(run.backpack.length);
+      }
       buyTabBpCount.style.display = isBp ? 'none' : 'inline-block';
     }
   }
 
-  function clearDragVisuals() {
-    dragGhost?.classList.remove('show');
-    if (dragGhost) dragGhost.innerHTML = '';
+  function syncBuyTabBadge() {
+    pendingBadgeHold = false;
+    syncBuyTabButton(run.backpack.length);
+  }
+
+  function clearDragVisuals({ keepGhost = false } = {}) {
+    if (!keepGhost) {
+      dragGhost?.classList.remove('show', 'is-snapped', 'is-returning', 'pack-ghost');
+      if (dragGhost) {
+        dragGhost.style.transform = '';
+        dragGhost.innerHTML = '';
+      }
+      if (activeOriginEl) {
+        activeOriginEl.classList.remove('is-drag-origin');
+        activeOriginEl = null;
+      }
+    }
     buyBottomBar?.classList.remove('drag-actions-mode');
     btnToggleBuyTab?.classList.remove('buy-drop-hot', 'buy-drop-hover', 'buy-drop-denied');
     syncBuyTabButton();
@@ -183,12 +318,49 @@ export function createShopView({
     if (!el) return;
     let down = false;
     let dragging = false;
+    let longPressFired = false;
     let sx = 0;
     let sy = 0;
     let pid = null;
+    let glowTimer = null;
+    let longPressTimer = null;
+    let grabDx = 0;
+    let grabDy = 0;
+    let originRect = null;
+    let lastHoverKey = '';
+    let lastMoveX = 0;
+    let lastMoveT = 0;
+    let smoothTilt = 0;
+
+    const clearHoldTimers = () => {
+      if (glowTimer !== null) {
+        clearTimeout(glowTimer);
+        glowTimer = null;
+      }
+      if (longPressTimer !== null) {
+        clearTimeout(longPressTimer);
+        longPressTimer = null;
+      }
+      el.classList.remove('is-hold-charging');
+    };
 
     const beginDrag = (x, y) => {
+      cancelReturnAnim();
       dragging = true;
+      activeOriginEl = el;
+      el.classList.add('is-drag-origin');
+      originRect = elRectInPhoneLocal(el);
+      const p = clientToPhoneLocal(x, y);
+      grabDx = originRect ? originRect.cx - p.x : 0;
+      grabDy = originRect ? originRect.cy - p.y : 0;
+      lastMoveX = x;
+      lastMoveT = performance.now();
+      smoothTilt = 0;
+      lastHoverKey = '';
+
+      synth?.cardPickup?.();
+      haptics?.tap?.();
+
       if (dragGhost) {
         if (meta.isPack) {
           const icoCls = meta.pack.kind === 'part' ? 'part' : meta.pack.kind === 'potion' ? 'potion' : '';
@@ -198,8 +370,7 @@ export function createShopView({
           dragGhost.className = `drag-ghost show r-${meta.card.rarity}`;
           dragGhost.innerHTML = buildCardFaceHtml(meta.card);
         }
-        dragGhost.style.left = `${x}px`;
-        dragGhost.style.top = `${y}px`;
+        setGhostTransform(p.x + grabDx, p.y + grabDy, 0);
       }
 
       if (meta.source === 'shop_offer' || meta.source === 'shop_pack') {
@@ -273,10 +444,17 @@ export function createShopView({
     };
 
     const updateHover = (x, y) => {
-      if (dragGhost) {
-        dragGhost.style.left = `${x}px`;
-        dragGhost.style.top = `${y}px`;
-      }
+      const p = clientToPhoneLocal(x, y);
+      const gx = p.x + grabDx;
+      const gy = p.y + grabDy;
+      const now = performance.now();
+      const dt = Math.max(8, now - lastMoveT);
+      const vx = (x - lastMoveX) / dt;
+      lastMoveX = x;
+      lastMoveT = now;
+      const targetTilt = Math.max(-5.5, Math.min(5.5, vx * 5.2));
+      smoothTilt = smoothTilt * 0.58 + targetTilt * 0.42;
+
       btnToggleBuyTab?.classList.remove('buy-drop-hover');
       btnPreviewBoard?.classList.remove('use-drop-hover');
       dropZoneUse?.classList.remove('drop-hover');
@@ -285,16 +463,32 @@ export function createShopView({
       document.querySelectorAll('#rowCards .slot-card').forEach((s) => s.classList.remove('drop-hover'));
       document.querySelectorAll('.alchemy-sock').forEach((s) => s.classList.remove('drop-hover'));
 
+      let snappedEl = null;
+      let nextHoverKey = '';
+      let overDenied = false;
+
       if (meta.source === 'shop_offer' || meta.source === 'shop_pack' || meta.source === 'pack_choice') {
         if (btnToggleBuyTab?.classList.contains('buy-drop-hot') && pointInEl(x, y, btnToggleBuyTab)) {
           btnToggleBuyTab.classList.add('buy-drop-hover');
-        }
-        if (btnPreviewBoard?.classList.contains('use-drop-hot') && pointInEl(x, y, btnPreviewBoard)) {
+          nextHoverKey = 'buy-btn';
+        } else if (btnToggleBuyTab?.classList.contains('buy-drop-denied') && pointInEl(x, y, btnToggleBuyTab)) {
+          nextHoverKey = 'buy-denied';
+          overDenied = true;
+        } else if (btnPreviewBoard?.classList.contains('use-drop-hot') && pointInEl(x, y, btnPreviewBoard)) {
           btnPreviewBoard.classList.add('use-drop-hover');
+          nextHoverKey = 'preview-use';
+        } else if (btnPreviewBoard?.classList.contains('buy-drop-denied') && pointInEl(x, y, btnPreviewBoard)) {
+          nextHoverKey = 'preview-denied';
+          overDenied = true;
+        } else {
+          const hotSlots = Array.from(document.querySelectorAll('#rowCards .slot-card.drop-hot'));
+          const hitSlot = findNearestDropEl(x, y, hotSlots, MAGNET_PAD_PX);
+          if (hitSlot) {
+            hitSlot.classList.add('drop-hover');
+            snappedEl = hitSlot;
+            nextHoverKey = `slot-${hitSlot.dataset.slotIdx}`;
+          }
         }
-        document.querySelectorAll('#rowCards .slot-card.drop-hot').forEach((s) => {
-          if (pointInEl(x, y, s)) s.classList.add('drop-hover');
-        });
       } else if (
         meta.source === 'buy_backpack' ||
         meta.source === 'equipped_slot' ||
@@ -303,23 +497,75 @@ export function createShopView({
       ) {
         if (run.macroMode === 'buy' && dropZoneUse && !dropZoneUse.classList.contains('hidden') && pointInEl(x, y, dropZoneUse)) {
           dropZoneUse.classList.add('drop-hover');
+          nextHoverKey = 'zone-use';
         } else if (run.macroMode === 'buy' && dropZoneSell && pointInEl(x, y, dropZoneSell)) {
           dropZoneSell.classList.add('drop-hover');
+          nextHoverKey = 'zone-sell';
         } else {
-          let hitAlch = false;
-          document.querySelectorAll('.alchemy-sock.drop-hot').forEach((s) => {
-            if (!hitAlch && pointInEl(x, y, s)) { s.classList.add('drop-hover'); hitAlch = true; }
-          });
-          if (!hitAlch) {
-            if (buyUpper?.classList.contains('drop-hot') && pointInEl(x, y, buyUpper)) {
+          const hotAlch = Array.from(document.querySelectorAll('.alchemy-sock.drop-hot'));
+          const hitAlch = findNearestDropEl(x, y, hotAlch, MAGNET_PAD_PX);
+          if (hitAlch) {
+            hitAlch.classList.add('drop-hover');
+            snappedEl = hitAlch;
+            nextHoverKey = `alch-${hitAlch.dataset.alchIdx}`;
+          } else {
+            const hotSlots = Array.from(document.querySelectorAll('#rowCards .slot-card.drop-hot'));
+            const hitSlot = findNearestDropEl(x, y, hotSlots, MAGNET_PAD_PX);
+            if (hitSlot) {
+              hitSlot.classList.add('drop-hover');
+              snappedEl = hitSlot;
+              nextHoverKey = `slot-${hitSlot.dataset.slotIdx}`;
+            } else if (buyUpper?.classList.contains('drop-hot') && pointInEl(x, y, buyUpper)) {
               buyUpper.classList.add('drop-hover');
-            } else {
-              document.querySelectorAll('#rowCards .slot-card.drop-hot').forEach((s) => {
-                if (pointInEl(x, y, s)) s.classList.add('drop-hover');
-              });
+              nextHoverKey = 'bp-upper';
             }
           }
         }
+      }
+
+      if (nextHoverKey !== lastHoverKey) {
+        if (overDenied) {
+          synth?.cardDenied?.();
+          haptics?.denied?.();
+        } else if (nextHoverKey) {
+          synth?.cardSnap?.();
+          haptics?.ratchet?.(false);
+        }
+        lastHoverKey = nextHoverKey;
+      }
+
+      if (dragGhost) {
+        if (snappedEl) {
+          const tr = elRectInPhoneLocal(snappedEl);
+          dragGhost.classList.add('is-snapped');
+          if (tr) setGhostTransform(tr.cx, tr.cy, 0);
+        } else {
+          dragGhost.classList.remove('is-snapped');
+          setGhostTransform(gx, gy, smoothTilt);
+        }
+      }
+    };
+
+    const animateReturnToOrigin = () => {
+      const originToRestore = el;
+      const targetRect = elRectInPhoneLocal(originToRestore) || originRect;
+      clearDragVisuals({ keepGhost: true });
+      if (dragGhost && targetRect) {
+        dragGhost.classList.remove('is-snapped');
+        dragGhost.classList.add('is-returning');
+        void dragGhost.offsetWidth;
+        setGhostTransform(targetRect.cx, targetRect.cy, 0);
+        synth?.cardReturn?.();
+        returnAnimTimer = setTimeout(() => {
+          returnAnimTimer = null;
+          originToRestore.classList.remove('is-drag-origin');
+          if (activeOriginEl === originToRestore) activeOriginEl = null;
+          dragGhost.classList.remove('is-returning', 'show', 'pack-ghost');
+          dragGhost.style.transform = '';
+          dragGhost.innerHTML = '';
+        }, 165);
+      } else {
+        clearDragVisuals();
       }
     };
 
@@ -327,9 +573,25 @@ export function createShopView({
       if (!down) return;
       down = false;
       activeCardDrag = null;
+      clearHoldTimers();
+
+      if (longPressFired) {
+        longPressFired = false;
+        return;
+      }
+
       if (!dragging) {
-        if (!cancelled) {
-          onOpenCardInspect?.(meta);
+        if (cancelled) return;
+        const tk = tapKeyForMeta(meta);
+        const now = performance.now();
+        if (tk && lastTapState.key === tk && now - lastTapState.ts <= DOUBLE_TAP_MS) {
+          lastTapState = { key: null, ts: 0 };
+          if (meta.source === 'shop_offer') onQuickBuyOffer?.(meta.offerIdx, el);
+          else if (meta.source === 'shop_pack') onQuickBuyPack?.(meta.packIdx, el);
+          else if (meta.source === 'pack_choice') onQuickClaimPackCard?.(meta.choiceIdx, el);
+        } else {
+          lastTapState = tk ? { key: tk, ts: now } : { key: null, ts: 0 };
+          triggerCardNudge(el);
         }
         return;
       }
@@ -342,40 +604,51 @@ export function createShopView({
       const overUse = dropZoneUse?.classList.contains('drop-hover');
       const overSell = dropZoneSell?.classList.contains('drop-hover');
       const overUnequip = buyUpper?.classList.contains('drop-hover');
-      clearDragVisuals();
-      if (cancelled) return;
 
-      if (meta.source === 'shop_offer') {
-        if (overBuyBtn) onBuyOfferToBackpack?.(meta.offerIdx);
-        else if (overPreviewUse) onBuyOfferAndUse?.(meta.offerIdx);
-        else if (hoveredSlot) onBuyOfferToSlot?.(meta.offerIdx, Number(hoveredSlot.dataset.slotIdx));
-      } else if (meta.source === 'shop_pack') {
-        if (overBuyBtn) onBuyAndOpenPack?.(meta.packIdx);
-      } else if (meta.source === 'pack_choice') {
-        if (overPreviewUse || overBuyBtn) onClaimPackCard?.(meta.choiceIdx, -1);
-        else if (hoveredSlot) onClaimPackCard?.(meta.choiceIdx, Number(hoveredSlot.dataset.slotIdx));
-      } else if (meta.source === 'buy_backpack') {
-        if (overUse) onUseBackpackCard?.(meta.card.uid);
-        else if (overSell) onSellFromBackpack?.(meta.card.uid);
-        else if (hoveredAlch) onMoveToAlchemyInput?.('buy_backpack', meta.card.uid, Number(hoveredAlch.dataset.alchIdx));
-        else if (hoveredSlot) onEquipFromBackpack?.(meta.card.uid, Number(hoveredSlot.dataset.slotIdx));
-      } else if (meta.source === 'equipped_slot') {
-        if (overSell) onSellFromSlot?.(meta.slotIdx);
-        else if (hoveredAlch) onMoveToAlchemyInput?.('equipped_slot', meta.slotIdx, Number(hoveredAlch.dataset.alchIdx));
-        else if (overUnequip) onUnequipSlot?.(meta.slotIdx);
-        else if (hoveredSlot) onSwapSlots?.(meta.slotIdx, Number(hoveredSlot.dataset.slotIdx));
-      } else if (meta.source === 'alchemy_input') {
-        if (overUse) onUseFromAlchemy?.('alchemy_input', meta.alchIdx);
-        else if (overSell) onSellFromAlchemy?.('alchemy_input', meta.alchIdx);
-        else if (hoveredAlch) onMoveToAlchemyInput?.('alchemy_input', meta.alchIdx, Number(hoveredAlch.dataset.alchIdx));
-        else if (overUnequip) onMoveFromAlchemyToBackpack?.(meta.alchIdx);
-        else if (hoveredSlot) onMoveFromAlchemyToSlot?.(meta.alchIdx, Number(hoveredSlot.dataset.slotIdx));
-      } else if (meta.source === 'alchemy_output') {
-        if (overUse) onUseFromAlchemy?.('alchemy_output', 0);
-        else if (overSell) onSellFromAlchemy?.('alchemy_output', 0);
-        else if (overUnequip) onClaimAlchemyOutputToBackpack?.();
-        else if (hoveredSlot) onClaimAlchemyOutputToSlot?.(Number(hoveredSlot.dataset.slotIdx));
+      let actionFn = null;
+      if (!cancelled) {
+        if (meta.source === 'shop_offer') {
+          if (overBuyBtn) actionFn = () => onBuyOfferToBackpack?.(meta.offerIdx);
+          else if (overPreviewUse) actionFn = () => onBuyOfferAndUse?.(meta.offerIdx);
+          else if (hoveredSlot) actionFn = () => onBuyOfferToSlot?.(meta.offerIdx, Number(hoveredSlot.dataset.slotIdx));
+        } else if (meta.source === 'shop_pack') {
+          if (overBuyBtn) actionFn = () => onBuyAndOpenPack?.(meta.packIdx);
+        } else if (meta.source === 'pack_choice') {
+          if (overPreviewUse || overBuyBtn) actionFn = () => onClaimPackCard?.(meta.choiceIdx, -1);
+          else if (hoveredSlot) actionFn = () => onClaimPackCard?.(meta.choiceIdx, Number(hoveredSlot.dataset.slotIdx));
+        } else if (meta.source === 'buy_backpack') {
+          if (overUse) actionFn = () => onUseBackpackCard?.(meta.card.uid);
+          else if (overSell) actionFn = () => onSellFromBackpack?.(meta.card.uid);
+          else if (hoveredAlch) actionFn = () => onMoveToAlchemyInput?.('buy_backpack', meta.card.uid, Number(hoveredAlch.dataset.alchIdx));
+          else if (hoveredSlot) actionFn = () => onEquipFromBackpack?.(meta.card.uid, Number(hoveredSlot.dataset.slotIdx));
+        } else if (meta.source === 'equipped_slot') {
+          if (overSell) actionFn = () => onSellFromSlot?.(meta.slotIdx);
+          else if (hoveredAlch) actionFn = () => onMoveToAlchemyInput?.('equipped_slot', meta.slotIdx, Number(hoveredAlch.dataset.alchIdx));
+          else if (overUnequip) actionFn = () => onUnequipSlot?.(meta.slotIdx);
+          else if (hoveredSlot) actionFn = () => onSwapSlots?.(meta.slotIdx, Number(hoveredSlot.dataset.slotIdx));
+        } else if (meta.source === 'alchemy_input') {
+          if (overUse) actionFn = () => onUseFromAlchemy?.('alchemy_input', meta.alchIdx);
+          else if (overSell) actionFn = () => onSellFromAlchemy?.('alchemy_input', meta.alchIdx);
+          else if (hoveredAlch) actionFn = () => onMoveToAlchemyInput?.('alchemy_input', meta.alchIdx, Number(hoveredAlch.dataset.alchIdx));
+          else if (overUnequip) actionFn = () => onMoveFromAlchemyToBackpack?.(meta.alchIdx);
+          else if (hoveredSlot) actionFn = () => onMoveFromAlchemyToSlot?.(meta.alchIdx, Number(hoveredSlot.dataset.slotIdx));
+        } else if (meta.source === 'alchemy_output') {
+          if (overUse) actionFn = () => onUseFromAlchemy?.('alchemy_output', 0);
+          else if (overSell) actionFn = () => onSellFromAlchemy?.('alchemy_output', 0);
+          else if (overUnequip) actionFn = () => onClaimAlchemyOutputToBackpack?.();
+          else if (hoveredSlot) actionFn = () => onClaimAlchemyOutputToSlot?.(Number(hoveredSlot.dataset.slotIdx));
+        }
       }
+
+      if (!actionFn) {
+        animateReturnToOrigin();
+        return;
+      }
+
+      clearDragVisuals();
+      synth?.cardDrop?.();
+      haptics?.tap?.();
+      actionFn();
     };
 
     el.addEventListener('pointerdown', (e) => {
@@ -383,11 +656,29 @@ export function createShopView({
       e.stopPropagation();
       down = true;
       dragging = false;
+      longPressFired = false;
       sx = e.clientX;
       sy = e.clientY;
       pid = e.pointerId;
       activeCardDrag = { finish: () => finishDrag(sx, sy, true) };
       try { el.setPointerCapture(pid); } catch {}
+      clearHoldTimers();
+      glowTimer = setTimeout(() => {
+        glowTimer = null;
+        if (down && !dragging) el.classList.add('is-hold-charging');
+      }, HOLD_GLOW_MS);
+      longPressTimer = setTimeout(() => {
+        longPressTimer = null;
+        if (!down || dragging) return;
+        longPressFired = true;
+        down = false;
+        activeCardDrag = null;
+        el.classList.remove('is-hold-charging');
+        lastTapState = { key: null, ts: 0 };
+        try { el.releasePointerCapture(pid); } catch {}
+        haptics?.tap?.();
+        onOpenCardInspect?.(meta);
+      }, LONG_PRESS_MS);
     });
 
     el.addEventListener('pointermove', (e) => {
@@ -397,15 +688,18 @@ export function createShopView({
         return;
       }
       const dist = Math.hypot(e.clientX - sx, e.clientY - sy);
-      if (!dragging && meta.canDrag && dist > 8) {
-        beginDrag(e.clientX, e.clientY);
+      if (!dragging && dist > DRAG_THRESH_PX) {
+        clearHoldTimers();
+        if (meta.canDrag) beginDrag(e.clientX, e.clientY);
       }
       if (dragging) updateHover(e.clientX, e.clientY);
     });
 
     el.addEventListener('pointerup', (e) => finishDrag(e.clientX, e.clientY, false));
     el.addEventListener('pointercancel', (e) => finishDrag(e.clientX, e.clientY, true));
-    el.addEventListener('lostpointercapture', (e) => finishDrag(e.clientX, e.clientY, true));
+    el.addEventListener('lostpointercapture', (e) => {
+      if (!longPressFired) finishDrag(e.clientX, e.clientY, true);
+    });
   }
 
   function renderBuyBackpackGrid() {
@@ -509,8 +803,15 @@ export function createShopView({
           attachCardGesture(cardEl, { source: 'shop_offer', offerIdx: idx, card: offer.card, canDrag: true });
         }
         const priceEl = document.createElement('span');
-        priceEl.className = `price-pill${!offer.sold && run.gold < offer.card.price ? ' unaffordable' : ''}`;
+        priceEl.className = `price-pill${!offer.sold ? ' is-clickable' : ''}${!offer.sold && run.gold < offer.card.price ? ' unaffordable' : ''}`;
         priceEl.innerHTML = offer.sold ? '—' : `<span class="ico-coin">${SVG_COIN}</span><span>${offer.card.price}</span>`;
+        if (!offer.sold) {
+          priceEl.addEventListener('click', (e) => {
+            e.stopPropagation();
+            lastTapState = { key: null, ts: 0 };
+            onQuickBuyOffer?.(idx, cardEl);
+          });
+        }
         wrap.appendChild(cardEl);
         wrap.appendChild(priceEl);
         shopOffersGrid.appendChild(wrap);
@@ -534,8 +835,15 @@ export function createShopView({
           attachCardGesture(el, { source: 'shop_pack', packIdx: idx, pack: pk, isPack: true, canDrag: true });
         }
         const priceEl = document.createElement('span');
-        priceEl.className = `price-pill${!pk.sold && run.gold < pk.price ? ' unaffordable' : ''}`;
+        priceEl.className = `price-pill${!pk.sold ? ' is-clickable' : ''}${!pk.sold && run.gold < pk.price ? ' unaffordable' : ''}`;
         priceEl.innerHTML = pk.sold ? '—' : `<span class="ico-coin">${SVG_COIN}</span><span>${pk.price}</span>`;
+        if (!pk.sold) {
+          priceEl.addEventListener('click', (e) => {
+            e.stopPropagation();
+            lastTapState = { key: null, ts: 0 };
+            onQuickBuyPack?.(idx, el);
+          });
+        }
         wrap.appendChild(el);
         wrap.appendChild(priceEl);
         shopRow2Grid.appendChild(wrap);
@@ -628,11 +936,179 @@ export function createShopView({
     renderGameplayBackpack();
   }
 
+  function playFlyToBackpack(card, fromElOrRect, onArrive) {
+    if (!phoneScreen || !card) { onArrive?.(); return; }
+    const startRect = elRectInPhoneLocal(fromElOrRect) || elRectInPhoneLocal(buyUpper);
+    const targetRect = elRectInPhoneLocal(btnToggleBuyTab);
+    if (!startRect || !targetRect) { onArrive?.(); return; }
+
+    pendingBadgeHold = true;
+    const fx = document.createElement('div');
+    fx.className = `fly-card-fx r-${card.rarity || 'N'}`;
+    fx.innerHTML = buildCardFaceHtml(card);
+    phoneScreen.appendChild(fx);
+
+    const sx = startRect.cx;
+    const sy = startRect.cy;
+    const tx = targetRect.cx;
+    const ty = targetRect.cy;
+    const cpx = (sx + tx) / 2;
+    const cpy = Math.min(sy, ty) - 56;
+    const dur = 340;
+    const t0 = performance.now();
+
+    const step = (now) => {
+      const t = Math.min(1, (now - t0) / dur);
+      const u = 1 - t;
+      const x = u * u * sx + 2 * u * t * cpx + t * t * tx;
+      const y = u * u * sy + 2 * u * t * cpy + t * t * ty;
+      const sc = 1 - 0.66 * t;
+      const rot = 14 * t;
+      const op = t < 0.78 ? 1 : 1 - (t - 0.78) / 0.22;
+      fx.style.opacity = op.toFixed(2);
+      fx.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) translate(-50%, -50%) scale(${sc.toFixed(3)}) rotate(${rot.toFixed(1)}deg)`;
+      if (t < 1) {
+        requestAnimationFrame(step);
+      } else {
+        fx.remove();
+        if (btnToggleBuyTab) {
+          btnToggleBuyTab.classList.remove('bp-btn-pop');
+          void btnToggleBuyTab.offsetWidth;
+          btnToggleBuyTab.classList.add('bp-btn-pop');
+          setTimeout(() => btnToggleBuyTab.classList.remove('bp-btn-pop'), 280);
+        }
+        synth?.cardFlyArrive?.();
+        haptics?.tap?.();
+        onArrive?.();
+      }
+    };
+    requestAnimationFrame(step);
+  }
+
+  function playPackOpenAnim(pk, fromElOrRect = null) {
+    if (!buyUpper || !buyPackOverlay || !pk) return;
+    buyUpper.querySelectorAll('.pack-rip-actor, .pack-rip-flash').forEach((n) => n.remove());
+    buyPackOverlay.classList.add('is-pack-ripping');
+
+    const upW = buyUpper.offsetWidth || 354;
+    const upH = buyUpper.offsetHeight || 320;
+    const cx = upW / 2;
+    const cy = upH / 2;
+    const startRect = elRectInParentLocal(fromElOrRect, buyUpper);
+    const sx = startRect ? startRect.cx : cx;
+    const sy = startRect ? startRect.cy : cy;
+
+    const kindCls = pk.kind === 'part' ? 'part' : pk.kind === 'potion' ? 'potion' : 'card';
+    const actor = document.createElement('div');
+    actor.className = `pack-rip-actor ${kindCls}`;
+    actor.innerHTML = `<span class="pack-svg-ico ${kindCls === 'card' ? '' : kindCls}">${UI_SVGS[pk.key] || UI_SVGS.pack_card}</span><span class="shop-name">${pk.name}</span>`;
+    actor.style.transform = `translate3d(${sx.toFixed(1)}px, ${sy.toFixed(1)}px, 0) translate(-50%, -50%) scale(0.95)`;
+    buyUpper.appendChild(actor);
+
+    requestAnimationFrame(() => {
+      actor.style.transition = 'transform 160ms cubic-bezier(0.22, 1, 0.36, 1)';
+      actor.style.transform = `translate3d(${cx.toFixed(1)}px, ${cy.toFixed(1)}px, 0) translate(-50%, -50%) scale(1.16)`;
+    });
+
+    setTimeout(() => {
+      if (!actor.isConnected) return;
+      actor.classList.add('is-shaking');
+      const flash = document.createElement('div');
+      flash.className = `pack-rip-flash ${kindCls}`;
+      flash.style.left = `${cx.toFixed(1)}px`;
+      flash.style.top = `${cy.toFixed(1)}px`;
+      buyUpper.appendChild(flash);
+      synth?.packRip?.();
+      haptics?.launch?.();
+
+      setTimeout(() => {
+        actor.remove();
+        flash.remove();
+        buyPackOverlay.classList.remove('is-pack-ripping');
+        const fanOffsets = [-22, 0, 22];
+        packOpenCards?.querySelectorAll('.shop-card').forEach((cardEl, i) => {
+          cardEl.classList.remove('pack-card-enter');
+          cardEl.style.setProperty('--fan-dx', `${fanOffsets[i] ?? 0}px`);
+          cardEl.style.animationDelay = `${i * 45}ms`;
+          void cardEl.offsetWidth;
+          cardEl.classList.add('pack-card-enter');
+        });
+      }, 170);
+    }, 160);
+  }
+
+  function animatePanePair(outEl, inEl, toBackpack, delayMs, seq) {
+    if (!outEl || !inEl) return;
+    outEl.getAnimations?.().forEach((a) => a.cancel());
+    inEl.getAnimations?.().forEach((a) => a.cancel());
+    outEl.classList.remove('active');
+    outEl.classList.add('is-exiting');
+    inEl.classList.remove('is-exiting');
+    inEl.classList.add('active');
+
+    const ease = 'cubic-bezier(0.22, 1, 0.36, 1)';
+    const outX = toBackpack ? '-36%' : '36%';
+    const inX = toBackpack ? '36%' : '-36%';
+    const outAnim = outEl.animate?.([
+      { transform: 'translate3d(0,0,0)', opacity: 1 },
+      { transform: `translate3d(${outX},0,0)`, opacity: 0 }
+    ], { duration: 240, delay: delayMs, easing: ease, fill: 'both' });
+
+    inEl.animate?.([
+      { transform: `translate3d(${inX},0,0)`, opacity: 0 },
+      { transform: 'translate3d(0,0,0)', opacity: 1 }
+    ], { duration: 240, delay: delayMs, easing: ease, fill: 'both' });
+
+    if (outAnim) {
+      outAnim.onfinish = () => {
+        if (seq === tabSwitchSeq) outEl.classList.remove('is-exiting');
+      };
+    } else {
+      outEl.classList.remove('is-exiting');
+    }
+  }
+
+  function switchBuyTab(nextTab, animate = true) {
+    const target = nextTab === 'backpack' ? 'backpack' : 'shop';
+    if (target === buyTab) return;
+    const toBackpack = target === 'backpack';
+    buyTab = target;
+
+    if (!animate) {
+      render(run.getCurrentStage());
+      return;
+    }
+
+    tabSwitchSeq += 1;
+    const seq = tabSwitchSeq;
+    syncBuyTabButton();
+    resetPreviewBtnVisual();
+    if (btnToggleBuyTab) {
+      btnToggleBuyTab.classList.remove('tab-switch-pop');
+      void btnToggleBuyTab.offsetWidth;
+      btnToggleBuyTab.classList.add('tab-switch-pop');
+      setTimeout(() => btnToggleBuyTab.classList.remove('tab-switch-pop'), 200);
+    }
+    synth?.cardSwipe?.();
+    haptics?.tap?.();
+
+    const outUpper = toBackpack ? buyShopPane : buyBackpackPane;
+    const inUpper = toBackpack ? buyBackpackPane : buyShopPane;
+    const outLower = toBackpack ? buyStagePane : buyAlchemyPane;
+    const inLower = toBackpack ? buyAlchemyPane : buyStagePane;
+
+    // Refresh target content before sliding in
+    syncSortButtons();
+    renderBuyBackpackGrid();
+    renderAlchemyBench();
+    animatePanePair(outUpper, inUpper, toBackpack, 0, seq);
+    animatePanePair(outLower, inLower, toBackpack, 35, seq);
+  }
+
   btnPreviewBoard?.addEventListener('click', () => onPreviewBoard?.());
   btnNextStage?.addEventListener('click', () => onEnterStage?.());
   btnToggleBuyTab?.addEventListener('click', () => {
-    buyTab = buyTab === 'shop' ? 'backpack' : 'shop';
-    render(run.getCurrentStage());
+    switchBuyTab(buyTab === 'shop' ? 'backpack' : 'shop', true);
   });
   btnSkipPack?.addEventListener('click', () => onSkipPack?.());
   btnConfirmAlchemy?.addEventListener('click', () => onConfirmAlchemy?.());
@@ -643,7 +1119,11 @@ export function createShopView({
   return {
     render,
     renderGameplayBackpack,
+    syncBuyTabBadge,
+    playFlyToBackpack,
+    playPackOpenAnim,
     playAlchemyOutputPop,
+    triggerDeniedFeedback,
     attachCardGesture,
     setBuyTab(tab) {
       buyTab = tab === 'backpack' ? 'backpack' : 'shop';

@@ -130,6 +130,11 @@ export function createHaptics() {
     heavy() {
       if (!enabled) return;
       if (!isIOS) vibratePattern([24, 28, 42]);
+    },
+    denied() {
+      if (!enabled) return;
+      if (isIOS) triggerIOSSwitch();
+      else vibratePattern([18, 36, 18]);
     }
   };
 }

@@ -58,6 +58,8 @@
     import { SVG_COIN, SVG_SAGE_GEM, SVG_REWIND_GEAR, SVG_TARGET, SVG_BLOOD_DROP, WUXING_SVGS, renderCardArtHtml } from '../src/ui/icons.js';
     import { createEffects, computeScoreFontPx, formatScoreText } from '../src/render/effects.js';
     import { createSynth } from '../src/audio/synth.js';
+    import { createHaptics } from '../src/ui/haptics.js';
+    import { buildCardFaceHtml } from '../src/ui/shop-view.js';
     import { createNumberRoller } from '../src/ui/number-roller.js';
 
     const results = [];
@@ -738,7 +740,7 @@
 
     // Test 19: Wave-1 20-card catalog & APP_VERSION
     test('v0.1.5 / FB-051/052：20 張第一波卡牌載入、定價/回收價與四碼版本號', () => {
-      assert(TUNING.APP_VERSION === 'v0.1.5.2' && /^v0\.1\.5\.\d+$/.test(TUNING.APP_VERSION), `APP_VERSION 應為 v0.1.5.2，實得 ${TUNING.APP_VERSION}`);
+      assert(TUNING.APP_VERSION === 'v0.1.5.3' && /^v0\.1\.5\.\d+$/.test(TUNING.APP_VERSION), `APP_VERSION 應為 v0.1.5.3，實得 ${TUNING.APP_VERSION}`);
       assert(WAVE1_CARD_IDS.length === 20, `預期 20 張第一波卡牌，實得 ${WAVE1_CARD_IDS.length}`);
       assert(catalog.all.length === 20, `catalog.all 應載入 20 張，實得 ${catalog.all.length}`);
       assert(catalog.byKind.card.length === 9, `卡槽煉金卡應有 9 張，實得 ${catalog.byKind.card.length}`);
@@ -1054,6 +1056,29 @@
       assert(run.alchemyInputs[0] === null && run.alchemyInputs[1] === null && run.alchemyOutput === null, '退回後三格應全空');
       assert(run.backpack.some((x) => x.uid === cB.uid) && run.backpack.some((x) => x.uid === cC.uid), '退回卡片應存在於背包');
       return `swap=OK, output=reinforced_gear, claimSeq=OK, snap=OK, autoReturn=2`;
+    });
+
+    // Test 29: Simplified card face (no dot/dur-tag, keep dynamic badge) & card/pack SFX + denied haptics (FB-067/069/072)
+    test('v0.1.5.3 / FB-067/069/072：小卡極簡面（無分類點／效期標籤、保留數值徽章）與卡片音震介面', () => {
+      const synth = createSynth();
+      synth.setMuted(true);
+      const sfxNames = ['cardNudge', 'cardPickup', 'cardSnap', 'cardDrop', 'cardReturn', 'cardDenied', 'packRip', 'cardFlyArrive'];
+      for (const name of sfxNames) {
+        assert(typeof synth[name] === 'function', `synth 缺少 ${name}`);
+        synth[name]();
+      }
+      const haptics = createHaptics();
+      assert(typeof haptics.denied === 'function', 'haptics 缺少 denied()');
+
+      const eaHtml = buildCardFaceHtml(catalog.createInstance('element_array', 'ea-face'));
+      const partHtml = buildCardFaceHtml(catalog.createInstance('reinforced_gear', 'rg-face'));
+      const potionHtml = buildCardFaceHtml(catalog.createInstance('potion_fire', 'pf-face'));
+      for (const [label, html] of [['element_array', eaHtml], ['reinforced_gear', partHtml], ['potion_fire', potionHtml]]) {
+        assert(!html.includes('sc-cat-dot'), `${label} 小卡不應含 sc-cat-dot`);
+        assert(!html.includes('dur-tag'), `${label} 小卡不應含 dur-tag`);
+      }
+      assert(eaHtml.includes('sc-scale-badge') && eaHtml.includes('+0.00'), 'element_array 小卡應保留 +0.00 數值徽章');
+      return `sfx=8/8, deniedHaptic=OK, faceClean=OK, badgeKept=+0.00`;
     });
 
     // Render report

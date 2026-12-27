@@ -2618,7 +2618,7 @@ html.is-standalone {
   flex-direction: column;
   align-items: center;
   justify-content: space-between;
-  padding: 5px 3px 4px;
+  padding: 6px 4px 4px;
   background: linear-gradient(180deg, #2a221a, #17130f);
   border: 1.5px solid #5c4931;
   border-radius: 8px;
@@ -2685,6 +2685,8 @@ html.is-standalone {
   justify-content: center;
 }
 .sc-icon, .shop-ico {
+  flex: 1;
+  min-height: 0;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -2834,6 +2836,7 @@ html.is-standalone {
   box-shadow: inset 0 0 22px rgba(82, 199, 242, 0.28);
 }
 .buy-lower {
+  position: relative;
   flex: 0 0 calc(var(--card-h, 82px) + 84px);
   border-radius: 10px;
   background: linear-gradient(180deg, rgba(31, 25, 19, 0.92), rgba(20, 16, 13, 0.95));
@@ -2856,6 +2859,30 @@ html.is-standalone {
 }
 .buy-pane.active {
   display: flex;
+}
+/* FB-071: Layered panes for horizontal staggered A <-> B slide transitions */
+.buy-upper > .buy-pane,
+.buy-lower > .buy-pane {
+  position: absolute;
+  display: flex;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+.buy-upper > .buy-pane { inset: 7px 8px; }
+.buy-lower > .buy-pane { inset: 8px 8px 10px; }
+.buy-upper > .buy-pane.active,
+.buy-lower > .buy-pane.active {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  z-index: 2;
+}
+.buy-upper > .buy-pane.is-exiting,
+.buy-lower > .buy-pane.is-exiting {
+  visibility: visible;
+  pointer-events: none;
+  z-index: 1;
 }
 .shop-pane-clean {
   justify-content: center;
@@ -2955,6 +2982,14 @@ html.is-standalone {
 .price-pill .ico-sage-gem { color: #f05a72; }
 .price-pill .ico-coin svg,
 .price-pill .ico-sage-gem svg { width: 100%; height: 100%; }
+.price-pill.is-clickable {
+  cursor: pointer;
+  transition: transform 0.1s ease, filter 0.12s ease, background 0.14s ease;
+}
+.price-pill.is-clickable:active {
+  transform: scale(0.94);
+  filter: brightness(1.18);
+}
 .price-pill.unaffordable {
   color: #ff808f;
   border-color: rgba(227, 74, 95, 0.45);
@@ -3251,12 +3286,15 @@ html.is-standalone {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
+  overflow-x: hidden;
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 6px;
+  grid-template-columns: repeat(4, var(--card-w, 72px));
+  gap: 4px;
   align-content: start;
+  justify-content: start;
   justify-items: center;
-  padding: 2px 2px 42px;
+  padding: 2px 26px 44px 4px;
+  touch-action: pan-y;
 }
 .bp-sort-fab {
   position: absolute;
@@ -3390,12 +3428,16 @@ html.is-standalone {
   border-color: #fff3b8;
 }
 
-/* 1:1 non-scaled Drag Ghost */
+/* 1:1 local-coordinate Drag Ghost inside #phoneScreen (FB-069) */
 .drag-ghost {
-  position: fixed;
+  position: absolute;
+  left: 0;
+  top: 0;
   width: var(--card-w, 72px);
   height: var(--card-h, 79px);
-  transform: translate(-50%, -50%);
+  transform: translate3d(-9999px, -9999px, 0) translate(-50%, -50%);
+  transform-origin: center center;
+  will-change: transform;
   pointer-events: none;
   z-index: 120;
   display: none;
@@ -3406,13 +3448,167 @@ html.is-standalone {
   flex-direction: column;
   align-items: center;
   justify-content: space-between;
-  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.72);
-  opacity: 0.95;
+  box-shadow: 0 14px 28px rgba(0, 0, 0, 0.72);
+  opacity: 0.96;
 }
-.drag-ghost.pack-ghost {
-  height: calc(var(--card-h, 79px) * 0.86);
+.drag-ghost.is-snapped {
+  transition: transform 0.09s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.12s ease;
+  box-shadow: 0 0 18px rgba(245, 200, 76, 0.78);
+}
+.drag-ghost.is-returning {
+  transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.16s ease;
 }
 .drag-ghost.show { display: flex; }
+
+/* Hollow dashed origin socket while dragging (eliminates duplicate appearance) */
+.shop-card.is-drag-origin,
+.pack-card.is-drag-origin,
+.slot-card.is-drag-origin {
+  background: rgba(16, 12, 9, 0.42) !important;
+  border: 1.5px dashed rgba(212, 164, 84, 0.34) !important;
+  box-shadow: none !important;
+}
+.shop-card.is-drag-origin > *,
+.pack-card.is-drag-origin > *,
+.slot-card.is-drag-origin > * {
+  opacity: 0 !important;
+}
+
+/* Swap target preview dimming */
+.slot-card.drop-hover:not(.is-empty) > *,
+.alchemy-sock.drop-hover.has-card > .shop-card {
+  opacity: 0.42;
+  transform: scale(0.93);
+  transition: opacity 0.12s ease, transform 0.12s ease;
+}
+
+/* Short-tap nudge, hold-charging glow, and denied shake (FB-068) */
+@keyframes cardNudgeAnim {
+  0% { transform: translateY(0) rotate(0deg); }
+  35% { transform: translateY(-3px) rotate(-2.5deg); }
+  70% { transform: translateY(-1px) rotate(2deg); }
+  100% { transform: translateY(0) rotate(0deg); }
+}
+.card-nudge {
+  animation: cardNudgeAnim 0.18s ease-out;
+}
+.is-hold-charging {
+  box-shadow: 0 0 0 2px rgba(245, 200, 76, 0.72), 0 0 14px rgba(245, 200, 76, 0.42) !important;
+  filter: brightness(1.1);
+}
+@keyframes deniedShakeAnim {
+  0%, 100% { transform: translateX(0); }
+  22% { transform: translateX(-4px); }
+  48% { transform: translateX(4px); }
+  74% { transform: translateX(-2px); }
+}
+.is-denied-shake {
+  animation: deniedShakeAnim 0.26s ease-out;
+}
+
+/* Tab switch & fly-arrival backpack button feedback (FB-071 / FB-072) */
+@keyframes tabSwitchPop {
+  0% { transform: scale(1); }
+  45% { transform: scale(0.93); }
+  100% { transform: scale(1); }
+}
+.shop-act-btn.tab-switch-pop {
+  animation: tabSwitchPop 0.18s ease-out;
+}
+@keyframes bpBtnPop {
+  0% { transform: scale(1); filter: brightness(1); }
+  40% { transform: scale(1.09); filter: brightness(1.28); border-color: #ffe28a; }
+  100% { transform: scale(1); filter: brightness(1); }
+}
+.shop-act-btn.bp-btn-pop {
+  animation: bpBtnPop 0.26s cubic-bezier(0.22, 1.35, 0.36, 1);
+}
+
+/* Fly-to-backpack parabolic card FX (FB-072) */
+.fly-card-fx {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: var(--card-w, 72px);
+  height: var(--card-h, 79px);
+  padding: 6px 4px 4px;
+  border-radius: 8px;
+  border: 1.5px solid #f5c84c;
+  background: linear-gradient(180deg, #33291f, #1a1510);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  pointer-events: none;
+  z-index: 125;
+  box-shadow: 0 10px 22px rgba(0, 0, 0, 0.65);
+  will-change: transform, opacity;
+}
+
+/* Pack rip-open FX & staggered fan-in (FB-072) */
+#buyPackOverlay.is-pack-ripping .pack-open-title,
+#buyPackOverlay.is-pack-ripping .pack-open-cards,
+#buyPackOverlay.is-pack-ripping .mini-cost-btn {
+  opacity: 0;
+  pointer-events: none;
+}
+.pack-rip-actor {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: var(--card-w, 72px);
+  height: var(--card-h, 79px);
+  padding: 6px 4px 4px;
+  border-radius: 8px;
+  border: 2px solid #f5c84c;
+  background: linear-gradient(155deg, #3b2c1d, #1c150f);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  pointer-events: none;
+  z-index: 15;
+  box-shadow: 0 0 24px rgba(245, 200, 76, 0.55);
+}
+.pack-rip-actor.part { border-color: #67c9f0; box-shadow: 0 0 24px rgba(103, 201, 240, 0.55); }
+.pack-rip-actor.potion { border-color: #7cd47c; box-shadow: 0 0 24px rgba(124, 212, 124, 0.55); }
+@keyframes packRipShake {
+  0%, 100% { filter: brightness(1); }
+  25% { filter: brightness(1.45) rotate(-4deg); }
+  55% { filter: brightness(1.75) rotate(4deg); }
+  85% { filter: brightness(2.0); }
+}
+.pack-rip-actor.is-shaking {
+  animation: packRipShake 0.16s ease-out;
+}
+@keyframes packRipFlash {
+  0% { opacity: 0.95; transform: translate(-50%, -50%) scale(0.4); }
+  100% { opacity: 0; transform: translate(-50%, -50%) scale(2.8); }
+}
+.pack-rip-flash {
+  position: absolute;
+  width: 96px;
+  height: 96px;
+  border-radius: 50%;
+  pointer-events: none;
+  z-index: 14;
+  background: radial-gradient(circle, rgba(255, 232, 145, 0.92), rgba(245, 200, 76, 0) 70%);
+  animation: packRipFlash 0.24s ease-out forwards;
+}
+.pack-rip-flash.part {
+  background: radial-gradient(circle, rgba(168, 240, 255, 0.92), rgba(103, 201, 240, 0) 70%);
+}
+.pack-rip-flash.potion {
+  background: radial-gradient(circle, rgba(182, 248, 182, 0.92), rgba(124, 212, 124, 0) 70%);
+}
+@keyframes packCardFanIn {
+  0% { opacity: 0; transform: translateX(var(--fan-dx, 0px)) scale(0.55); }
+  68% { opacity: 1; transform: translateX(0) scale(1.06); }
+  100% { opacity: 1; transform: translateX(0) scale(1); }
+}
+.pack-card-enter {
+  animation: packCardFanIn 0.24s cubic-bezier(0.22, 1.28, 0.36, 1) both;
+}
 
 /* Full-size Inspect Card Action Buttons */
 .inspect-actions {

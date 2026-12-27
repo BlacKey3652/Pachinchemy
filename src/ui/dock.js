@@ -475,7 +475,6 @@ export function createDockController({
           : '';
         el.className = `slot-card r-${card.rarity || 'N'}${isSealed ? ' sealed' : ''}`;
         el.innerHTML = `
-          <span class="sc-cat-dot ${card.catGroup === 'array' ? 'array' : ''}"></span>
           ${badgeHtml}
           <div class="sc-art-wrap"><div class="sc-icon">${renderCardArtHtml(card, 'card')}</div></div>
           <div class="sc-title">${card.name}</div>
