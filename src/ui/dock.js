@@ -97,15 +97,19 @@ export function createDockController({
     activeElFloats[group] = { el: fl, parent: el, total: delta, ts: now, timer };
   }
 
-  function triggerGaugeFloat(key, pillEl, delta, isMult = false) {
+  function triggerGaugeFloat(key, pillEl, delta, opts = {}) {
     if (!pillEl || !delta || delta <= 0) return;
-    const fmt = (v) => (isMult ? `+${Number(v.toFixed(2))}` : `+${Math.round(v)}`);
+    const isMult = typeof opts === 'boolean' ? opts : Boolean(opts.isMult);
+    const negative = typeof opts === 'object' && Boolean(opts.negative);
+    const sign = negative ? '-' : '+';
+    const fmt = (v) => (isMult ? `${sign}${Number(v.toFixed(2))}` : `${sign}${Math.round(v)}`);
     const now = performance.now();
     const cur = activeGaugeFloats[key];
     if (cur && cur.parent === pillEl && now - cur.ts < 450 && cur.el.isConnected) {
       cur.total = Number((cur.total + delta).toFixed(2));
       cur.ts = now;
       cur.el.textContent = fmt(cur.total);
+      cur.el.className = `wallet-delta-float ${key}${negative ? ' forbidden' : ''}`;
       cur.el.style.animation = 'none';
       void cur.el.offsetWidth;
       cur.el.style.animation = '';
@@ -114,7 +118,7 @@ export function createDockController({
       return;
     }
     const fl = document.createElement('span');
-    fl.className = `wallet-delta-float ${key}`;
+    fl.className = `wallet-delta-float ${key}${negative ? ' forbidden' : ''}`;
     fl.textContent = fmt(delta);
     pillEl.appendChild(fl);
     const timer = setTimeout(() => { fl.remove(); if (activeGaugeFloats[key]?.el === fl) activeGaugeFloats[key] = null; }, 740);
@@ -186,7 +190,7 @@ export function createDockController({
           : kind === 'core'
             ? 'core'
             : 'mult';
-      triggerGaugeFloat(floatKey, pillEl, delta, isMult);
+      triggerGaugeFloat(floatKey, pillEl, delta, { isMult, negative: kind === 'forbidden_stone' });
     }
   }
 
@@ -510,11 +514,18 @@ export function createDockController({
   function update(stageState, opts = {}) {
     renderWuxing();
 
+    const bb = run.baseScoreBonus ?? { lead: 0, red_stone: 0, core: 0 };
+    const effectiveSealed = run.macroMode === 'play' ? run.sealedSlotIndex : -1;
     const params = stageState?.params ?? {
-      base: TUNING.BASE_SCORES,
+      base: {
+        lead: TUNING.BASE_SCORES.lead + (bb.lead || 0),
+        red_stone: TUNING.BASE_SCORES.red_stone + (bb.red_stone || 0),
+        core: TUNING.BASE_SCORES.core + (bb.core || 0),
+        forbidden_stone: TUNING.BASE_SCORES.forbidden_stone + (bb.red_stone || 0)
+      },
       ballAdd: { lead: 0, gold: 0, red_stone: 0, core: 0, forbidden_stone: 0 },
       ballMult: { lead: 1, gold: 1, red_stone: 1, core: 1, forbidden_stone: 1 },
-      machineMult: Number((TUNING.MACHINE_MULT + (run.machineMultBonus || 0) + (run.getEquippedMultBonus?.() || 0)).toFixed(4))
+      machineMult: Number((TUNING.MACHINE_MULT + (run.machineMultBonus || 0) + (run.getEquippedMultBonus?.(effectiveSealed) || 0)).toFixed(4))
     };
     const fmtBase = (v) => (Number.isInteger(v) ? String(v) : Number(v.toFixed(1)).toString());
     const activeBulletKind = opts.activeBulletKind ?? stageState?.activeBulletKind ?? 'lead';
@@ -630,7 +641,7 @@ export function createDockController({
       else if (velY > 0.32) targetOpen = false;
       else targetOpen = startP === 0 ? curP > 0.3 : curP > 0.7;
 
-      setDrawerOpen(targetOpen, { fromDrag: Math.abs(curP - startP) >= 0.55 });
+      setDrawerOpen(targetOpen, { fromDrag: true });
     }
 
     el.addEventListener('pointerdown', (e) => {

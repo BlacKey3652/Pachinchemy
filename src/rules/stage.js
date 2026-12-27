@@ -66,12 +66,14 @@ export function createStageController({ world, run, stageDef, hookBus, rng, onVi
   run.sealedSlotIndex = sealedSlotIndex;
 
   function computeCardDerived() {
-    const activeBullet = getActiveFeedBulletCard(run.equippedCards, sealedSlotIndex);
+    // In Buy phase before entering Play, never let an unshown sealedSlotIndex silently mute equipped cards
+    const effectiveSealedIdx = run.macroMode === 'play' ? sealedSlotIndex : -1;
+    const activeBullet = getActiveFeedBulletCard(run.equippedCards, effectiveSealedIdx);
     let forbiddenCount = modKey === 'forbidden_sage' ? 1 : 0;
     let hasPocket = false;
     let elemMultBonus = 0;
     for (let i = 0; i < (run.equippedCards?.length || 0); i++) {
-      if (i === sealedSlotIndex) continue;
+      if (i === effectiveSealedIdx) continue;
       const c = run.equippedCards[i];
       if (!c) continue;
       if (c.id === 'forbidden_stone') forbiddenCount += 1;
@@ -318,7 +320,11 @@ export function createStageController({ world, run, stageDef, hookBus, rng, onVi
       economy.state.stageRedStone = TUNING.STAGE_RED_STONE_BASE;
     }
     params.machineMult = Number((TUNING.MACHINE_MULT + (run.machineMultBonus || 0) + derived.elemMultBonus).toFixed(4));
-    params.base.forbidden_stone = TUNING.BASE_SCORES.forbidden_stone + (run.baseScoreBonus?.red_stone || 0);
+    const bb = run.baseScoreBonus ?? { lead: 0, red_stone: 0, core: 0 };
+    params.base.lead = TUNING.BASE_SCORES.lead + (bb.lead || 0);
+    params.base.red_stone = TUNING.BASE_SCORES.red_stone + (bb.red_stone || 0);
+    params.base.core = TUNING.BASE_SCORES.core + (bb.core || 0);
+    params.base.forbidden_stone = TUNING.BASE_SCORES.forbidden_stone + (bb.red_stone || 0);
   }
 
   // Initialize P0 state

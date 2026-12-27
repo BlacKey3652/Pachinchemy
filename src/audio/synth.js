@@ -105,6 +105,48 @@ export function createSynth() {
     src.start(c.currentTime + delay);
   }
 
+  function playDrawerCreakTick(progress = 0.5, dir = 1, { delay = 0, railGainScale = 1, clickGainScale = 1 } = {}) {
+    const p = Math.max(0, Math.min(1, progress));
+    // Layer 1: metallic brass rail friction
+    const railFreq = (dir >= 0 ? 1150 : 1550) + p * 380;
+    bandpassNoise({
+      startFreq: railFreq,
+      endFreq: railFreq * (dir >= 0 ? 1.14 : 0.88),
+      duration: 0.062,
+      gain: 0.042 * railGainScale,
+      q: 5.5,
+      delay
+    });
+    bandpassNoise({
+      startFreq: 520 + p * 140,
+      endFreq: 460 + p * 120,
+      duration: 0.055,
+      gain: 0.032 * railGainScale,
+      q: 3.2,
+      delay
+    });
+    // Layer 2: crisp micro-ratchet tooth tick
+    const clickFreq = (dir >= 0 ? 1480 : 1260) + p * 260;
+    tone({
+      type: 'triangle',
+      freq: clickFreq,
+      endFreq: clickFreq * 0.62,
+      duration: 0.016,
+      gain: 0.038 * clickGainScale,
+      delay,
+      attack: 0.001
+    });
+    tone({
+      type: 'sine',
+      freq: 2600 + p * 300,
+      endFreq: 1900,
+      duration: 0.012,
+      gain: 0.018 * clickGainScale,
+      delay,
+      attack: 0.001
+    });
+  }
+
   function pocketDropVoice(freq, { duration = 0.11, gain = 0.095, delay = 0, rich = false, scoop = 1.14 } = {}) {
     tone({ type: 'sine', freq, endFreq: freq * scoop, duration, gain, delay, attack: 0.003 });
     tone({
@@ -268,27 +310,20 @@ export function createSynth() {
       const now = performance.now();
       if (now - lastCreakAt < 52) return;
       lastCreakAt = now;
-      const p = Math.max(0, Math.min(1, progress));
-      // Layer 1: metallic brass rail friction
-      const railFreq = (dir >= 0 ? 1150 : 1550) + p * 380;
-      bandpassNoise({ startFreq: railFreq, endFreq: railFreq * (dir >= 0 ? 1.14 : 0.88), duration: 0.062, gain: 0.042, q: 5.5 });
-      bandpassNoise({ startFreq: 520 + p * 140, endFreq: 460 + p * 120, duration: 0.055, gain: 0.032, q: 3.2 });
-      // Layer 2: crisp micro-ratchet tooth tick
-      const clickFreq = (dir >= 0 ? 1480 : 1260) + p * 260;
-      tone({ type: 'triangle', freq: clickFreq, endFreq: clickFreq * 0.62, duration: 0.016, gain: 0.038, attack: 0.001 });
-      tone({ type: 'sine', freq: 2600 + p * 300, endFreq: 1900, duration: 0.012, gain: 0.018, attack: 0.001 });
+      playDrawerCreakTick(progress, dir);
     },
     drawerSlideBurst(dir = 1) {
-      // 5-click brass mechanical ratchet burst over ~0.20s for quick drawer toggles (no static hiss)
-      const delays = [0, 0.036, 0.080, 0.132, 0.194];
-      const baseProg = [0.16, 0.34, 0.54, 0.74, 0.90];
+      // Fast-playback version of hand-dragging (same rail friction + micro-ratchet ticks)
+      const delays = [0, 0.028, 0.058, 0.092, 0.130, 0.172, 0.220];
+      const baseProg = [0.08, 0.22, 0.37, 0.52, 0.67, 0.82, 0.95];
       const progs = dir >= 0 ? baseProg : [...baseProg].reverse();
       delays.forEach((delay, i) => {
-        const p = progs[i];
-        const taper = i === delays.length - 1 ? 0.68 : 1;
-        const clickFreq = (dir >= 0 ? 1480 : 1260) + p * 260;
-        tone({ type: 'triangle', freq: clickFreq, endFreq: clickFreq * 0.62, duration: 0.016, gain: 0.038 * taper, delay, attack: 0.001 });
-        tone({ type: 'sine', freq: 2600 + p * 300, endFreq: 1900, duration: 0.012, gain: 0.018 * taper, delay, attack: 0.001 });
+        const taper = i === delays.length - 1 ? 0.72 : 1;
+        playDrawerCreakTick(progs[i], dir, {
+          delay,
+          railGainScale: 0.68 * taper,
+          clickGainScale: 1.0 * taper
+        });
       });
     },
     plungerOverdriveTick(power = 50) {

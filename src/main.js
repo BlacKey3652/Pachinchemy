@@ -7,6 +7,7 @@ import { CLASSIC_CABINET } from './cabinets/classic.js';
 import { createHookBus } from './cards/hooks.js';
 import { loadCardCatalog, getValidPinsForPart, getCardDynamicStat } from './cards/catalog.js';
 import { createStageController } from './rules/stage.js';
+import { getShownBallBase } from './rules/scoring.js';
 import { createRun } from './run/run.js';
 import {
   getShopRerollCost,
@@ -353,9 +354,15 @@ const overlays = createOverlays({
       run.baseScoreBonus[kind] = (run.baseScoreBonus[kind] || 0) + delta;
       if (stage) {
         stage.params.base[kind] = (stage.params.base[kind] || 0) + delta;
+        if (kind === 'red_stone') {
+          stage.params.base.forbidden_stone = TUNING.BASE_SCORES.forbidden_stone + (run.baseScoreBonus.red_stone || 0);
+        }
       }
       syncUI();
-      dock.pulseGauge(kind, delta);
+      const isForb = kind === 'red_stone' && (
+        (run.macroMode === 'buy' ? run.getForbiddenStoneCount(null, -1) : (stage?.state.forbiddenStoneCount ?? 0)) > 0
+      );
+      dock.pulseGauge(isForb ? 'forbidden_stone' : kind, delta);
     },
     addMachineMult(delta) {
       run.machineMultBonus = Number(((run.machineMultBonus || 0) + delta).toFixed(2));
@@ -895,6 +902,7 @@ const shopView = createShopView({
     const curKey = stageDef.modifier?.key ?? null;
     const hrng = run.getShopRng(`hz-${run.hazardRerollCount}`);
     stageDef.modifier = stageDef.type === 'boss' ? pickBossHazard(hrng, curKey) : pickMidModifier(hrng, curKey);
+    buildStageInstance();
     synth.tick(70);
     haptics.tap();
     showToast(`已刷新干擾：${stageDef.modifier.name}`);
@@ -1506,7 +1514,7 @@ function syncUI() {
   const isP0 = !buy && stage?.state.phase === 'ready' && !drawerOpen && !resumeFrozen;
   launchControl.syncMode(isP0);
 
-  const forbCount = buy ? run.getForbiddenStoneCount() : (stage?.state.forbiddenStoneCount ?? 0);
+  const forbCount = buy ? run.getForbiddenStoneCount(null, -1) : (stage?.state.forbiddenStoneCount ?? 0);
   dock.update(stage?.state ?? null, {
     activeBulletKind: stage?.state.activeBulletKind ?? 'lead',
     forbiddenCount: forbCount,
@@ -1553,22 +1561,39 @@ function getModifiedPinAt(lx, ly, maxDist = 18) {
 
 // Unified grouped non-looping inspection card builders (FB-023 / FB-024 / FB-028; strictly [投料彈] / [貨幣])
 function buildFeedBallSlides() {
-  const baseLead = stage?.params.base.lead ?? TUNING.BASE_SCORES.lead;
+  const bb = run.baseScoreBonus ?? { lead: 0, red_stone: 0, core: 0 };
+  const params = stage?.params ?? {
+    base: {
+      lead: TUNING.BASE_SCORES.lead + (bb.lead || 0),
+      red_stone: TUNING.BASE_SCORES.red_stone + (bb.red_stone || 0),
+      core: TUNING.BASE_SCORES.core + (bb.core || 0),
+      forbidden_stone: TUNING.BASE_SCORES.forbidden_stone + (bb.red_stone || 0)
+    },
+    ballAdd: { lead: 0, gold: 0, red_stone: 0, core: 0, forbidden_stone: 0 },
+    ballMult: { lead: 1, gold: 1, red_stone: 1, core: 1, forbidden_stone: 1 }
+  };
+  const fmtBase = (v) => (Number.isInteger(v) ? String(v) : Number(v.toFixed(1)).toString());
+  const forbCount = run.macroMode === 'buy'
+    ? run.getForbiddenStoneCount(null, -1)
+    : (stage?.state.forbiddenStoneCount ?? run.getForbiddenStoneCount());
+  const isForb = forbCount > 0;
+  const baseLead = getShownBallBase('lead', params);
+  const baseGold = getShownBallBase('gold', params);
   const totalLeads = stage?.params.leadBallCount ?? TUNING.LEAD_BALL_COUNT;
   const spawned = stage?.economy.state.furnaceSpawns ?? 0;
-  const baseStone = stage?.params.base.red_stone ?? TUNING.BASE_SCORES.red_stone;
+  const baseStone = getShownBallBase(isForb ? 'forbidden_stone' : 'red_stone', params);
   const econ = stage?.economy.state;
   const req = econ?.goldPerRedStone ?? TUNING.GOLD_PER_RED_STONE;
   const cap = econ?.stageRedStoneCap ?? TUNING.STAGE_RED_STONE_CAP;
   const cur = econ?.stageRedStone ?? TUNING.STAGE_RED_STONE_BASE;
   const capText = cap === null ? '無上限' : `${cur}/${cap}`;
-  const baseCore = stage?.params.base.core ?? TUNING.BASE_SCORES.core;
+  const baseCore = getShownBallBase('core', params);
 
   return [
     {
       badge: '[投料彈]',
       title: '基礎投料彈',
-      sub: `基礎分 ${baseLead}|本關投料彈 ${totalLeads} 顆`,
+      sub: `基礎分 ${fmtBase(baseLead)}|本關投料彈 ${totalLeads} 顆`,
       desc: 'Phase 1 投料階段由右側發射道連發的基礎彈種，預設為「鉛彈」。\n裝備投料彈替換卡後會依最右側生效卡片改變性質與專屬圖示；基礎分不因單球臨時倍率而變動。',
       artHtml: `<span class="inspect-orb orb-lead"></span>`,
       theme: 'ball'
@@ -1576,21 +1601,21 @@ function buildFeedBallSlides() {
     {
       badge: '[投料彈]',
       title: '金彈',
-      sub: `基礎分 ${baseLead * 2}|本關已產出 ${spawned} 顆`,
+      sub: `基礎分 ${fmtBase(baseGold)}|本關已產出 ${spawned} 顆`,
       desc: '由基礎投料彈或金彈進入轉化熔爐後從頂部吐出。\n基礎分動態鎖定為「基礎投料彈 × 2」。落入底部化合槽時會計分並收集為 +1 金幣（貨幣），累積達標可凝結賢者原石。',
       artHtml: `<span class="inspect-orb orb-gold"></span>`,
       theme: 'ball'
     },
     {
       badge: '[投料彈]',
-      title: (stage?.state.forbiddenStoneCount ?? run.getForbiddenStoneCount()) > 0 ? '禁忌賢者石' : '賢者原石',
-      sub: (stage?.state.forbiddenStoneCount ?? run.getForbiddenStoneCount()) > 0
-        ? `基礎分 -${baseStone}|排他覆寫生效中`
-        : `基礎分 ${baseStone}|需求 ${req} 金彈|容量 ${capText}`,
-      desc: (stage?.state.forbiddenStoneCount ?? run.getForbiddenStoneCount()) > 0
+      title: isForb ? '禁忌賢者石' : '賢者原石',
+      sub: isForb
+        ? `基礎分 -${fmtBase(baseStone)}|排他覆寫生效中`
+        : `基礎分 ${fmtBase(baseStone)}|需求 ${req} 金彈|容量 ${capText}`,
+      desc: isForb
         ? '裝備或中關干擾生效期間，投料階段不產出賢者原石且屏蔽 Boss 額外投入賢者之石。\nPhase 2 催化階段投放禁忌賢者石：落入底部化合槽會扣分（Boss 戰溢補回血）並從頂部重生，直到全數進入轉化熔爐為止。'
         : '投料階段金彈落入底部化合槽累積達標即可凝結產出賢者原石（每關保底 1 顆）。\nPhase 2 催化階段釋放時：進入熔爐即消耗並開啟鍊成狂熱；落入底部化合槽計分者提煉轉化為 +1 賢者之石（貨幣）。',
-      artHtml: (stage?.state.forbiddenStoneCount ?? run.getForbiddenStoneCount()) > 0
+      artHtml: isForb
         ? `<span class="inspect-orb orb-forbidden"></span>`
         : `<span class="inspect-orb orb-stone"></span>`,
       theme: 'ball'
@@ -1598,7 +1623,7 @@ function buildFeedBallSlides() {
     {
       badge: '[投料彈]',
       title: '爐心彈',
-      sub: `基礎分 ${baseCore}`,
+      sub: `基礎分 ${fmtBase(baseCore)}`,
       desc: 'Phase 3 鍊成狂熱專用彈珠，依各波規則從頂部自動釋放。\n落入底部化合槽時乘上波次倍率與（覺醒時）高級狂熱 ×2 槽分，不消耗亦不轉化為賢者之石貨幣。',
       artHtml: `<span class="inspect-orb orb-core"></span>`,
       theme: 'ball'

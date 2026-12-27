@@ -53,6 +53,13 @@
   - 抽屜開啟（`.phone-screen.drawer-open`）時 `.toast` 改為全螢幕水平正置中（`left: 50%`），抽屜關閉仍維持對齊熔爐中心（`FB-076`）。
   - 跳過開包按鈕 `#btnSkipPack` 改用與 Skip 相同的 Inline SVG 符號並移至開包覆蓋層右下角（`FB-077`）。
   - 更新 Test 19（`v0.1.5.4`）與 Test 29（補驗 `tabSwitch`、`drawerSlideBurst`、`UI_SVGS.skip`）。
+- **追加修正與即時同步鐵則（`v0.1.5.5`，`FB-078` ～ `FB-083`）**：
+  - 商店刷新下方 `#btnRerollShopCost` 價格條一併改為純顯示不可點擊，並清理已棄用 `.price-pill.is-clickable`（`FB-078`）。
+  - 抽出共用 `playDrawerCreakTick()`，點擊快速切換改播 7 拍同款滑軌摩擦＋棘輪快速版；`dock.js` 凡 `moved === true` 一律傳 `{ fromDrag: true }` 徹底消除手拖拉放手重複疊播（`FB-079`）。
+  - 開包覆蓋層右下角 `#btnSkipPack` 移除背景與邊框，改為透明無框純 Skip SVG（`FB-080`）。
+  - 五行藥水 SVG 簡化燒瓶輪廓並移除頂部軟木塞 `<rect>`，略放大內嵌五行符號（`FB-081`）。
+  - 拖動五行藥水時上方對應五行化合槽計數格底部呼吸微亮提示 `.potion-drag-hint`（`FB-082`）。
+  - 全面修復並確立狀態介面即時更新鐵則（新增 `.agents/rules/live-ui-sync.md`、同步 `docs/architecture.md`／`docs/ui_layout.md`）：《禁忌賢者石》基礎分鏡像同步（`-5 → -6` 與 `-1` 跳字）、購買階段不套用未進關 `sealed_slot` 屏蔽、刷新干擾即重建實例、《紅石口袋》購買階段極細條顯示 `1/5`，並補 Test 30（共 **30 / 30 PASS**，`FB-083`）。
 
 ---
 

@@ -138,11 +138,15 @@ export function createStatusBarController({ getPhoneDims }) {
       html = `<div class="shop-stone-inf"><span class="shop-stone-dot lit"></span><span>∞</span></div>`;
     } else {
       const total = cap || 3;
-      let dots = '';
-      for (let i = 0; i < total; i++) {
-        dots += `<span class="shop-stone-dot${i === 0 ? ' lit' : ''}"></span>`;
+      if (total <= 3) {
+        let dots = '';
+        for (let i = 0; i < total; i++) {
+          dots += `<span class="shop-stone-dot${i === 0 ? ' lit' : ''}"></span>`;
+        }
+        html = `<div class="shop-stone-dots">${dots}</div>`;
+      } else {
+        html = `<div class="shop-stone-inf"><span class="shop-stone-dot lit"></span><span>1<span class="bsb-dim">/${total}</span></span></div>`;
       }
-      html = `<div class="shop-stone-dots">${dots}</div>`;
     }
     if (html !== lastShopStoneHtml) {
       lastShopStoneHtml = html;

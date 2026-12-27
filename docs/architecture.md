@@ -192,8 +192,8 @@ function mitigateBossDelta(delta, armorMult) {
 - **全階段 Skip（`P1～P3`）**：滿足本關全部過關條件即可觸發（禁忌賢者石生效時僅限 `P3`）。按下後立即鎖閉底層觸控（`pointer-events: none`），複製一份當下狀態於記憶體中無頭跑完至最終結算（含保險絲損毀註記），背景同步以純球體 `8×`（暫定）模擬動畫播放至結算視窗淡入完成（排除會觸發暫停之演出過場，關閉音效／震動／浮字，並設單幀 `dt`／substeps 上限保護）。
 - **真實搖台預留**：未來唯一允許手動突破決定性限制的特殊例外，於 `engine/world.js` 與 `collide.js` 採雙層物理傳遞（剛體接觸表面強推力＋輕量方向性全局慣性脈衝，不破壞未搖台場次之決定性）。
 
-UI 與動態回饋（佈局規範見 [ui_layout.md](ui_layout.md) v1.4；動態、字級與音效／震動規範見 [motion_and_feedback.md](motion_and_feedback.md) v1.0）：
-- `ui/hud.js`、`ui/status-bar.js`、`ui/dock.js`、`ui/launch-control.js`、`ui/shop-view.js`、`ui/overlays.js`、`ui/haptics.js`、`ui/icons.js`、`ui/number-roller.js`：實作頂欄雙態（戰況 ↔ 圓弧地圖）、低耗數值滾動與扣血／扣分延遲白條、機台狀態／極細條與下方純圖示提示區（`3x`/`⏸`/`⏭`）、統一懸浮拉桿鈕、底部四排整合區與觸發彈跳、共用機台變暗遮罩與垂直一體抽屜。只讀 `params` 與狀態快照，不直接改寫規則。
+UI 與動態回饋（佈局規範見 [ui_layout.md](ui_layout.md) v1.4；動態、字級與音效／震動規範見 [motion_and_feedback.md](motion_and_feedback.md) v1.0；即時更新鐵則見 [.agents/rules/live-ui-sync.md](../.agents/rules/live-ui-sync.md)）：
+- `ui/hud.js`、`ui/status-bar.js`、`ui/dock.js`、`ui/launch-control.js`、`ui/shop-view.js`、`ui/overlays.js`、`ui/haptics.js`、`ui/icons.js`、`ui/number-roller.js`：實作頂欄雙態（戰況 ↔ 圓弧地圖）、低耗數值滾動與扣血／扣分延遲白條、機台狀態／極細條與下方純圖示提示區（`3x`/`⏸`/`⏭`）、統一懸浮拉桿鈕、底部四排整合區與觸發彈跳、共用機台變暗遮罩與垂直一體抽屜。只讀 `params` 與狀態快照，不直接改寫規則；任何改變卡槽、基礎分（含 `forbidden_stone` 鏡像）、倍率、五行槽或干擾的操作，須於當下同步刷新 `stage.params`/`stage.state`、`#boardStatusBar`、`#rowElements`、`#rowGauge`、`#rowCards` 與開啟中之大說明卡（購買階段不套用未進關之 `sealed_slot` 屏蔽）。
 - `render/effects.js`：負責落槽三波乘區跳分浮字（對數字級曲線）、Boss 定格數字發射 3 級弧線光束（瞄準預計白條中點）與盤面特效（漩渦光束吸入、元素釘放射）。
 
 ---

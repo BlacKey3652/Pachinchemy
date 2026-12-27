@@ -13,6 +13,14 @@ const SORT_MODE_LABELS = Object.freeze({
   acquired: '入手'
 });
 
+const POTION_WUXING_GROUP = Object.freeze({
+  potion_earth: 0,
+  potion_metal: 1,
+  potion_water: 2,
+  potion_wood: 3,
+  potion_fire: 4
+});
+
 export function buildCardFaceHtml(card) {
   if (!card) return '';
   const stat = getCardDynamicStat(card);
@@ -313,6 +321,7 @@ export function createShopView({
     buyUpper?.classList.remove('drop-hot', 'drop-hover');
     document.querySelectorAll('#rowCards .slot-card').forEach((s) => s.classList.remove('drop-hot', 'drop-hover'));
     document.querySelectorAll('.alchemy-sock').forEach((s) => s.classList.remove('drop-hot', 'drop-hover'));
+    document.querySelectorAll('#rowElementsInner .el-counter.potion-drag-hint').forEach((el) => el.classList.remove('potion-drag-hint'));
   }
 
   function attachCardGesture(el, meta) {
@@ -361,6 +370,12 @@ export function createShopView({
 
       synth?.cardPickup?.();
       haptics?.tap?.();
+
+      // FB-082: Highlight matching Wuxing counter slot bottom bar while dragging a Wuxing potion
+      if (!meta.isPack && meta.card && Object.prototype.hasOwnProperty.call(POTION_WUXING_GROUP, meta.card.id)) {
+        const g = POTION_WUXING_GROUP[meta.card.id];
+        document.querySelector(`#rowElementsInner .el-counter[data-g="${g}"]`)?.classList.add('potion-drag-hint');
+      }
 
       if (dragGhost) {
         if (meta.isPack) {
@@ -851,9 +866,7 @@ export function createShopView({
       const rfCostBar = document.createElement('span');
       rfCostBar.id = 'btnRerollShopCost';
       rfCostBar.className = `price-pill is-stone${unaff ? ' unaffordable' : ''}`;
-      rfCostBar.title = '花費賢者之石刷新商店';
       rfCostBar.innerHTML = `<span class="ico-sage-gem">${SVG_SAGE_GEM}</span><span>${rCost}</span>`;
-      rfCostBar.addEventListener('click', () => onRerollShop?.());
 
       rfWrap.appendChild(rfBtn);
       rfWrap.appendChild(rfCostBar);

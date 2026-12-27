@@ -740,7 +740,7 @@
 
     // Test 19: Wave-1 20-card catalog & APP_VERSION
     test('v0.1.5 / FB-051/052：20 張第一波卡牌載入、定價/回收價與四碼版本號', () => {
-      assert(TUNING.APP_VERSION === 'v0.1.5.4' && /^v0\.1\.5\.\d+$/.test(TUNING.APP_VERSION), `APP_VERSION 應為 v0.1.5.4，實得 ${TUNING.APP_VERSION}`);
+      assert(TUNING.APP_VERSION === 'v0.1.5.5' && /^v0\.1\.5\.\d+$/.test(TUNING.APP_VERSION), `APP_VERSION 應為 v0.1.5.5，實得 ${TUNING.APP_VERSION}`);
       assert(WAVE1_CARD_IDS.length === 20, `預期 20 張第一波卡牌，實得 ${WAVE1_CARD_IDS.length}`);
       assert(catalog.all.length === 20, `catalog.all 應載入 20 張，實得 ${catalog.all.length}`);
       assert(catalog.byKind.card.length === 9, `卡槽煉金卡應有 9 張，實得 ${catalog.byKind.card.length}`);
@@ -1084,6 +1084,46 @@
       }
       assert(eaHtml.includes('sc-scale-badge') && eaHtml.includes('+0.00'), 'element_array 小卡應保留 +0.00 數值徽章');
       return `sfx=10/10, skipSvg=OK, deniedHaptic=OK, faceClean=OK, badgeKept=+0.00`;
+    });
+
+    // Test 30: Live UI sync invariant for forbidden_stone base mirror, Buy-phase unsealed slots, cork-free potion SVGs & fast drawer burst (FB-079/081/083)
+    test('v0.1.5.5 / FB-079/081/083：禁忌石基礎分即時鏡像、購買態不受封印屏蔽與無塞藥水 SVG', () => {
+      const r = createRun({ cabinet: CLASSIC_CABINET, seed: 20261228 });
+      const b = createBoard(CLASSIC_CABINET);
+      const w = new World(b, { seed: 20261228 });
+      const bus = createHookBus(() => r.equippedCards, () => false);
+      const stageDef = r.stages[2]; // mid stage
+      stageDef.modifier = MID_MODIFIERS.find((m) => m.key === 'sealed_slot');
+      r.macroMode = 'buy';
+      r.equippedCards[0] = catalog.createInstance('forbidden_stone', 'fs-live');
+      r.equippedCards[1] = catalog.createInstance('red_stone_pocket', 'rp-live');
+      const st = createStageController({
+        world: w,
+        run: r,
+        stageDef,
+        hookBus: bus,
+        rng: createRng(99)
+      });
+      st.state.sealedSlotIndex = 0;
+      assert(st.state.forbiddenStoneCount === 1, `購買階段不應屏蔽禁忌賢者石，實得 ${st.state.forbiddenStoneCount}`);
+      assert(st.params.stageRedStoneCap === 5, `購買階段不應屏蔽紅石口袋上限 5，實得 ${st.params.stageRedStoneCap}`);
+
+      r.baseScoreBonus.red_stone += 1;
+      st.refreshP0Cards();
+      assert(st.params.base.red_stone === 6, `red_stone 基礎分應為 6，實得 ${st.params.base.red_stone}`);
+      assert(st.params.base.forbidden_stone === 6, `forbidden_stone 基礎分應同步為 6，實得 ${st.params.base.forbidden_stone}`);
+      assert(getShownBallBase('forbidden_stone', st.params) === 6, 'getShownBallBase(forbidden_stone) 應即時回傳 6');
+
+      for (const pid of ['potion_earth', 'potion_metal', 'potion_water', 'potion_wood', 'potion_fire']) {
+        const html = renderCardArtHtml(catalog.createInstance(pid, `${pid}-svg`));
+        assert(html.includes('<svg') && !html.includes('<rect'), `${pid} SVG 應簡化無頂部塞子 <rect>`);
+      }
+
+      const synth = createSynth();
+      synth.setMuted(true);
+      synth.drawerSlideBurst(1);
+      synth.drawerSlideBurst(-1);
+      return `buyUnsealed=OK, forbBase=6, potionNoCork=5/5, drawerBurst=OK`;
     });
 
     // Render report

@@ -95,12 +95,10 @@ const SVG_REINFORCED_GEAR = `<svg viewBox="0 0 24 24" aria-hidden="true"><path f
 
 function renderWuxingPotionSvg(color, pathD) {
   return `<svg viewBox="0 0 36 36" aria-hidden="true">
-    <rect x="14.2" y="2.4" width="7.6" height="3.2" rx="1.2" fill="#c79a5b" stroke="#f0d5a4" stroke-width="0.9"/>
-    <path d="M14.8 5.6v4.6c-4.7 1.5-8.1 5.9-8.1 11.1a11.3 11.3 0 0 0 22.6 0c0-5.2-3.4-9.6-8.1-11.1V5.6Z" fill="${color}" fill-opacity="0.16"/>
-    <path d="M7.6 22.4a10.4 10.4 0 0 0 20.8 0c-3.6 1.2-6.8-1.4-10.4 0s-6.8-1.2-10.4 0Z" fill="${color}" fill-opacity="0.30"/>
-    <path d="M13.2 5.6h9.6 M14.8 5.6v4.6c-4.7 1.5-8.1 5.9-8.1 11.1a11.3 11.3 0 0 0 22.6 0c0-5.2-3.4-9.6-8.1-11.1V5.6" fill="none" stroke="rgba(244,234,214,0.86)" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/>
-    <g transform="translate(9.6 13.8) scale(0.70)">
-      <path d="${pathD}" fill="none" stroke="${color}" stroke-width="2.55" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M14.4 5.4v5.0c-4.5 1.6-7.6 5.9-7.6 10.9a11.2 11.2 0 0 0 22.4 0c0-5.0-3.1-9.3-7.6-10.9V5.4Z" fill="${color}" fill-opacity="0.18"/>
+    <path d="M12.6 5.4h10.8 M14.4 5.4v5.0c-4.5 1.6-7.6 5.9-7.6 10.9a11.2 11.2 0 0 0 22.4 0c0-5.0-3.1-9.3-7.6-10.9V5.4" fill="none" stroke="rgba(244,234,214,0.88)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+    <g transform="translate(8.88 12.6) scale(0.76)">
+      <path d="${pathD}" fill="none" stroke="${color}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
     </g>
   </svg>`;
 }
