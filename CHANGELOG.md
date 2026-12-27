@@ -46,6 +46,13 @@
   - 右下 `背包 ↔ 商店` 切頁改採 `0.24s` 橫向雙區微錯拍滑移（下半區延遲 `35ms`，`FB-071`）。
   - 新增快捷購買／收錄 `0.34s` 拋物線飛入右下 `背包 (N)` 彈跳動畫，以及 `0.55s` 卡包飛中微震→依品類色光閃裂→3 卡扇形依序彈出演出（`FB-072`）。
   - 新增 Test 29（共 **29 / 29 PASS**）。
+- **追加修正與音效打磨（`v0.1.5.4`，`FB-073` ～ `FB-077`）**：
+  - 背包 4 欄回歸置中，卡片間距對齊卡槽共用 `--card-gap`（維持 `overflow-x: hidden` 無水平捲軸，`FB-073`）。
+  - 音效重調：`mapTick()`／`cardOpen()`／`cardClose()` 移除沙沙噪音、`cardSwipe()` 改輕柔、新增無噪音 `tabSwitch(toBackpack)`、`cardDrop()` 改寫自 `cardSnap()` 雙段扣合音、新增 5 拍連發 `drawerSlideBurst(dir)` 涵蓋所有快速上下切換（`檯面`／`返回商店`／發射後背包返回檯面／階段顯示／細指示條，`FB-074`）。
+  - 改回「點下方價格條不直接購買」（保留卡片雙點快捷購買與 `#btnRerollShopCost` 賢者之石刷新點擊，`FB-075`）。
+  - 抽屜開啟（`.phone-screen.drawer-open`）時 `.toast` 改為全螢幕水平正置中（`left: 50%`），抽屜關閉仍維持對齊熔爐中心（`FB-076`）。
+  - 跳過開包按鈕 `#btnSkipPack` 改用與 Skip 相同的 Inline SVG 符號並移至開包覆蓋層右下角（`FB-077`）。
+  - 更新 Test 19（`v0.1.5.4`）與 Test 29（補驗 `tabSwitch`、`drawerSlideBurst`、`UI_SVGS.skip`）。
 
 ---
 

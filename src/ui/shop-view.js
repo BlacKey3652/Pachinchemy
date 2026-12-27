@@ -135,6 +135,7 @@ export function createShopView({
   if (closeBpBtnIco) closeBpBtnIco.innerHTML = UI_SVGS.down;
   if (recipeBookBtnIco) recipeBookBtnIco.innerHTML = UI_SVGS.book;
   if (alchemyConfirmIco) alchemyConfirmIco.innerHTML = UI_SVGS.flask;
+  if (btnSkipPack) btnSkipPack.innerHTML = UI_SVGS.skip;
 
   let buyTab = 'shop'; // 'shop' | 'backpack'
   let closeBackpackCb = null;
@@ -803,15 +804,8 @@ export function createShopView({
           attachCardGesture(cardEl, { source: 'shop_offer', offerIdx: idx, card: offer.card, canDrag: true });
         }
         const priceEl = document.createElement('span');
-        priceEl.className = `price-pill${!offer.sold ? ' is-clickable' : ''}${!offer.sold && run.gold < offer.card.price ? ' unaffordable' : ''}`;
+        priceEl.className = `price-pill${!offer.sold && run.gold < offer.card.price ? ' unaffordable' : ''}`;
         priceEl.innerHTML = offer.sold ? '—' : `<span class="ico-coin">${SVG_COIN}</span><span>${offer.card.price}</span>`;
-        if (!offer.sold) {
-          priceEl.addEventListener('click', (e) => {
-            e.stopPropagation();
-            lastTapState = { key: null, ts: 0 };
-            onQuickBuyOffer?.(idx, cardEl);
-          });
-        }
         wrap.appendChild(cardEl);
         wrap.appendChild(priceEl);
         shopOffersGrid.appendChild(wrap);
@@ -835,15 +829,8 @@ export function createShopView({
           attachCardGesture(el, { source: 'shop_pack', packIdx: idx, pack: pk, isPack: true, canDrag: true });
         }
         const priceEl = document.createElement('span');
-        priceEl.className = `price-pill${!pk.sold ? ' is-clickable' : ''}${!pk.sold && run.gold < pk.price ? ' unaffordable' : ''}`;
+        priceEl.className = `price-pill${!pk.sold && run.gold < pk.price ? ' unaffordable' : ''}`;
         priceEl.innerHTML = pk.sold ? '—' : `<span class="ico-coin">${SVG_COIN}</span><span>${pk.price}</span>`;
-        if (!pk.sold) {
-          priceEl.addEventListener('click', (e) => {
-            e.stopPropagation();
-            lastTapState = { key: null, ts: 0 };
-            onQuickBuyPack?.(idx, el);
-          });
-        }
         wrap.appendChild(el);
         wrap.appendChild(priceEl);
         shopRow2Grid.appendChild(wrap);
@@ -1089,7 +1076,7 @@ export function createShopView({
       btnToggleBuyTab.classList.add('tab-switch-pop');
       setTimeout(() => btnToggleBuyTab.classList.remove('tab-switch-pop'), 200);
     }
-    synth?.cardSwipe?.();
+    synth?.tabSwitch?.(toBackpack);
     haptics?.tap?.();
 
     const outUpper = toBackpack ? buyShopPane : buyBackpackPane;

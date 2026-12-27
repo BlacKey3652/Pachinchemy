@@ -1021,7 +1021,7 @@ const dock = createDockController({
     return stage?.state.phase !== 'ready';
   },
   isDrawerOpen: () => drawerOpen,
-  setDrawerOpen: (open) => setDrawerOpen(open),
+  setDrawerOpen: (open, opts) => setDrawerOpen(open, opts),
   onDrawerCreak: (p, dir) => synth.drawerCreak(p, dir),
   onDragPauseChange: (paused) => {
     pausedByDrawer = paused;
@@ -1469,11 +1469,16 @@ function restartRun(seed) {
   showToast(`已開新局 Seed: ${run.seed}`);
 }
 
-function setDrawerOpen(open) {
+function setDrawerOpen(open, { fromDrag = false } = {}) {
   if (resumeFrozen) return;
   if (run.macroMode === 'play' && stage?.state.phase === 'ready' && open) return;
-  drawerOpen = Boolean(open);
+  const next = Boolean(open);
+  const changed = next !== drawerOpen;
+  drawerOpen = next;
   pausedByDrawer = run.macroMode === 'play' && drawerOpen;
+  if (changed && !fromDrag) {
+    synth.drawerSlideBurst(next ? 1 : -1);
+  }
   syncUI();
 }
 

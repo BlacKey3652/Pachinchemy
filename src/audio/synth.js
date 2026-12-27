@@ -199,21 +199,29 @@ export function createSynth() {
       const now = performance.now();
       if (now - lastMapTickAt < 35) return;
       lastMapTickAt = now;
-      bandpassNoise({ startFreq: 1650, endFreq: 950, duration: 0.022, gain: 0.055, q: 3.5 });
-      tone({ type: 'triangle', freq: 620, endFreq: 420, duration: 0.02, gain: 0.04, attack: 0.001 });
+      tone({ type: 'triangle', freq: 680, endFreq: 460, duration: 0.018, gain: 0.038, attack: 0.001 });
+      tone({ type: 'sine', freq: 1360, endFreq: 980, duration: 0.014, gain: 0.018, attack: 0.001 });
     },
     cardSwipe() {
-      bandpassNoise({ startFreq: 920, endFreq: 1850, duration: 0.068, gain: 0.062, q: 2.2 });
-      tone({ type: 'triangle', freq: 380, endFreq: 520, duration: 0.045, gain: 0.036, attack: 0.002 });
+      bandpassNoise({ startFreq: 760, endFreq: 1350, duration: 0.058, gain: 0.022, q: 1.6 });
+      tone({ type: 'triangle', freq: 380, endFreq: 500, duration: 0.04, gain: 0.018, attack: 0.002 });
+    },
+    tabSwitch(toBackpack = true) {
+      if (toBackpack) {
+        tone({ type: 'triangle', freq: 440, endFreq: 590, duration: 0.048, gain: 0.042, attack: 0.002 });
+        tone({ type: 'sine', freq: 880, endFreq: 1040, duration: 0.042, gain: 0.024, delay: 0.018, attack: 0.002 });
+      } else {
+        tone({ type: 'triangle', freq: 560, endFreq: 420, duration: 0.048, gain: 0.042, attack: 0.002 });
+        tone({ type: 'sine', freq: 980, endFreq: 780, duration: 0.042, gain: 0.024, delay: 0.018, attack: 0.002 });
+      }
     },
     cardOpen() {
-      bandpassNoise({ startFreq: 680, endFreq: 1600, duration: 0.075, gain: 0.058, q: 1.8 });
-      tone({ type: 'triangle', freq: 310, endFreq: 520, duration: 0.085, gain: 0.06, attack: 0.004 });
-      tone({ type: 'sine', freq: 620, endFreq: 830, duration: 0.09, gain: 0.045, delay: 0.025 });
+      tone({ type: 'triangle', freq: 370, endFreq: 554, duration: 0.085, gain: 0.052, attack: 0.003 });
+      tone({ type: 'sine', freq: 740, endFreq: 932, duration: 0.095, gain: 0.036, delay: 0.022, attack: 0.003 });
     },
     cardClose() {
-      bandpassNoise({ startFreq: 1400, endFreq: 540, duration: 0.065, gain: 0.05, q: 1.8 });
-      tone({ type: 'triangle', freq: 460, endFreq: 250, duration: 0.075, gain: 0.05, attack: 0.003 });
+      tone({ type: 'triangle', freq: 480, endFreq: 310, duration: 0.075, gain: 0.046, attack: 0.003 });
+      tone({ type: 'sine', freq: 720, endFreq: 520, duration: 0.07, gain: 0.028, delay: 0.018, attack: 0.003 });
     },
     cardNudge() {
       bandpassNoise({ startFreq: 980, endFreq: 1240, duration: 0.024, gain: 0.032, q: 2.8 });
@@ -231,8 +239,12 @@ export function createSynth() {
       tone({ type: 'sine', freq: 1950, endFreq: 1300, duration: 0.014, gain: 0.024, attack: 0.001 });
     },
     cardDrop() {
-      tone({ type: 'triangle', freq: 260, endFreq: 185, duration: 0.055, gain: 0.075, attack: 0.002 });
-      tone({ type: 'triangle', freq: 780, endFreq: 520, duration: 0.03, gain: 0.052, attack: 0.001 });
+      // Crisp double-latch lock-in derived from cardSnap()
+      tone({ type: 'triangle', freq: 1140, endFreq: 680, duration: 0.020, gain: 0.048, attack: 0.001 });
+      tone({ type: 'sine', freq: 1860, endFreq: 1220, duration: 0.016, gain: 0.028, attack: 0.001 });
+      tone({ type: 'triangle', freq: 820, endFreq: 520, duration: 0.034, gain: 0.056, delay: 0.022, attack: 0.001 });
+      tone({ type: 'sine', freq: 1480, endFreq: 980, duration: 0.024, gain: 0.026, delay: 0.022, attack: 0.001 });
+      tone({ type: 'sine', freq: 360, endFreq: 240, duration: 0.038, gain: 0.042, delay: 0.020, attack: 0.002 });
     },
     cardReturn() {
       tone({ type: 'triangle', freq: 420, endFreq: 270, duration: 0.065, gain: 0.042, attack: 0.002 });
@@ -265,6 +277,19 @@ export function createSynth() {
       const clickFreq = (dir >= 0 ? 1480 : 1260) + p * 260;
       tone({ type: 'triangle', freq: clickFreq, endFreq: clickFreq * 0.62, duration: 0.016, gain: 0.038, attack: 0.001 });
       tone({ type: 'sine', freq: 2600 + p * 300, endFreq: 1900, duration: 0.012, gain: 0.018, attack: 0.001 });
+    },
+    drawerSlideBurst(dir = 1) {
+      // 5-click brass mechanical ratchet burst over ~0.20s for quick drawer toggles (no static hiss)
+      const delays = [0, 0.036, 0.080, 0.132, 0.194];
+      const baseProg = [0.16, 0.34, 0.54, 0.74, 0.90];
+      const progs = dir >= 0 ? baseProg : [...baseProg].reverse();
+      delays.forEach((delay, i) => {
+        const p = progs[i];
+        const taper = i === delays.length - 1 ? 0.68 : 1;
+        const clickFreq = (dir >= 0 ? 1480 : 1260) + p * 260;
+        tone({ type: 'triangle', freq: clickFreq, endFreq: clickFreq * 0.62, duration: 0.016, gain: 0.038 * taper, delay, attack: 0.001 });
+        tone({ type: 'sine', freq: 2600 + p * 300, endFreq: 1900, duration: 0.012, gain: 0.018 * taper, delay, attack: 0.001 });
+      });
     },
     plungerOverdriveTick(power = 50) {
       const p = Math.max(0, Math.min(65, power - 35));

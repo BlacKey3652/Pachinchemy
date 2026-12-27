@@ -619,7 +619,6 @@ export function createDockController({
       if (!moved) {
         if (allowTapToggle) {
           const nextOpen = !isDrawerOpen();
-          onDrawerCreak?.(nextOpen ? 0.6 : 0.4, nextOpen ? 1 : -1);
           setDrawerOpen(nextOpen);
         } else {
           syncDrawerPosition();
@@ -631,10 +630,7 @@ export function createDockController({
       else if (velY > 0.32) targetOpen = false;
       else targetOpen = startP === 0 ? curP > 0.3 : curP > 0.7;
 
-      if (targetOpen !== (startP === 1)) {
-        onDrawerCreak?.(targetOpen ? 0.85 : 0.15, targetOpen ? 1 : -1);
-      }
-      setDrawerOpen(targetOpen);
+      setDrawerOpen(targetOpen, { fromDrag: Math.abs(curP - startP) >= 0.55 });
     }
 
     el.addEventListener('pointerdown', (e) => {

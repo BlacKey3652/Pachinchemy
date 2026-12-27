@@ -55,7 +55,7 @@
     import { createRun, sortBackpackCards } from '../src/run/run.js';
     import { loadCardCatalog, WAVE1_CARD_IDS, getValidPinsForPart, getCardDynamicStat } from '../src/cards/catalog.js';
     import { getShopRerollCost, getHazardRerollCost, generateShopOffers, generatePackChoices, generateSettlementRewards } from '../src/run/shop.js';
-    import { SVG_COIN, SVG_SAGE_GEM, SVG_REWIND_GEAR, SVG_TARGET, SVG_BLOOD_DROP, WUXING_SVGS, renderCardArtHtml } from '../src/ui/icons.js';
+    import { SVG_COIN, SVG_SAGE_GEM, SVG_REWIND_GEAR, SVG_TARGET, SVG_BLOOD_DROP, WUXING_SVGS, UI_SVGS, renderCardArtHtml } from '../src/ui/icons.js';
     import { createEffects, computeScoreFontPx, formatScoreText } from '../src/render/effects.js';
     import { createSynth } from '../src/audio/synth.js';
     import { createHaptics } from '../src/ui/haptics.js';
@@ -740,7 +740,7 @@
 
     // Test 19: Wave-1 20-card catalog & APP_VERSION
     test('v0.1.5 / FB-051/052：20 張第一波卡牌載入、定價/回收價與四碼版本號', () => {
-      assert(TUNING.APP_VERSION === 'v0.1.5.3' && /^v0\.1\.5\.\d+$/.test(TUNING.APP_VERSION), `APP_VERSION 應為 v0.1.5.3，實得 ${TUNING.APP_VERSION}`);
+      assert(TUNING.APP_VERSION === 'v0.1.5.4' && /^v0\.1\.5\.\d+$/.test(TUNING.APP_VERSION), `APP_VERSION 應為 v0.1.5.4，實得 ${TUNING.APP_VERSION}`);
       assert(WAVE1_CARD_IDS.length === 20, `預期 20 張第一波卡牌，實得 ${WAVE1_CARD_IDS.length}`);
       assert(catalog.all.length === 20, `catalog.all 應載入 20 張，實得 ${catalog.all.length}`);
       assert(catalog.byKind.card.length === 9, `卡槽煉金卡應有 9 張，實得 ${catalog.byKind.card.length}`);
@@ -1062,11 +1062,16 @@
     test('v0.1.5.3 / FB-067/069/072：小卡極簡面（無分類點／效期標籤、保留數值徽章）與卡片音震介面', () => {
       const synth = createSynth();
       synth.setMuted(true);
-      const sfxNames = ['cardNudge', 'cardPickup', 'cardSnap', 'cardDrop', 'cardReturn', 'cardDenied', 'packRip', 'cardFlyArrive'];
+      const sfxNames = ['cardNudge', 'cardPickup', 'cardSnap', 'cardDrop', 'cardReturn', 'cardDenied', 'packRip', 'cardFlyArrive', 'tabSwitch', 'drawerSlideBurst'];
       for (const name of sfxNames) {
         assert(typeof synth[name] === 'function', `synth 缺少 ${name}`);
         synth[name]();
       }
+      synth.tabSwitch(true);
+      synth.tabSwitch(false);
+      synth.drawerSlideBurst(1);
+      synth.drawerSlideBurst(-1);
+      assert(typeof UI_SVGS.skip === 'string' && UI_SVGS.skip.includes('<polygon'), 'UI_SVGS.skip 應含 Skip SVG 符號');
       const haptics = createHaptics();
       assert(typeof haptics.denied === 'function', 'haptics 缺少 denied()');
 
@@ -1078,7 +1083,7 @@
         assert(!html.includes('dur-tag'), `${label} 小卡不應含 dur-tag`);
       }
       assert(eaHtml.includes('sc-scale-badge') && eaHtml.includes('+0.00'), 'element_array 小卡應保留 +0.00 數值徽章');
-      return `sfx=8/8, deniedHaptic=OK, faceClean=OK, badgeKept=+0.00`;
+      return `sfx=10/10, skipSvg=OK, deniedHaptic=OK, faceClean=OK, badgeKept=+0.00`;
     });
 
     // Render report
