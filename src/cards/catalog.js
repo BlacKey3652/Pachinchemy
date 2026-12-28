@@ -53,6 +53,45 @@ export const CARD_EMOJI_MAP = Object.freeze({
   potion_fire: '🔴'
 });
 
+export const FOIL_TEST_CARDS = Object.freeze(
+  (() => {
+    const rarities = ['N', 'R', 'SR', 'UR', 'LR'];
+    const cats = [
+      { key: 'mod', kind: 'card', catGroup: 'modify', catLabel: '機台改造', label: '改造測試', icon: '🛠', duration: null },
+      { key: 'array', kind: 'card', catGroup: 'array', catLabel: '鍊成陣', label: '陣法測試', icon: '✦', duration: null },
+      { key: 'part', kind: 'part', catGroup: 'part', catLabel: '煉金零件', label: '零件測試', icon: '⚙', duration: 'permanent' },
+      { key: 'potion', kind: 'potion', catGroup: 'potion', catLabel: '煉金藥水', label: '藥水測試', icon: '🧪', duration: 'permanent' }
+    ];
+    const list = [];
+    for (const c of cats) {
+      for (const r of rarities) {
+        list.push(Object.freeze({
+          id: `test_${c.key}_${r}`,
+          kind: c.kind,
+          name: `${c.label} ${r}`,
+          rarity: r,
+          icon: c.icon,
+          catGroup: c.catGroup,
+          catLabel: c.catLabel,
+          duration: c.duration,
+          price: 0,
+          sellValue: 0,
+          isBullet: false,
+          isFuse: false,
+          isScaling: false,
+          isTestCard: true,
+          params: {},
+          cabinetWeights: {},
+          description: `【閃卡測試專用】\n展示品類「${c.catLabel}」動態印花與「${r}」階雙向閃卡質感。\n不會出現在商店、卡包或過關獎勵中，亦無實際消耗效果。`,
+          notes: 'FB-099 showcase test card',
+          alchemyEncouraged: false
+        }));
+      }
+    }
+    return list;
+  })()
+);
+
 const WAVE1_SET = new Set(WAVE1_CARD_IDS);
 
 const MODIFY_CATS = new Set(['hardware', 'fuse', 'bullet']);
@@ -182,8 +221,13 @@ export async function loadCardCatalog(jsonUrl = null) {
     byId.set(raw.id, normalizeConsumable(raw, priceTiers));
   }
 
-  // Keep deterministic WAVE1_CARD_IDS order
+  // Keep deterministic WAVE1_CARD_IDS order (excludes showcase test cards from shop/packs/rewards)
   const all = WAVE1_CARD_IDS.map((id) => byId.get(id)).filter(Boolean);
+
+  // Register FB-099 showcase test cards in byId only so createInstance/deserializeInstance work
+  for (const tdef of FOIL_TEST_CARDS) {
+    byId.set(tdef.id, tdef);
+  }
 
   CardRegistry.clear();
   for (const def of all) {
@@ -220,6 +264,7 @@ export async function loadCardCatalog(jsonUrl = null) {
       isBullet: def.isBullet,
       isFuse: def.isFuse,
       isScaling: def.isScaling,
+      isTestCard: Boolean(def.isTestCard),
       params: def.params ? structuredClone(def.params) : {},
       description: def.description,
       state: savedState ? { ...defaultState, ...savedState } : { ...defaultState },
@@ -246,6 +291,7 @@ export async function loadCardCatalog(jsonUrl = null) {
     all,
     byId,
     byKind,
+    testShowcaseCards: FOIL_TEST_CARDS,
     createInstance,
     serializeInstance,
     deserializeInstance

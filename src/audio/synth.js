@@ -226,6 +226,22 @@ export function createSynth() {
       bandpassNoise({ startFreq: 780, endFreq: 200, duration: 0.15, gain: 0.11, q: 1.8 });
       tone({ type: 'sine', freq: 340 * mult, endFreq: 510 * mult, duration: 0.14, gain: 0.08, delay: 0.025, attack: 0.004 });
     },
+    furnaceEnterStone(isForbidden = false) {
+      // FB-102: Heavy 3-stage deep plunge when Philosopher's / Forbidden stone enters furnace
+      const s1 = isForbidden ? 118 : 132;
+      const s1End = isForbidden ? 52 : 58;
+      // Stage 1: heavy rim drop + muffled inhalation
+      tone({ type: 'sine', freq: s1, endFreq: s1End, duration: 0.24, gain: 0.26, attack: 0.004 });
+      tone({ type: 'triangle', freq: isForbidden ? 176 : 196, endFreq: isForbidden ? 82 : 94, duration: 0.21, gain: 0.16, attack: 0.004 });
+      bandpassNoise({ startFreq: 520, endFreq: 130, duration: 0.20, gain: 0.14, q: 1.5 });
+      // Stage 2: mid-shaft dense impact + ignition rumble
+      tone({ type: 'sine', freq: isForbidden ? 92 : 104, endFreq: 42, duration: 0.24, gain: 0.25, delay: 0.085, attack: 0.004 });
+      noiseBurst({ duration: 0.16, gain: 0.12, cutoff: 420, delay: 0.085 });
+      // Stage 3: deep chamber lock-in + resonant harmonic confirmation
+      tone({ type: 'sine', freq: isForbidden ? 76 : 84, endFreq: 40, duration: 0.32, gain: 0.28, delay: 0.175, attack: 0.004 });
+      tone({ type: 'triangle', freq: isForbidden ? 152 : 168, endFreq: isForbidden ? 114 : 126, duration: 0.26, gain: 0.15, delay: 0.175, attack: 0.004 });
+      tone({ type: 'sine', freq: isForbidden ? 236 : 262, endFreq: isForbidden ? 334 : 392, duration: 0.24, gain: 0.09, delay: 0.195, attack: 0.006 });
+    },
     goldScore(combo = 1) {
       // Bright higher-pitched two-step ascending coin chime (B5 -> E6 + shimmer overtone)
       const step = Math.min(10, Math.max(0, combo - 1));

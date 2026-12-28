@@ -80,11 +80,14 @@ export function createEffects({
 
   function addFurnaceRipple(x, y, color = '#ffbe5c', opts = {}) {
     // Inward-spiraling vortex light beams drawn into furnace core (no concentric rings)
+    const heavy = Boolean(opts.heavy);
     const biasAngle = (Number.isFinite(opts.entryX) && Number.isFinite(opts.entryY))
       ? Math.atan2(opts.entryY - y, opts.entryX - x)
       : null;
     const beamsList = [];
-    const count = 7;
+    const count = heavy ? 11 : 7;
+    const baseStartR = heavy ? 52 : 42;
+    const startJitter = heavy ? 14 : 10;
     for (let i = 0; i < count; i++) {
       let ang = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.24;
       if (biasAngle !== null && i === 0) {
@@ -92,7 +95,7 @@ export function createEffects({
       }
       beamsList.push({
         angle: ang,
-        startR: 42 + Math.random() * 10,
+        startR: baseStartR + Math.random() * startJitter,
         arcSpan: 0.45 + Math.random() * 0.2,
         twist: 1.35 + Math.random() * 0.22
       });
@@ -103,9 +106,16 @@ export function createEffects({
       color,
       beams: beamsList,
       age: 0,
-      duration: 0.36
+      duration: heavy ? 0.48 : 0.36
     });
-    furnacePulse = 1.0;
+    if (heavy) {
+      ripples.push({ x, y, r: 10, maxR: 78, color, age: 0, duration: 0.46 });
+      ripples.push({ x, y, r: 6, maxR: 48, color: '#fff3d6', age: 0, duration: 0.34 });
+      triggerShake(0.32, 4.6);
+      furnacePulse = 1.38;
+    } else {
+      furnacePulse = 1.0;
+    }
   }
 
   function addElementPinBurst(x, y, element, level = 1) {
@@ -888,6 +898,7 @@ export function createEffects({
     addBossDamageSequence,
     addBossBeam,
     addNudgeShake,
+    triggerShake,
     update,
     draw,
     clear,

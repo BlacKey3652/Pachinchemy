@@ -71,6 +71,11 @@ let skipModalShown = false;
 let skipSettlementData = null;
 let toastTimer = null;
 let walletPinTimer = null;
+let boardRenderUntil = performance.now() + 500;
+const cabinetSliderEl = document.getElementById('cabinetSlider');
+function bumpBoardRender(ms = 480) {
+  boardRenderUntil = Math.max(boardRenderUntil, performance.now() + ms);
+}
 
 function saveP1LockSnapshot(launchPower) {
   try {
@@ -207,9 +212,13 @@ const overlays = createOverlays({
         run.gold += pendingGold;
         dock.syncWallet(true);
       }
+      synth.cardOpen();
+      haptics.tap();
       overlays.showRunSummary(run.getSummary());
       return;
     }
+    synth.drawerSlideBurst(1);
+    haptics.tap();
     enterBuyPhase();
     // FB-047 / FB-093: Award clearGold once shop & fixed wallet are visible, then refresh shop price pills immediately
     if (pendingGold > 0) {
@@ -244,6 +253,19 @@ const overlays = createOverlays({
         added += 1;
       }
       showToast(`已追加全實裝卡（${added} 張）至背包`);
+      if (run.macroMode === 'buy') shopView.render(run.getCurrentStage());
+      else shopView.renderGameplayBackpack();
+      syncUI();
+    },
+    addFoilTestCardsToBackpackCheat() {
+      let added = 0;
+      for (const def of (catalog.testShowcaseCards || [])) {
+        const inst = catalog.createInstance(def.id, run.nextCardUid());
+        if (!inst) continue;
+        run.addCardToBackpack(inst);
+        added += 1;
+      }
+      showToast(`已加入 ${added} 張閃卡測試卡（4 品類 × 5 階）`);
       if (run.macroMode === 'buy') shopView.render(run.getCurrentStage());
       else shopView.renderGameplayBackpack();
       syncUI();
@@ -413,6 +435,7 @@ function startPendingPart(cardInst, returnTab = 'shop') {
   pendingPart = { card: cardInst, returnTab };
   isBoardModifyMode = true;
   drawerOpen = false;
+  bumpBoardRender(560);
   const banner = document.getElementById('partTargetBanner');
   const textEl = document.getElementById('partTargetText');
   if (textEl) textEl.textContent = `使用《${cardInst.name}》｜請點選發亮釘子安裝`;
@@ -429,6 +452,7 @@ function finishPendingPart() {
   painter.rebuildStaticLayer();
   shopView.setBuyTab(tab);
   drawerOpen = true;
+  bumpBoardRender(560);
   shopView.render(run.getCurrentStage());
   syncUI();
 }
@@ -492,6 +516,12 @@ function applyPartToPin(partCard, pin) {
 
 function useConsumableCard(cardInst, { fromTab = 'shop', consumeFromBackpack = false } = {}) {
   if (!cardInst) return false;
+  if (cardInst.isTestCard) {
+    synth.cardDenied();
+    haptics.denied();
+    showToast('測試專用展示卡，無實際消耗效果');
+    return false;
+  }
   if (cardInst.kind === 'potion') {
     if (consumeFromBackpack) run.removeCardFromBackpack(cardInst.uid);
     const g = run.applyPotion(cardInst);
@@ -749,24 +779,34 @@ function swapCardSlots(idxA, idxB) {
 }
 
 function sellCardFromBackpack(uid) {
+  const card = run.backpack.find((x) => x.uid === uid);
+  if (!card) return;
   const earned = run.sellFromBackpack(uid);
   if (earned > 0) {
     synth.goldScore(1);
     showToast(`賣出 +${earned} 金幣`);
-    shopView.render(run.getCurrentStage());
-    syncUI();
+  } else {
+    synth.cardReturn();
+    showToast(`已移除《${card.name}》`);
   }
+  shopView.render(run.getCurrentStage());
+  syncUI();
 }
 
 function sellCardFromSlot(slotIdx) {
+  const card = run.equippedCards[slotIdx];
+  if (!card) return;
   const earned = run.sellFromSlot(slotIdx);
+  stage?.refreshP0Cards?.();
   if (earned > 0) {
-    stage?.refreshP0Cards?.();
     synth.goldScore(1);
     showToast(`賣出 +${earned} 金幣`);
-    shopView.render(run.getCurrentStage());
-    syncUI();
+  } else {
+    synth.cardReturn();
+    showToast(`已移除《${card.name}》`);
   }
+  shopView.render(run.getCurrentStage());
+  syncUI();
 }
 
 const shopView = createShopView({
@@ -774,6 +814,7 @@ const shopView = createShopView({
   synth,
   haptics,
   onEnterStage: () => {
+    synth.drawerSlideBurst(-1);
     haptics.tap();
     enterPlayStage();
   },
@@ -872,6 +913,12 @@ const shopView = createShopView({
   onUseFromAlchemy: (source, key) => {
     const card = run.getAlchemyCard(source, key);
     if (!card) return;
+    if (card.isTestCard) {
+      synth.cardDenied();
+      haptics.denied();
+      showToast('測試專用展示卡，無實際消耗效果');
+      return;
+    }
     if (card.kind === 'part' && !getValidPinsForPart(card.id, board.pins).length) {
       showToast('檯面上目前無合法目標釘！');
       return;
@@ -881,13 +928,18 @@ const shopView = createShopView({
     useConsumableCard(taken, { fromTab: 'backpack', consumeFromBackpack: false });
   },
   onSellFromAlchemy: (source, key) => {
+    const card = run.getAlchemyCard(source, key);
+    if (!card) return;
     const earned = run.sellFromAlchemy(source, key);
     if (earned > 0) {
       synth.goldScore(1);
       showToast(`賣出 +${earned} 金幣`);
-      shopView.render(run.getCurrentStage());
-      syncUI();
+    } else {
+      synth.cardReturn();
+      showToast(`已移除《${card.name}》`);
     }
+    shopView.render(run.getCurrentStage());
+    syncUI();
   },
   onConfirmAlchemy: () => {
     const out = run.confirmAlchemy(catalog);
@@ -991,15 +1043,29 @@ function handleVisualEvent(ev) {
       synth.valveOpen();
       showToast('蒸氣閥門開啟！');
       break;
-    case 'furnaceEnter':
-      synth.furnaceEnter(ev.kind === 'gold', ev.chain || 0);
-      effects.addFurnaceRipple(
-        world.furnace.x,
-        world.furnace.y,
-        ev.kind === 'red_stone' ? '#ff6a82' : '#ffbe5c',
-        { entryX: ev.entryX, entryY: ev.entryY }
-      );
+    case 'furnaceEnter': {
+      const isStone = ev.kind === 'red_stone' || ev.kind === 'forbidden_stone';
+      if (isStone) {
+        const isForb = ev.kind === 'forbidden_stone';
+        synth.furnaceEnterStone(isForb);
+        haptics.heavy();
+        effects.addFurnaceRipple(
+          world.furnace.x,
+          world.furnace.y,
+          isForb ? '#e05ae6' : '#ff4d6d',
+          { entryX: ev.entryX, entryY: ev.entryY, heavy: true }
+        );
+      } else {
+        synth.furnaceEnter(ev.kind === 'gold', ev.chain || 0);
+        effects.addFurnaceRipple(
+          world.furnace.x,
+          world.furnace.y,
+          '#ffbe5c',
+          { entryX: ev.entryX, entryY: ev.entryY }
+        );
+      }
       break;
+    }
     case 'elementLit':
       synth.elementLit(ev.element);
       break;
@@ -1267,6 +1333,7 @@ function enterBuyPhase() {
   launchControl.setFrozenPower(null);
   run.macroMode = 'buy';
   drawerOpen = true;
+  bumpBoardRender(560);
   pausedByDrawer = false;
   isBoardModifyMode = false;
   pendingPart = null;
@@ -1331,6 +1398,7 @@ function enterPlayStage() {
   run.returnAlchemyCardsToBackpack();
   run.macroMode = 'play';
   drawerOpen = false;
+  bumpBoardRender(560);
   pausedByDrawer = false;
   fast3x = false;
   buildStageInstance();
@@ -1352,6 +1420,7 @@ function tryRestoreP1Lock() {
   }
   run.macroMode = 'play';
   drawerOpen = false;
+  bumpBoardRender(560);
   pausedByDrawer = false;
   fast3x = false;
   resumeFrozen = true;
@@ -1394,6 +1463,7 @@ function setDrawerOpen(open, { fromDrag = false, startP = null, remaining = 1 } 
   const next = Boolean(open);
   const changed = next !== drawerOpen;
   drawerOpen = next;
+  bumpBoardRender(560);
   pausedByDrawer = run.macroMode === 'play' && drawerOpen;
   if (changed) {
     if (!fromDrag) {
@@ -1420,6 +1490,7 @@ function syncUI() {
   const buy = run.macroMode === 'buy';
   phoneScreen.classList.toggle('drawer-open', drawerOpen);
   phoneScreen.classList.toggle('phase-buy', buy);
+  bumpBoardRender(200);
   shopLayer.classList.toggle('show-backpack', !buy);
 
   document.getElementById('previewReturnZone')?.classList.toggle('show', buy && !drawerOpen && !isBoardModifyMode);
@@ -1964,6 +2035,7 @@ window.addEventListener('resize', () => {
   painter.resize();
   dock.measureCardSize();
   hud.layoutArcMap(false);
+  bumpBoardRender(300);
 });
 
 // Main animation loop
@@ -2057,17 +2129,24 @@ function frame(ts) {
     hud.tick(rawDt, 1);
   }
 
-  painter.render({
-    world,
-    stageState: stage
-      ? { ...stage.state, slotPotionBonus: run.slotPotionBonus }
-      : null,
-    elementSnap: stage?.elements?.getSnapshot?.() ?? null,
-    plunger: launchControl.state,
-    effects,
-    isP0: run.macroMode === 'play' && stage?.state.phase === 'ready' && !drawerOpen,
-    partTargetPinIds: getPartTargetPinIds()
-  });
+  // FB-098: Skip full-DPR background boardCanvas redraw while drawer completely hides playfield
+  const isBoardHidden = drawerOpen
+    && !pendingPart
+    && !cabinetSliderEl?.classList.contains('is-dragging')
+    && performance.now() > boardRenderUntil;
+  if (!isBoardHidden) {
+    painter.render({
+      world,
+      stageState: stage
+        ? { ...stage.state, slotPotionBonus: run.slotPotionBonus }
+        : null,
+      elementSnap: stage?.elements?.getSnapshot?.() ?? null,
+      plunger: launchControl.state,
+      effects,
+      isP0: run.macroMode === 'play' && stage?.state.phase === 'ready' && !drawerOpen,
+      partTargetPinIds: getPartTargetPinIds()
+    });
+  }
 
   requestAnimationFrame(frame);
 }

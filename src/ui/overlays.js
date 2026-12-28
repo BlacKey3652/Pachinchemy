@@ -519,10 +519,12 @@ export function createOverlays({
 
       synth?.goldScore?.(2);
       if (showRewards) {
-        synth?.packRip?.();
-        haptics?.launch?.();
         const flashEl = settleCard.querySelector('#settleRewardFlash');
-        settleTimers.push(setTimeout(() => flashEl?.remove(), 440));
+        settleTimers.push(setTimeout(() => {
+          synth?.packRip?.();
+          haptics?.launch?.();
+        }, 260));
+        settleTimers.push(setTimeout(() => flashEl?.remove(), 720));
         const rowEl = settleCard.querySelector('#settleRewardRow');
         const fanOffsets = [-24, 0, 24];
         rewardChoices.forEach((c, idx) => {
@@ -535,7 +537,7 @@ export function createOverlays({
           el.className = `shop-card r-${c.rarity} settle-reward-card pack-card-enter`;
           el.dataset.patCat = patCat;
           el.style.setProperty('--fan-dx', `${fanOffsets[idx] ?? 0}px`);
-          el.style.animationDelay = `${140 + idx * 90}ms`;
+          el.style.animationDelay = `${360 + idx * 115}ms`;
           el.innerHTML = `
             ${buildCardFoilLayersHtml(patCat)}
             ${badgeHtml}
@@ -621,7 +623,7 @@ export function createOverlays({
     let stage1Done = false;
     const roller = createNumberRoller({
       initial: 0,
-      duration: 0.72,
+      duration: 1.05,
       onRender: (txt) => {
         if (rollEl) rollEl.textContent = txt;
       }
@@ -658,6 +660,8 @@ export function createOverlays({
     };
     btnNext?.addEventListener('click', (e) => {
       e.stopPropagation();
+      synth?.cardSnap?.();
+      haptics?.tap?.();
       clearSettleAnim();
       settleCard.onclick = null;
       if (!settlement.actualCleared && run.rewindSpring > 0) {
@@ -673,8 +677,8 @@ export function createOverlays({
 
     settleModal.classList.add('show');
 
-    // Run score roller via rAF, then stagger rows 2..4 and neutral 下一步 button
-    roller.setTarget(row1Val, { startFrom: 0, duration: 0.72 });
+    // Run score roller via rAF, then stagger rows 2..4 and neutral 下一步 button (FB-101 lengthened cadence)
+    roller.setTarget(row1Val, { startFrom: 0, duration: 1.05 });
     let lastTs = performance.now();
     const tick = (now) => {
       if (stage1Done) return;
@@ -691,20 +695,20 @@ export function createOverlays({
         settleTimers.push(setTimeout(() => {
           row2?.classList.add('is-shown');
           synth?.mapTick?.();
-        }, 240));
+        }, 420));
         settleTimers.push(setTimeout(() => {
           row3?.classList.add('is-shown');
           synth?.mapTick?.();
-        }, 460));
+        }, 760));
         settleTimers.push(setTimeout(() => {
           row4?.classList.add('is-shown');
           synth?.mapTick?.();
-        }, 680));
+        }, 1100));
         settleTimers.push(setTimeout(() => {
           stage1Done = true;
           btnSkip?.classList.add('is-hidden');
           btnNext?.classList.remove('is-hidden');
-        }, 900));
+        }, 1460));
       }
     };
     settleRafId = requestAnimationFrame(tick);
@@ -803,6 +807,9 @@ export function createOverlays({
           </div>
           <div class="dbg-row">
             <button class="dbg-btn" id="btnDbgAddAllCards" type="button">＋ 全實裝卡各 1 張（${catalogCards.length} 張）</button>
+          </div>
+          <div class="dbg-row">
+            <button class="dbg-btn" id="btnDbgAddFoilTests" type="button">＋ 閃卡測試卡 20 張（4 品類 × 5 階）</button>
           </div>
         </div>
 
@@ -905,6 +912,9 @@ export function createOverlays({
     });
     menuCard.querySelector('#btnDbgAddAllCards')?.addEventListener('click', () => {
       debugActions.addAllCatalogCardsToBackpackCheat?.();
+    });
+    menuCard.querySelector('#btnDbgAddFoilTests')?.addEventListener('click', () => {
+      debugActions.addFoilTestCardsToBackpackCheat?.();
     });
     menuCard.querySelector('#btnRetryStage')?.addEventListener('click', () => {
       closeMenu();

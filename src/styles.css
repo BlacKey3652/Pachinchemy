@@ -2349,9 +2349,11 @@ html.is-standalone {
   font-weight: 800;
   padding: 4px 12px;
   border-radius: 999px;
-  background: rgba(0, 0, 0, 0.48);
+  background: rgba(10, 8, 6, 0.68);
   border: 1px solid rgba(255, 255, 255, 0.18);
   color: var(--brass);
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.92), 0 0 8px rgba(0, 0, 0, 0.72);
+  box-shadow: 0 0 10px rgba(0, 0, 0, 0.42);
 }
 .inspect-card.type-hazard .inspect-badge { color: #ff99a6; border-color: rgba(227, 74, 95, 0.5); }
 .inspect-art {
@@ -2402,12 +2404,18 @@ html.is-standalone {
   border: 2px solid #ff6a33;
   box-shadow: 0 0 22px rgba(255, 86, 40, 0.72);
 }
-.inspect-title { font-size: 24px; font-weight: 900; color: #fff5e0; text-align: center; }
+.inspect-title {
+  font-size: 24px;
+  font-weight: 900;
+  color: #fff5e0;
+  text-align: center;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.94), 0 0 10px rgba(0, 0, 0, 0.8), 0 0 18px rgba(0, 0, 0, 0.55);
+}
 .inspect-sub {
   font-size: 13px;
   font-weight: 800;
   color: var(--gold);
-  background: rgba(245, 200, 76, 0.14);
+  background: rgba(14, 11, 8, 0.72);
   border: 1px solid rgba(245, 200, 76, 0.38);
   border-radius: 8px;
   padding: 4px 10px;
@@ -2416,6 +2424,8 @@ html.is-standalone {
   align-items: center;
   justify-content: center;
   white-space: nowrap;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.92), 0 0 8px rgba(0, 0, 0, 0.72);
+  box-shadow: 0 0 12px rgba(0, 0, 0, 0.45);
 }
 .inspect-sub .sub-sep {
   display: inline-block;
@@ -2439,6 +2449,12 @@ html.is-standalone {
   display: flex;
   align-items: center;
   justify-content: center;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.95), 0 0 8px rgba(0, 0, 0, 0.82), 0 0 16px rgba(0, 0, 0, 0.52);
+}
+.inspect-card[data-pat-cat] .inspect-desc {
+  background: radial-gradient(ellipse at 50% 50%, rgba(8, 6, 4, 0.52) 0%, rgba(8, 6, 4, 0.24) 68%, rgba(8, 6, 4, 0.04) 100%);
+  border-radius: 12px;
+  padding: 12px 10px;
 }
 .inspect-hint { font-size: 11px; color: var(--muted); }
 
@@ -3820,7 +3836,7 @@ html.is-standalone {
   pointer-events: none;
   z-index: 14;
   background: radial-gradient(circle, rgba(255, 232, 145, 0.92), rgba(245, 200, 76, 0) 70%);
-  animation: packRipFlash 0.42s ease-out forwards;
+  animation: packRipFlash 0.44s ease-out 0.26s both;
 }
 .pack-rip-flash.part {
   background: radial-gradient(circle, rgba(168, 240, 255, 0.92), rgba(103, 201, 240, 0) 70%);
@@ -3907,7 +3923,7 @@ html.is-standalone {
   border: 1px solid rgba(212, 164, 84, 0.2);
   opacity: 0;
   transform: translateY(10px);
-  transition: opacity 0.24s ease, transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), background 0.26s ease, border-color 0.26s ease, box-shadow 0.26s ease;
+  transition: opacity 0.30s ease, transform 0.30s cubic-bezier(0.22, 1, 0.36, 1), background 0.28s ease, border-color 0.28s ease, box-shadow 0.28s ease;
 }
 .settle-row.is-shown {
   opacity: 1;
@@ -4028,7 +4044,7 @@ html.is-standalone {
   pointer-events: none;
   z-index: 1;
   background: radial-gradient(circle, rgba(255, 232, 145, 0.92), rgba(245, 200, 76, 0) 70%);
-  animation: packRipFlash 0.42s ease-out forwards;
+  animation: packRipFlash 0.44s ease-out 0.26s both;
 }
 .settle-reward-hdr {
   position: relative;
@@ -4110,262 +4126,19 @@ html.is-standalone {
 .sc-scale-badge { z-index: 6; }
 .seal-lock { z-index: 7; }
 
-.card-pattern,
-.card-foil,
-.card-pattern-foil,
-.card-glare {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  border-radius: inherit;
-  overflow: hidden;
-}
-.card-pattern      { z-index: 0; mix-blend-mode: screen; opacity: 0.11; }
-.card-foil         { z-index: 1; isolation: isolate; mix-blend-mode: screen; }
-.card-pattern-foil { z-index: 2; isolation: isolate; mix-blend-mode: screen; }
-.card-glare        { z-index: 3; }
-
-.inspect-card.type-hazard > .card-pattern,
-.inspect-card.type-hazard > .card-foil,
-.inspect-card.type-hazard > .card-pattern-foil,
-.inspect-card.type-hazard > .card-glare {
-  display: none;
-}
-.foil-grad {
-  position: absolute;
-  inset: 0;
-  background-color: #000;
-  border-radius: inherit;
-  pointer-events: none;
-}
-.pat-svg,
-.pat-mask-svg {
+.card-foil-canvas {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
   display: block;
+  border-radius: inherit;
   pointer-events: none;
+  z-index: 1;
 }
-.pat-mask-svg { mix-blend-mode: multiply; }
-.pat-mask-svg.is-inv { filter: invert(1); }
-
-/* N: Matte dark parchment — zero sheen, zero pattern foil */
-.r-N > .card-foil,
-.r-N > .card-pattern-foil,
-.r-N > .card-glare { display: none; }
-
-/* R: Cool Silver */
-.r-R > .card-foil         { opacity: calc(0.24 * var(--foil-strength)); }
-.r-R > .card-pattern-foil { opacity: calc(0.54 * var(--foil-strength)); }
-.r-R > .card-foil > .foil-grad-rev {
-  background-image:
-    linear-gradient(
-      var(--holo-angle-rev),
-      transparent 22%,
-      rgba(148, 176, 210, 0.16) 40%,
-      rgba(208, 226, 248, 0.28) 50%,
-      rgba(140, 168, 204, 0.14) 60%,
-      transparent 78%
-    ),
-    repeating-linear-gradient(
-      35deg,
-      transparent 0px,
-      transparent 6px,
-      rgba(196, 218, 242, 0.04) 7px,
-      transparent 8px
-    );
-  background-size: 260% 260%, 100% 100%;
-  background-position: var(--holo-x-rev) var(--holo-y-rev), 0 0;
+.inspect-card.type-hazard > .card-foil-canvas {
+  display: none;
 }
-.r-R > .card-pattern-foil > .foil-grad-fwd {
-  background-image:
-    linear-gradient(
-      var(--holo-angle),
-      transparent 26%,
-      rgba(166, 196, 232, 0.42) 42%,
-      rgba(242, 248, 255, 0.78) 50%,
-      rgba(160, 190, 226, 0.40) 58%,
-      transparent 74%
-    ),
-    radial-gradient(circle at var(--mx) var(--my), rgba(235, 246, 255, 0.58), transparent 54%);
-  background-size: 260% 260%, 100% 100%;
-  background-position: var(--holo-x) var(--holo-y), 0 0;
-}
-.r-R > .card-glare {
-  background: radial-gradient(circle at var(--mx) var(--my), rgba(210, 232, 255, 0.20), transparent 62%);
-  opacity: var(--glare-op);
-  mix-blend-mode: screen;
-}
-
-/* SR: Deep Indigo / Royal Violet / Sapphire Blue (zero pink/rainbow) */
-.r-SR > .card-foil         { opacity: calc(0.32 * var(--foil-strength)); }
-.r-SR > .card-pattern-foil { opacity: calc(0.64 * var(--foil-strength)); }
-.r-SR > .card-foil > .foil-grad-rev {
-  background-image:
-    linear-gradient(
-      var(--holo-angle-rev),
-      transparent 16%,
-      rgba(46, 56, 178, 0.28) 32%,
-      rgba(96, 72, 210, 0.34) 48%,
-      rgba(78, 128, 224, 0.26) 64%,
-      transparent 82%
-    ),
-    repeating-linear-gradient(
-      40deg,
-      transparent 0px,
-      transparent 8px,
-      rgba(136, 154, 238, 0.055) 9px,
-      transparent 10px
-    );
-  background-size: 260% 260%, 100% 100%;
-  background-position: var(--holo-x-rev) var(--holo-y-rev), 0 0;
-}
-.r-SR > .card-pattern-foil > .foil-grad-fwd {
-  background-image:
-    linear-gradient(
-      var(--holo-angle),
-      rgba(56, 70, 210, 0.55) 14%,
-      rgba(128, 94, 246, 0.78) 36%,
-      rgba(196, 216, 255, 0.92) 50%,
-      rgba(86, 128, 248, 0.76) 64%,
-      rgba(74, 62, 204, 0.55) 86%
-    ),
-    radial-gradient(circle at var(--mx) var(--my), rgba(206, 222, 255, 0.72), transparent 52%);
-  background-size: 260% 260%, 100% 100%;
-  background-position: var(--holo-x) var(--holo-y), 0 0;
-}
-.r-SR > .card-glare {
-  background: radial-gradient(circle at var(--mx) var(--my), rgba(164, 192, 255, 0.24), rgba(88, 78, 220, 0.10) 40%, transparent 68%);
-  opacity: var(--glare-op);
-  mix-blend-mode: screen;
-}
-
-/* UR: Antique Liquid Gold */
-.r-UR > .card-foil         { opacity: calc(0.36 * var(--foil-strength)); }
-.r-UR > .card-pattern-foil { opacity: calc(0.72 * var(--foil-strength)); }
-.r-UR > .card-foil > .foil-grad-rev {
-  background-image:
-    linear-gradient(
-      var(--holo-angle-rev),
-      transparent 14%,
-      rgba(156, 96, 18, 0.28) 30%,
-      rgba(222, 168, 46, 0.34) 48%,
-      rgba(244, 218, 136, 0.38) 56%,
-      rgba(176, 112, 22, 0.24) 72%,
-      transparent 88%
-    ),
-    repeating-linear-gradient(
-      38deg,
-      transparent 0px,
-      transparent 5px,
-      rgba(240, 210, 124, 0.06) 6px,
-      transparent 7px
-    );
-  background-size: 280% 280%, 100% 100%;
-  background-position: var(--holo-x-rev) var(--holo-y-rev), 0 0;
-}
-.r-UR > .card-pattern-foil > .foil-grad-fwd {
-  background-image:
-    linear-gradient(
-      var(--holo-angle),
-      rgba(148, 88, 12, 0.58) 12%,
-      rgba(232, 174, 44, 0.82) 36%,
-      rgba(255, 244, 192, 0.96) 50%,
-      rgba(236, 178, 48, 0.80) 64%,
-      rgba(164, 98, 16, 0.58) 88%
-    ),
-    radial-gradient(circle at var(--mx) var(--my), rgba(255, 246, 196, 0.78), transparent 52%);
-  background-size: 280% 280%, 100% 100%;
-  background-position: var(--holo-x) var(--holo-y), 0 0;
-}
-.r-UR > .card-glare {
-  background: radial-gradient(circle at var(--mx) var(--my), rgba(255, 238, 168, 0.28), rgba(220, 164, 42, 0.11) 40%, transparent 70%);
-  opacity: var(--glare-op);
-  mix-blend-mode: screen;
-}
-
-/* LR: Prismatic Rainbow */
-.r-LR > .card-foil         { opacity: calc(0.38 * var(--foil-strength)); }
-.r-LR > .card-pattern-foil { opacity: calc(0.76 * var(--foil-strength)); }
-.r-LR > .card-foil > .foil-grad-rev {
-  background-image:
-    repeating-linear-gradient(
-      var(--holo-angle-rev),
-      rgba(64, 192, 244, 0.30) 0%,
-      rgba(148, 96, 240, 0.30) 8.33%,
-      rgba(232, 86, 192, 0.28) 16.67%,
-      rgba(236, 84, 124, 0.28) 25%,
-      rgba(236, 182, 66, 0.28) 33.33%,
-      rgba(76, 214, 146, 0.28) 41.67%,
-      rgba(64, 192, 244, 0.30) 50%
-    ),
-    repeating-linear-gradient(
-      -45deg,
-      rgba(255, 255, 255, 0.035) 0px,
-      rgba(255, 255, 255, 0.035) 1px,
-      transparent 2px,
-      transparent 6px
-    );
-  background-size: 340% 340%, 100% 100%;
-  background-position: var(--holo-x-rev) var(--holo-y-rev), 0 0;
-}
-.r-LR > .card-pattern-foil > .foil-grad-fwd {
-  background-image:
-    repeating-linear-gradient(
-      var(--holo-angle),
-      rgba(255, 86, 138, 0.80) 0%,
-      rgba(255, 198, 72, 0.84) 8.33%,
-      rgba(96, 242, 158, 0.82) 16.67%,
-      rgba(68, 214, 255, 0.86) 25%,
-      rgba(164, 112, 255, 0.84) 33.33%,
-      rgba(252, 98, 212, 0.82) 41.67%,
-      rgba(255, 86, 138, 0.80) 50%
-    ),
-    radial-gradient(circle at var(--mx) var(--my), rgba(255, 255, 255, 0.72), transparent 50%);
-  background-size: 340% 340%, 100% 100%;
-  background-position: var(--holo-x) var(--holo-y), 0 0;
-}
-.r-LR > .card-glare {
-  background:
-    radial-gradient(circle at var(--mx) var(--my), rgba(255, 255, 255, 0.30), rgba(128, 214, 248, 0.12) 36%, transparent 66%),
-    radial-gradient(circle at calc(100% - var(--mx)) calc(100% - var(--my)), rgba(240, 128, 208, 0.14), transparent 54%);
-  opacity: var(--glare-op);
-  mix-blend-mode: screen;
-}
-
-@keyframes idleFoilDrift {
-  0%, 100% { background-position: 15% 25%, 0 0; }
-  50%      { background-position: 85% 75%, 0 0; }
-}
-@keyframes idleFoilDriftRev {
-  0%, 100% { background-position: 85% 25%, 0 0; }
-  50%      { background-position: 15% 75%, 0 0; }
-}
-.shop-card.r-UR:not(.is-hover-tilting) > .card-pattern-foil > .foil-grad-fwd,
-.slot-card.r-UR:not(.is-hover-tilting) > .card-pattern-foil > .foil-grad-fwd {
-  animation: idleFoilDrift 5.2s ease-in-out infinite;
-}
-.shop-card.r-UR:not(.is-hover-tilting) > .card-foil > .foil-grad-rev,
-.slot-card.r-UR:not(.is-hover-tilting) > .card-foil > .foil-grad-rev {
-  animation: idleFoilDriftRev 5.2s ease-in-out infinite;
-}
-.shop-card.r-LR:not(.is-hover-tilting) > .card-pattern-foil > .foil-grad-fwd,
-.slot-card.r-LR:not(.is-hover-tilting) > .card-pattern-foil > .foil-grad-fwd {
-  animation: idleFoilDrift 4.0s ease-in-out infinite;
-}
-.shop-card.r-LR:not(.is-hover-tilting) > .card-foil > .foil-grad-rev,
-.slot-card.r-LR:not(.is-hover-tilting) > .card-foil > .foil-grad-rev {
-  animation: idleFoilDriftRev 4.0s ease-in-out infinite;
-}
-.inspect-card.r-R:not(.is-tilting):not(.is-hover-card) > .card-pattern-foil > .foil-grad-fwd  { animation: idleFoilDrift 6.5s ease-in-out infinite; }
-.inspect-card.r-R:not(.is-tilting):not(.is-hover-card) > .card-foil > .foil-grad-rev          { animation: idleFoilDriftRev 6.5s ease-in-out infinite; }
-.inspect-card.r-SR:not(.is-tilting):not(.is-hover-card) > .card-pattern-foil > .foil-grad-fwd { animation: idleFoilDrift 5.6s ease-in-out infinite; }
-.inspect-card.r-SR:not(.is-tilting):not(.is-hover-card) > .card-foil > .foil-grad-rev         { animation: idleFoilDriftRev 5.6s ease-in-out infinite; }
-.inspect-card.r-UR:not(.is-tilting):not(.is-hover-card) > .card-pattern-foil > .foil-grad-fwd { animation: idleFoilDrift 4.8s ease-in-out infinite; }
-.inspect-card.r-UR:not(.is-tilting):not(.is-hover-card) > .card-foil > .foil-grad-rev         { animation: idleFoilDriftRev 4.8s ease-in-out infinite; }
-.inspect-card.r-LR:not(.is-tilting):not(.is-hover-card) > .card-pattern-foil > .foil-grad-fwd { animation: idleFoilDrift 4.0s ease-in-out infinite; }
-.inspect-card.r-LR:not(.is-tilting):not(.is-hover-card) > .card-foil > .foil-grad-rev         { animation: idleFoilDriftRev 4.0s ease-in-out infinite; }
 
 .is-hover-tilting {
   transition: box-shadow 0.14s ease, border-color 0.15s ease !important;
