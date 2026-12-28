@@ -10,7 +10,7 @@ import { TUNING } from '../rules/tuning.js';
 import { getCardDynamicStat } from '../cards/catalog.js';
 import { HAPTIC_SWITCH_ID } from './haptics.js';
 import { SVG_TARGET, SVG_BLOOD_DROP, SVG_COIN, SVG_SAGE_GEM, SVG_FUSE_FLAME, SVG_TROPHY, UI_SVGS, WUXING_SVGS, bindLongPress, renderCardArtHtml } from './icons.js';
-import { getCardPatternCat, buildCardFoilLayersHtml, applyCard3DTilt, resetCard3DTilt } from './card-foil.js';
+import { getCardPatternCat, buildCardFoilLayersHtml, applyCard3DTilt, resetCard3DTilt, paintStaticSmallCards, setInspectFoilLoopActive } from './card-foil.js';
 import { createNumberRoller } from './number-roller.js';
 
 export function createOverlays({
@@ -183,6 +183,7 @@ export function createOverlays({
   function closeInspect() {
     const wasOpen = inspectBackdrop.classList.contains('show');
     inspectBackdrop.classList.remove('show');
+    setInspectFoilLoopActive(false);
     cDragActive = false;
     cMoved = false;
     inspectTrack?.querySelectorAll('.inspect-card').forEach((card) => {
@@ -423,6 +424,7 @@ export function createOverlays({
     });
     applyCarouselTransform(0, false);
     inspectBackdrop.classList.add('show');
+    setInspectFoilLoopActive(Boolean(inspectTrack.querySelector('.card-foil-canvas')));
     if (wasClosed) synth?.cardOpen?.();
   }
 
@@ -570,6 +572,7 @@ export function createOverlays({
           });
           rowEl.appendChild(el);
         });
+        paintStaticSmallCards(rowEl);
       }
 
       settleCard.querySelector('#btnSettleProceed')?.addEventListener('click', (e) => {
@@ -1012,6 +1015,7 @@ export function createOverlays({
 
   function hideAll() {
     clearSettleAnim();
+    setInspectFoilLoopActive(false);
     inspectBackdrop.classList.remove('show');
     settleModal.classList.remove('show');
     summaryModal.classList.remove('show');

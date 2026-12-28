@@ -29,7 +29,7 @@ import { createShopView } from './ui/shop-view.js';
 import { createOverlays } from './ui/overlays.js';
 import { createHaptics } from './ui/haptics.js';
 import { SVG_COIN, SVG_SAGE_GEM, SVG_REWIND_GEAR, WUXING_SVGS, UI_SVGS, bindLongPress, renderCardArtHtml } from './ui/icons.js';
-import { startCardPatternLoop, initDesktopSmallCardHoverTilt, getCardPatternCat } from './ui/card-foil.js';
+import { startCardPatternLoop, initDesktopSmallCardHoverTilt, getCardPatternCat, paintStaticSmallCards } from './ui/card-foil.js';
 
 const phoneScreen = document.getElementById('phoneScreen');
 const phoneShell = document.getElementById('phoneShell');
@@ -1465,6 +1465,9 @@ function setDrawerOpen(open, { fromDrag = false, startP = null, remaining = 1 } 
   drawerOpen = next;
   bumpBoardRender(560);
   pausedByDrawer = run.macroMode === 'play' && drawerOpen;
+  if (changed && drawerOpen && run.macroMode === 'play') {
+    shopView.renderGameplayBackpack();
+  }
   if (changed) {
     if (!fromDrag) {
       synth.drawerSlideBurst(next ? 1 : -1);
@@ -2034,6 +2037,7 @@ window.addEventListener('resize', () => {
   autoScalePhone();
   painter.resize();
   dock.measureCardSize();
+  paintStaticSmallCards(phoneScreen);
   hud.layoutArcMap(false);
   bumpBoardRender(300);
 });

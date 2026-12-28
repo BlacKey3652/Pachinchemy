@@ -519,44 +519,46 @@ export function createStageController({ world, run, stageDef, hookBus, rng, onVi
 
     rebuildSlots();
 
-    // 《大化合槽》 (compound_chamber): roll 40% (or guaranteed after burst-block)
-    for (let i = 0; i < (run.equippedCards?.length || 0); i++) {
-      if (i === state.sealedSlotIndex) continue;
-      const c = run.equippedCards[i];
-      if (!c || c.id !== 'compound_chamber') continue;
-      const baseChance = c.params?.baseChance ?? TUNING.COMPOUND_CHAMBER_CHANCE;
-      const width = Array.isArray(c.params?.halfWidth)
-        ? (c.params.halfWidth[0] ?? TUNING.COMPOUND_CHAMBER_HALF_WIDTH)
-        : (c.params?.halfWidth ?? TUNING.COMPOUND_CHAMBER_HALF_WIDTH);
-      if (state.compoundNextGuaranteed || rng.next() < baseChance) {
-        let s = rng.int(Math.max(1, 10 - width + 1));
-        let e = Math.min(9, s + width - 1);
-        // Outer expansion if boundary cuts through an unsplit group
-        if (s % 2 === 1 && !state.slots.isSplit[Math.floor(s / 2)]) s -= 1;
-        if (e % 2 === 0 && !state.slots.isSplit[Math.floor(e / 2)]) e += 1;
-        // Burst block check (null_alchemy does NOT block)
-        let blocked = false;
-        for (let h = s; h <= e; h++) {
-          if (state.slots.halves[h].isBurst && !state.slots.halves[h].isNullAlchemy) {
-            blocked = true;
-            break;
+    // 《大化合槽》 (compound_chamber): FB-109 only eligible when current wave can drop >= 3 core balls
+    if (state.waveBallsTotal >= TUNING.COMPOUND_CHAMBER_START_BALL) {
+      for (let i = 0; i < (run.equippedCards?.length || 0); i++) {
+        if (i === state.sealedSlotIndex) continue;
+        const c = run.equippedCards[i];
+        if (!c || c.id !== 'compound_chamber') continue;
+        const baseChance = c.params?.baseChance ?? TUNING.COMPOUND_CHAMBER_CHANCE;
+        const width = Array.isArray(c.params?.halfWidth)
+          ? (c.params.halfWidth[0] ?? TUNING.COMPOUND_CHAMBER_HALF_WIDTH)
+          : (c.params?.halfWidth ?? TUNING.COMPOUND_CHAMBER_HALF_WIDTH);
+        if (state.compoundNextGuaranteed || rng.next() < baseChance) {
+          let s = rng.int(Math.max(1, 10 - width + 1));
+          let e = Math.min(9, s + width - 1);
+          // Outer expansion if boundary cuts through an unsplit group
+          if (s % 2 === 1 && !state.slots.isSplit[Math.floor(s / 2)]) s -= 1;
+          if (e % 2 === 0 && !state.slots.isSplit[Math.floor(e / 2)]) e += 1;
+          // Burst block check (null_alchemy does NOT block)
+          let blocked = false;
+          for (let h = s; h <= e; h++) {
+            if (state.slots.halves[h].isBurst && !state.slots.halves[h].isNullAlchemy) {
+              blocked = true;
+              break;
+            }
+          }
+          if (blocked) {
+            state.compoundNextGuaranteed = true;
+          } else {
+            state.compoundNextGuaranteed = false;
+            state.compoundRange = {
+              startHalf: s,
+              endHalf: e,
+              ballCount: 0,
+              cardSlotIndex: i
+            };
+            world.board.setCompoundRange({ startHalf: s, endHalf: e });
+            emitVisual('compoundChamberTrigger', { slotIndex: i, startHalf: s, endHalf: e, wave: state.wave });
           }
         }
-        if (blocked) {
-          state.compoundNextGuaranteed = true;
-        } else {
-          state.compoundNextGuaranteed = false;
-          state.compoundRange = {
-            startHalf: s,
-            endHalf: e,
-            ballCount: 0,
-            cardSlotIndex: i
-          };
-          world.board.setCompoundRange({ startHalf: s, endHalf: e });
-          emitVisual('compoundChamberTrigger', { slotIndex: i, startHalf: s, endHalf: e, wave: state.wave });
-        }
+        break; // At most 1 compound chamber generated per wave
       }
-      break; // At most 1 compound chamber generated per wave
     }
 
     emitHook('onWaveStart', {

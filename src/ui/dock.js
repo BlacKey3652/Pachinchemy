@@ -7,7 +7,7 @@ import { getShownBallBase } from '../rules/scoring.js';
 import { BOARD_VIEW } from '../render/board-painter.js';
 import { getCardDynamicStat } from '../cards/catalog.js';
 import { renderCardArtHtml } from './icons.js';
-import { getCardPatternCat, buildCardFoilLayersHtml } from './card-foil.js';
+import { getCardPatternCat, buildCardFoilLayersHtml, paintStaticSmallCards } from './card-foil.js';
 
 export function formatMachineMult(v) {
   return `×${Number(v ?? 1).toFixed(2).replace(/\.00$/, '.0')}`;
@@ -455,6 +455,7 @@ export function createDockController({
     lastDockCardH = cardH;
     if (heightChanged) {
       onDockLayoutChange?.();
+      paintStaticSmallCards(rowCards);
     }
     alignPocketsAndPlunger();
     if (heightChanged) {
@@ -502,6 +503,7 @@ export function createDockController({
       }
       rowCards.appendChild(el);
     }
+    paintStaticSmallCards(rowCards);
     requestAnimationFrame(measureCardSize);
   }
 
@@ -579,8 +581,8 @@ export function createDockController({
     return Math.max(80, stageH - Math.round(stageH * 0.26) - peekH);
   }
 
-  function applyProgress(p, dragging = false) {
-    const travel = getTravelPx();
+  function applyProgress(p, dragging = false, cachedTravel = null) {
+    const travel = cachedTravel > 0 ? cachedTravel : getTravelPx();
     slider.classList.toggle('is-dragging', dragging);
     slider.style.transform = `translate3d(0, ${(-p * travel).toFixed(1)}px, 0)`;
 
@@ -614,6 +616,7 @@ export function createDockController({
     let lastY = 0;
     let lastT = 0;
     let velY = 0;
+    let dragTravel = 0;
 
     function cancelActiveDrag() {
       if (!active) return;
@@ -668,6 +671,7 @@ export function createDockController({
       startP = isDrawerOpen() ? 1 : 0;
       curP = startP;
       lastCreakP = startP;
+      dragTravel = getTravelPx();
       try { el.setPointerCapture(e.pointerId); } catch {}
     });
 
@@ -687,14 +691,14 @@ export function createDockController({
       lastY = e.clientY;
       lastT = now;
 
-      const travel = getTravelPx();
+      const travel = dragTravel > 0 ? dragTravel : getTravelPx();
       const rawP = startP - dy / travel;
       curP = rawP < 0 ? rawP * 0.16 : rawP > 1 ? 1 + (rawP - 1) * 0.16 : rawP;
       if (Math.abs(curP - lastCreakP) >= 0.045) {
         onDrawerCreak?.(Math.max(0, Math.min(1, curP)), curP >= lastCreakP ? 1 : -1);
         lastCreakP = curP;
       }
-      applyProgress(curP, true);
+      applyProgress(curP, true, travel);
     });
 
     el.addEventListener('pointerup', finish);

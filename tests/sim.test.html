@@ -62,7 +62,7 @@
     import { buildCardFaceHtml } from '../src/ui/shop-view.js';
     import { createNumberRoller } from '../src/ui/number-roller.js';
     import { PIN_VISUAL_SPEC, createBoardPainter } from '../src/render/board-painter.js';
-    import { getCardPatternCat, buildCardFoilLayersHtml, applyCard3DTilt, resetCard3DTilt, renderPatternTileToCanvas } from '../src/ui/card-foil.js';
+    import { getCardPatternCat, buildCardFoilLayersHtml, applyCard3DTilt, resetCard3DTilt, renderPatternTileToCanvas, paintStaticSmallCards, setInspectFoilLoopActive } from '../src/ui/card-foil.js';
 
     const results = [];
     const resultsEl = document.getElementById('results');
@@ -742,7 +742,7 @@
 
     // Test 19: Wave-1 20-card catalog & APP_VERSION
     test('v0.1.5 / FB-051/052：20 張第一波卡牌載入、定價/回收價與四碼版本號', () => {
-      assert(TUNING.APP_VERSION === 'v0.1.5.8' && /^v0\.1\.5\.\d+$/.test(TUNING.APP_VERSION), `APP_VERSION 應為 v0.1.5.8，實得 ${TUNING.APP_VERSION}`);
+      assert(TUNING.APP_VERSION === 'v0.1.5.9' && /^v0\.1\.5\.\d+$/.test(TUNING.APP_VERSION), `APP_VERSION 應為 v0.1.5.9，實得 ${TUNING.APP_VERSION}`);
       assert(WAVE1_CARD_IDS.length === 20, `預期 20 張第一波卡牌，實得 ${WAVE1_CARD_IDS.length}`);
       assert(catalog.all.length === 20, `catalog.all 應載入 20 張，實得 ${catalog.all.length}`);
       assert(catalog.byKind.card.length === 9, `卡槽煉金卡應有 9 張，實得 ${catalog.byKind.card.length}`);
@@ -1130,7 +1130,7 @@
 
     // Test 31: v0.1.5.6 pin visual spec, painter auto-rebuild on gear/element change, proportional drawerSlideBurst (FB-084/085/086)
     test('v0.1.5.6 / FB-084～092：方案 C 貼釘刻弧／厚環齒輪參數、動態簽章重繪與棘輪比例補播', () => {
-      assert(TUNING.APP_VERSION === 'v0.1.5.8', `版本常數應為 v0.1.5.8，實得 ${TUNING.APP_VERSION}`);
+      assert(TUNING.APP_VERSION === 'v0.1.5.9', `版本常數應為 v0.1.5.9，實得 ${TUNING.APP_VERSION}`);
       assert(PIN_VISUAL_SPEC.arcR === 7.2 && PIN_VISUAL_SPEC.arcWidth === 1.3, 'arcR/arcWidth 應為 7.2/1.3');
       assert(PIN_VISUAL_SPEC.arcSpanDeg === 36 && PIN_VISUAL_SPEC.arcPitchDeg === 55, 'arcSpan/arcPitch 應為 36/55');
       assert(PIN_VISUAL_SPEC.gearRootR === 8.6 && PIN_VISUAL_SPEC.gearToothH === 1.5 && PIN_VISUAL_SPEC.gearHoleR === 3.0, 'gear 幾何應為 8.6/1.5/3.0');
@@ -1261,6 +1261,59 @@
       assert(Number.isFinite(off.x) && Number.isFinite(off.y), '重擊震動偏移應有效');
 
       return `tiles=${JSON.stringify(alphaCounts)}, testCards=20(isolated), stoneSfx=OK, heavyBeams=11`;
+    });
+
+    // Test 34: v0.1.5.9 FB-104..109 static small-card foil API, rerollChargeTick, heavy furnace phase gate, compound chamber >=3 balls
+    test('v0.1.5.9 / FB-104～109：靜態小卡閃卡 API、刷新蓄力音、末顆原石階段閘門與大化合槽 3 球門檻', () => {
+      // 1. FB-104 APIs
+      assert(typeof paintStaticSmallCards === 'function' && typeof setInspectFoilLoopActive === 'function', 'card-foil 缺少 FB-104 API');
+      const wrap = document.createElement('div');
+      wrap.innerHTML = `<div class="shop-card r-LR" style="width:72px;height:80px;">${buildCardFoilLayersHtml('array')}</div>`;
+      paintStaticSmallCards(wrap);
+      setInspectFoilLoopActive(false);
+
+      // 2. FB-106 rerollChargeTick
+      const synth = createSynth();
+      synth.setMuted(true);
+      assert(typeof synth.rerollChargeTick === 'function', 'synth 缺少 rerollChargeTick');
+      synth.rerollChargeTick(0.25);
+      synth.rerollChargeTick(0.85);
+
+      // 3. FB-107 heavy furnace hold gates phase advancement; normal furnace does NOT
+      const fxNormal = createEffects();
+      fxNormal.addFurnaceRipple(184, 375, '#ffbe5c', { entryX: 184, entryY: 340 });
+      assert(fxNormal.hasPendingScoreSettlement() === false, '一般金彈入爐不應鎖住階段推進');
+
+      const fxHeavy = createEffects();
+      fxHeavy.addFurnaceRipple(184, 375, '#ff4d6d', { entryX: 184, entryY: 340, heavy: true });
+      assert(fxHeavy.hasPendingScoreSettlement() === true, '重擊原石入爐後應鎖住階段推進直到回饋播完');
+      fxHeavy.update(0.35);
+      assert(fxHeavy.hasPendingScoreSettlement() === true, '0.35s 時應仍等待原石重擊回饋');
+      fxHeavy.update(0.45);
+      assert(fxHeavy.hasPendingScoreSettlement() === false, '0.80s 後應解除階段推進閘門');
+
+      // 4. FB-109 compound_chamber ineligible when waveBallsTotal < 3
+      const run = createRun({ seed: 109109 });
+      run.equippedCards[0] = catalog.createInstance('compound_chamber', 'cc-109');
+      const board = createBoard(CLASSIC_CABINET);
+      const world = new World(board, { seed: 109109 });
+      const hookBus = createHookBus(() => run.equippedCards, () => false);
+      const st = createStageController({ world, run, stageDef: run.stages[0], hookBus, rng: createRng(109109) });
+      st.state.compoundNextGuaranteed = true;
+      st.debugJumpPhase('fever'); // Wave 1 (1 ball)
+      assert(st.state.wave === 1 && st.state.waveBallsTotal === 1 && st.state.compoundRange === null, 'Wave 1 (1 球) 不應觸發大化合槽');
+      assert(st.state.compoundNextGuaranteed === true, 'Wave 1 不應消耗保底旗標');
+      st.state.waveBallsRemaining = 0;
+      world.clearBalls();
+      for (let i = 0; i < 60 && st.state.wave === 1; i++) st.tick(1 / 60);
+      assert(st.state.wave === 2 && st.state.waveBallsTotal === 1 && st.state.compoundRange === null, 'Wave 2 (1 球) 不應觸發大化合槽');
+      st.state.waveBallsRemaining = 0;
+      world.clearBalls();
+      for (let i = 0; i < 60 && st.state.wave === 2; i++) st.tick(1 / 60);
+      assert(st.state.wave === 3 && st.state.waveBallsTotal === 3, `Wave 3 應為 3 顆爐心彈，實得 ${st.state.wave}/${st.state.waveBallsTotal}`);
+      assert(st.state.compoundRange !== null || st.state.compoundNextGuaranteed === true, 'Wave 3 (3 球) 應開放大化合槽判定');
+
+      return `foilApi=OK, chargeSfx=OK, heavyGate=0.72s, ccMin3Balls=OK`;
     });
 
     // Render report

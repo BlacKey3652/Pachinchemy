@@ -3,7 +3,7 @@
  * booster pack 3-choose-1 overlay, read-only gameplay backpack, and 1:1 pointer drag controller.
  */
 import { SVG_TARGET, SVG_BLOOD_DROP, SVG_COIN, SVG_SAGE_GEM, UI_SVGS, renderCardArtHtml } from './icons.js';
-import { getCardPatternCat, buildCardFoilLayersHtml, resetCard3DTilt } from './card-foil.js';
+import { getCardPatternCat, buildCardFoilLayersHtml, resetCard3DTilt, paintStaticSmallCards } from './card-foil.js';
 import { getShopRerollCost, getHazardRerollCost } from '../run/shop.js';
 import { getCardDynamicStat } from '../cards/catalog.js';
 import { sortBackpackCards } from '../run/run.js';
@@ -162,6 +162,8 @@ export function createShopView({
   let lastTapState = { key: null, ts: 0 };
   let tabSwitchSeq = 0;
   let pendingBadgeHold = false;
+  let buyBpDirty = true;
+  let playBpDirty = true;
 
   function clientToPhoneLocal(clientX, clientY) {
     if (!phoneScreen) return { x: clientX, y: clientY };
@@ -243,12 +245,12 @@ export function createShopView({
     }
   }
 
-  // FB-095: Dual-Trigger Anti-Mistap Reroll Confirmation (Double-Tap <= 320ms OR Hold 1.0s SVG Circular Ring)
+  // FB-095 / FB-106: Dual-Trigger Anti-Mistap Reroll Confirmation (Double-Tap <= 320ms OR Hold 1.25s SVG Ring + charge SFX/haptics)
   const rerollLastTapAt = {};
   function bindRerollConfirmGesture(btn, { key, canAfford, onTrigger, onDenied }) {
     if (!btn) return;
     const HOLD_DELAY_MS = 100;
-    const HOLD_TOTAL_MS = 1000;
+    const HOLD_TOTAL_MS = 1250;
     const RING_R = 15;
     const RING_C = 2 * Math.PI * RING_R;
 
@@ -259,11 +261,13 @@ export function createShopView({
     let sy = 0;
     let t0 = 0;
     let rafId = 0;
+    let lastChargeStep = -1;
     let overlayEl = null;
     let progEl = null;
 
     const cleanup = () => {
       holding = false;
+      lastChargeStep = -1;
       if (rafId) {
         cancelAnimationFrame(rafId);
         rafId = 0;
@@ -291,10 +295,17 @@ export function createShopView({
         ensureRing();
         const p = Math.min(1, (elapsed - HOLD_DELAY_MS) / (HOLD_TOTAL_MS - HOLD_DELAY_MS));
         if (progEl) progEl.setAttribute('stroke-dashoffset', (RING_C * (1 - p)).toFixed(2));
+        const chargeStep = Math.floor(p * 8);
+        if (p < 1 && chargeStep > lastChargeStep) {
+          lastChargeStep = chargeStep;
+          synth?.rerollChargeTick?.(p);
+          haptics?.ratchet?.(p >= 0.72);
+        }
         if (p >= 1) {
           fired = true;
           rerollLastTapAt[key] = 0;
           cleanup();
+          haptics?.launch?.();
           onTrigger?.();
           return;
         }
@@ -398,9 +409,9 @@ export function createShopView({
     dockUseZone?.classList.remove('is-hot', 'is-hover', 'is-denied');
   }
 
-  function showDockUseZone(label, denied = false) {
+  function showDockUseZone(html, denied = false) {
     if (!dockUseZone) return;
-    if (dockUsePill) dockUsePill.textContent = label;
+    if (dockUsePill) dockUsePill.innerHTML = html;
     dockUseZone.classList.toggle('is-hot', !denied);
     dockUseZone.classList.toggle('is-denied', denied);
     dockUseZone.classList.remove('is-hover');
@@ -515,6 +526,7 @@ export function createShopView({
           dragGhost.className = `drag-ghost show r-${meta.card.rarity}`;
           dragGhost.dataset.patCat = getCardPatternCat(meta.card);
           dragGhost.innerHTML = buildCardFaceHtml(meta.card);
+          paintStaticSmallCards(dragGhost);
         }
         setGhostTransform(p.x + grabDx, p.y + grabDy, 0);
       }
@@ -524,20 +536,27 @@ export function createShopView({
         const ok = run.gold >= price;
         btnToggleBuyTab?.classList.add(ok ? 'buy-drop-hot' : 'buy-drop-denied');
         if (buyTabBtnIco) buyTabBtnIco.innerHTML = ok ? UI_SVGS.backpack : UI_SVGS.cross;
-        if (buyTabBtnLbl) buyTabBtnLbl.textContent = ok ? `購買 -${price}` : '金幣不足';
+        if (buyTabBtnLbl) {
+          buyTabBtnLbl.innerHTML = ok
+            ? `<span>購買</span><span class="act-cost"><span class="ico-coin">${SVG_COIN}</span><span>-${price}</span></span>`
+            : '金幣不足';
+        }
         if (buyTabBpCount) buyTabBpCount.style.display = 'none';
 
         if (meta.source === 'shop_offer' && meta.card.kind === 'card' && ok) {
           document.querySelectorAll('#rowCards .slot-card.is-empty').forEach((s) => s.classList.add('drop-hot'));
         }
         if (meta.source === 'shop_offer' && (meta.card.kind === 'part' || meta.card.kind === 'potion')) {
-          const lbl = meta.card.kind === 'part' ? `買並選釘 -${price}` : `買並用 -${price}`;
-          showDockUseZone(ok ? lbl : '金幣不足', !ok);
+          const actionText = meta.card.kind === 'part' ? '購買並安裝' : '購買並使用';
+          const lbl = ok
+            ? `<span>${actionText}</span><span class="act-cost"><span class="ico-coin">${SVG_COIN}</span><span>-${price}</span></span>`
+            : '<span>金幣不足</span>';
+          showDockUseZone(lbl, !ok);
         }
       } else if (meta.source === 'pack_choice') {
         const pKind = run.openPack?.packKind || meta.card.kind;
         if (pKind === 'part' || pKind === 'potion') {
-          showDockUseZone(pKind === 'part' ? '選釘使用' : '立即使用', false);
+          showDockUseZone(pKind === 'part' ? '<span>選釘安裝</span>' : '<span>立即使用</span>', false);
         } else {
           btnToggleBuyTab?.classList.add('buy-drop-hot');
           if (buyTabBtnIco) buyTabBtnIco.innerHTML = UI_SVGS.backpack;
@@ -555,10 +574,10 @@ export function createShopView({
         if (run.macroMode === 'buy') {
           buyBottomBar?.classList.add('drag-actions-mode');
           if (dropZoneSell) {
-            dropZoneSell.innerHTML = `<span class="ui-svg-ico sm">${SVG_COIN}</span><span>賣出 (+${c.sellValue})</span>`;
+            dropZoneSell.innerHTML = `<span>賣出</span><span class="act-cost"><span class="ico-coin">${SVG_COIN}</span><span>+${c.sellValue}</span></span>`;
           }
           if (meta.source !== 'equipped_slot' && (c.kind === 'part' || c.kind === 'potion')) {
-            showDockUseZone(c.kind === 'part' ? '選釘使用' : '立即使用', false);
+            showDockUseZone(c.kind === 'part' ? '<span>選釘安裝</span>' : '<span>立即使用</span>', false);
           }
         }
         if (c.kind === 'card') {
@@ -839,6 +858,7 @@ export function createShopView({
   }
 
   function renderBuyBackpackGrid() {
+    buyBpDirty = false;
     if (buyBpCount) buyBpCount.textContent = `(${run.backpack.length})`;
     if (!buyBpGrid) return;
     buyBpGrid.innerHTML = '';
@@ -851,9 +871,11 @@ export function createShopView({
       attachCardGesture(el, { source: 'buy_backpack', card: c, canDrag: true });
       buyBpGrid.appendChild(el);
     }
+    paintStaticSmallCards(buyBpGrid);
   }
 
   function renderGameplayBackpack() {
+    playBpDirty = false;
     syncSortButtons();
     if (playBpCount) playBpCount.textContent = `(${run.backpack.length})`;
     if (!playBpGrid) return;
@@ -868,6 +890,7 @@ export function createShopView({
       attachCardGesture(el, { source: 'play_backpack', card: c, canDrag: false });
       playBpGrid.appendChild(el);
     }
+    paintStaticSmallCards(playBpGrid);
   }
 
   function renderAlchemyBench() {
@@ -912,6 +935,7 @@ export function createShopView({
       btnConfirmAlchemy.disabled = !canConfirm;
       btnConfirmAlchemy.classList.toggle('is-ready', canConfirm);
     }
+    paintStaticSmallCards(buyAlchemyPane);
   }
 
   function playAlchemyOutputPop() {
@@ -996,7 +1020,7 @@ export function createShopView({
       rfBtn.type = 'button';
       rfBtn.id = 'btnRerollShop';
       rfBtn.className = `refresh-vert-btn${unaff ? ' unaffordable' : ''}`;
-      rfBtn.title = '雙點或長按 1.0s 花費賢者之石刷新商店';
+      rfBtn.title = '雙點或長按 1.25s 花費賢者之石刷新商店';
       rfBtn.innerHTML = `<span class="rf-ico">${UI_SVGS.refresh}</span>`;
       bindRerollConfirmGesture(rfBtn, {
         key: 'shop',
@@ -1060,7 +1084,7 @@ export function createShopView({
               <div class="stage-mod-name">${stageDef.modifier?.name || '無關卡干擾'}</div>
               <div class="stage-mod-desc">${stageDef.modifier?.desc || '純分數達標關卡，無額外干擾。'}</div>
             </div>
-            ${stageDef.type !== 'small' ? `<button class="refresh-vert-btn compact-hz${run.redStoneCurrency < hCost ? ' unaffordable' : ''}" id="btnRerollHazard" type="button" title="雙點或長按 1.0s 花費賢者之石刷新關卡干擾"><span class="rf-ico">${UI_SVGS.refresh}</span><span class="rf-cost"><span class="ico-sage-gem">${SVG_SAGE_GEM}</span><span>${hCost}</span></span></button>` : ''}
+            ${stageDef.type !== 'small' ? `<button class="refresh-vert-btn compact-hz${run.redStoneCurrency < hCost ? ' unaffordable' : ''}" id="btnRerollHazard" type="button" title="雙點或長按 1.25s 花費賢者之石刷新關卡干擾"><span class="rf-ico">${UI_SVGS.refresh}</span><span class="rf-cost"><span class="ico-sage-gem">${SVG_SAGE_GEM}</span><span>${hCost}</span></span></button>` : ''}
           </div>
         </div>
       `;
@@ -1079,12 +1103,22 @@ export function createShopView({
       }
     }
 
-    // 5. Upper B: Buy-phase scrolling 4-col backpack
+    // 5. FB-104: Lazy-render hidden backpack & alchemy bench so shop purchases never stall on invisible DOM
     syncSortButtons();
-    renderBuyBackpackGrid();
-    // 6. Lower B: Interactive Card Alchemy Bench (FB-065)
-    renderAlchemyBench();
-    renderGameplayBackpack();
+    if (buyBpCount) buyBpCount.textContent = `(${run.backpack.length})`;
+    if (isShop) {
+      buyBpDirty = true;
+      paintStaticSmallCards(buyShopPane);
+      if (run.openPack) paintStaticSmallCards(buyPackOverlay);
+    } else {
+      renderBuyBackpackGrid();
+      renderAlchemyBench();
+    }
+    if (run.macroMode === 'play') {
+      renderGameplayBackpack();
+    } else {
+      playBpDirty = true;
+    }
   }
 
   function playFlyToBackpack(card, fromElOrRect, onArrive) {
@@ -1099,6 +1133,7 @@ export function createShopView({
     fx.dataset.patCat = getCardPatternCat(card);
     fx.innerHTML = buildCardFaceHtml(card);
     phoneScreen.appendChild(fx);
+    paintStaticSmallCards(fx);
 
     const sx = startRect.cx;
     const sy = startRect.cy;
@@ -1183,6 +1218,7 @@ export function createShopView({
         actor.remove();
         flash.remove();
         buyPackOverlay.classList.remove('is-pack-ripping');
+        paintStaticSmallCards(packOpenCards);
         const fanOffsets = [-24, 0, 24];
         packOpenCards?.querySelectorAll('.shop-card').forEach((cardEl, i) => {
           cardEl.classList.remove('pack-card-enter');
@@ -1262,12 +1298,20 @@ export function createShopView({
     const outLower = toBackpack ? buyStagePane : buyAlchemyPane;
     const inLower = toBackpack ? buyAlchemyPane : buyStagePane;
 
-    // Refresh target content before sliding in
+    // Refresh target content before sliding in (only rebuild backpack/alchemy when dirty)
     syncSortButtons();
-    renderBuyBackpackGrid();
-    renderAlchemyBench();
+    if (toBackpack && buyBpDirty) {
+      renderBuyBackpackGrid();
+      renderAlchemyBench();
+    }
     animatePanePair(outUpper, inUpper, toBackpack, 0, seq);
     animatePanePair(outLower, inLower, toBackpack, 35, seq);
+    if (toBackpack) {
+      paintStaticSmallCards(buyBackpackPane);
+      paintStaticSmallCards(buyAlchemyPane);
+    } else {
+      paintStaticSmallCards(buyShopPane);
+    }
   }
 
   btnPreviewBoard?.addEventListener('click', () => onPreviewBoard?.());

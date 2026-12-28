@@ -42,6 +42,7 @@ export function createEffects({
     earth: '#dfbd5b'
   };
   let furnacePulse = 0;
+  let heavyFurnaceHold = 0;
   let shakeTime = 0;
   let shakeAmp = 0;
   let shakeDuration = 0.28;
@@ -113,6 +114,7 @@ export function createEffects({
       ripples.push({ x, y, r: 6, maxR: 48, color: '#fff3d6', age: 0, duration: 0.34 });
       triggerShake(0.32, 4.6);
       furnacePulse = 1.38;
+      heavyFurnaceHold = Math.max(heavyFurnaceHold, 0.72);
     } else {
       furnacePulse = 1.0;
     }
@@ -446,6 +448,7 @@ export function createEffects({
 
   function update(dt) {
     furnacePulse = Math.max(0, furnacePulse - dt * 4.2);
+    if (heavyFurnaceHold > 0) heavyFurnaceHold = Math.max(0, heavyFurnaceHold - dt);
     burstFlash = Math.max(0, burstFlash - dt * 2.2);
     if (shakeTime > 0) {
       shakeTime = Math.max(0, shakeTime - dt);
@@ -881,6 +884,7 @@ export function createEffects({
     bossSeqs.length = 0;
     cascades.length = 0;
     furnacePulse = 0;
+    heavyFurnaceHold = 0;
     shakeTime = 0;
     shakeAmp = 0;
     nudgeShakeTime = 0;
@@ -906,7 +910,8 @@ export function createEffects({
     hasPendingScoreSettlement: () =>
       cascades.some((c) => c.phase === 'steps' || c.phase === 'fly') ||
       bossSeqs.length > 0 ||
-      beams.length > 0,
+      beams.length > 0 ||
+      heavyFurnaceHold > 0,
     getLastPinBurstMaxR: () => {
       if (!pinBursts.length) return 0;
       const last = pinBursts[pinBursts.length - 1];

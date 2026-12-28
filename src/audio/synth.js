@@ -296,6 +296,12 @@ export function createSynth() {
       tone({ type: 'triangle', freq: 1180, endFreq: 720, duration: 0.018, gain: 0.042, attack: 0.001 });
       tone({ type: 'sine', freq: 1950, endFreq: 1300, duration: 0.014, gain: 0.024, attack: 0.001 });
     },
+    rerollChargeTick(progress = 0) {
+      const p = Math.max(0, Math.min(1, progress));
+      const f = 320 + p * 460;
+      tone({ type: 'triangle', freq: f, endFreq: f * 1.08, duration: 0.026, gain: 0.036 + p * 0.024, attack: 0.002 });
+      tone({ type: 'sine', freq: f * 2, endFreq: f * 2.08, duration: 0.020, gain: 0.016 + p * 0.014, attack: 0.002 });
+    },
     cardDrop() {
       // Crisp double-latch lock-in derived from cardSnap()
       tone({ type: 'triangle', freq: 1140, endFreq: 680, duration: 0.020, gain: 0.048, attack: 0.001 });

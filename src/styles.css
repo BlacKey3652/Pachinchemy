@@ -1827,6 +1827,9 @@ html.is-standalone {
   left: 50%;
   top: 50%;
   transform: translate(-50%, -50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   background: rgba(12, 30, 20, 0.92);
   border: 1.5px solid var(--guide-use);
   color: #dcffe8;
@@ -1836,6 +1839,28 @@ html.is-standalone {
   border-radius: 999px;
   white-space: nowrap;
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.65);
+}
+.act-cost {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: var(--gold);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+#buyTabBtnLbl {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+.shop-act-btn.buy-drop-hot .ui-svg-ico {
+  width: 14px;
+  height: 14px;
+}
+.shop-act-btn.buy-drop-hot .act-cost .ico-coin {
+  width: 13px;
+  height: 13px;
 }
 .dock-use-zone.is-denied .dock-use-pill {
   border-color: var(--guide-sell);
@@ -3861,7 +3886,7 @@ html.is-standalone {
   background: linear-gradient(180deg, #211b15 0%, #0e0b09 100%);
   border: 2.5px solid #7c6445;
   border-radius: 22px;
-  padding: 20px 18px 18px;
+  padding: 14px 18px 18px;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
@@ -3875,21 +3900,24 @@ html.is-standalone {
   align-items: center;
   justify-content: center;
   position: relative;
-  min-height: 30px;
-  padding-bottom: 10px;
+  height: 40px;
+  min-height: 40px;
+  padding: 0 36px;
   border-bottom: 1px solid rgba(212, 164, 84, 0.28);
+  box-sizing: border-box;
 }
 .settle-title {
   font-size: 20px;
   font-weight: 900;
+  line-height: 1;
   color: #fff3d6;
   letter-spacing: 0.4px;
 }
 .settle-skip-btn {
   position: absolute;
-  right: -2px;
+  right: 0;
   top: 50%;
-  transform: translateY(-56%);
+  transform: translateY(-50%);
   width: 34px;
   height: 34px;
   padding: 6px;
@@ -3982,6 +4010,15 @@ html.is-standalone {
 }
 .settle-val.is-gold { color: var(--gold); }
 .settle-val.is-stone { color: #ff8ea1; }
+.settle-card .settle-val .ico-coin,
+.settle-card .settle-val .ico-sage-gem {
+  width: 18px;
+  height: 18px;
+}
+.settle-card .settle-reward-gold .ico-coin {
+  width: 22px;
+  height: 22px;
+}
 .settle-footer {
   min-height: 46px;
   display: flex;

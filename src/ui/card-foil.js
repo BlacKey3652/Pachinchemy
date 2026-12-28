@@ -22,6 +22,208 @@ export function buildCardFoilLayersHtml(patCat = 'mod') {
 
 const tiltStateMap = new WeakMap();
 
+let staticTilesCache = null;
+let sharedScratchCanvas = null;
+let sharedScratchCtx = null;
+const staticCardBitmapCache = new Map();
+const canSetPatTransform = typeof DOMMatrix === 'function';
+
+function ensureStaticTiles() {
+  if (staticTilesCache) return staticTilesCache;
+  staticTilesCache = {
+    mod: document.createElement('canvas'),
+    array: document.createElement('canvas'),
+    part: document.createElement('canvas'),
+    potion: document.createElement('canvas')
+  };
+  for (const cat of ['mod', 'array', 'part', 'potion']) {
+    renderPatternTileToCanvas(cat, staticTilesCache[cat], 0);
+  }
+  return staticTilesCache;
+}
+
+function ensureScratch() {
+  if (!sharedScratchCanvas) {
+    sharedScratchCanvas = document.createElement('canvas');
+    sharedScratchCtx = sharedScratchCanvas.getContext('2d');
+  }
+  return { scratch: sharedScratchCanvas, scratchCtx: sharedScratchCtx };
+}
+
+function makePatternForTile(ctx, tileCanvas, cat, modShift = 0) {
+  const pat = ctx.createPattern(tileCanvas, 'repeat');
+  if (!pat) return null;
+  if (canSetPatTransform && pat.setTransform) {
+    if (cat === 'mod') {
+      pat.setTransform(new DOMMatrix().translate(0, modShift).rotate(45).scale(0.5));
+    } else if (cat === 'array') {
+      pat.setTransform(new DOMMatrix().scale(30 / 60, 51.9615 / 104));
+    } else {
+      pat.setTransform(new DOMMatrix().scale(0.5));
+    }
+  }
+  return pat;
+}
+
+function renderFoilCardToContext(ctx, w, h, bw, bh, dpr, tileCanvas, cat, rarity, s, modShift = 0) {
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.globalAlpha = 1;
+  ctx.clearRect(0, 0, w, h);
+
+  const pat = makePatternForTile(ctx, tileCanvas, cat, modShift);
+  if (!pat) return;
+
+  // Layer 0: Subtle base pattern substrate (0.11 opacity)
+  ctx.globalAlpha = 0.11;
+  ctx.fillStyle = pat;
+  ctx.fillRect(0, 0, w, h);
+
+  if (rarity === 'N') return;
+
+  const { scratch, scratchCtx } = ensureScratch();
+  if (!scratchCtx) return;
+  if (scratch.width < bw) scratch.width = bw;
+  if (scratch.height < bh) scratch.height = bh;
+
+  const ops = RARITY_OPACITY[rarity];
+
+  // Layer 1: Plate counter-sheen (inverted mask via destination-out — ZERO filter:invert!)
+  scratchCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  scratchCtx.globalCompositeOperation = 'source-over';
+  scratchCtx.globalAlpha = 1;
+  scratchCtx.clearRect(0, 0, w, h);
+  fillPlateGradient(scratchCtx, w, h, rarity, s);
+  scratchCtx.globalCompositeOperation = 'destination-out';
+  scratchCtx.fillStyle = pat;
+  scratchCtx.fillRect(0, 0, w, h);
+
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.globalAlpha = ops.plate;
+  ctx.drawImage(scratch, 0, 0, bw, bh, 0, 0, w, h);
+
+  // Layer 2: Motif forward glint (positive mask via destination-in)
+  scratchCtx.globalCompositeOperation = 'source-over';
+  scratchCtx.clearRect(0, 0, w, h);
+  fillMotifGradient(scratchCtx, w, h, rarity, s);
+  scratchCtx.globalCompositeOperation = 'destination-in';
+  scratchCtx.fillStyle = pat;
+  scratchCtx.fillRect(0, 0, w, h);
+
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.globalAlpha = ops.motif;
+  ctx.drawImage(scratch, 0, 0, bw, bh, 0, 0, w, h);
+
+  // Layer 3: Interactive tilt glare
+  drawGlare(ctx, w, h, rarity, s);
+}
+
+const STATIC_CENTER_STATE = Object.freeze({
+  mx: 50,
+  my: 50,
+  hx: 50,
+  hy: 50,
+  ang: 126,
+  hxRev: 50,
+  hyRev: 50,
+  angRev: 38,
+  glareOp: 0
+});
+
+function getStaticCardBitmap(cat, rarity, cssW, cssH, bw, bh, dpr) {
+  const key = `${cat}|${rarity}|${bw}x${bh}`;
+  const hit = staticCardBitmapCache.get(key);
+  if (hit) return { key, bmp: hit };
+
+  // Keep cache bounded across window resizes (4 cats * 5 rarities = 20 entries per card size)
+  if (staticCardBitmapCache.size > 40) staticCardBitmapCache.clear();
+
+  const bmp = document.createElement('canvas');
+  bmp.width = bw;
+  bmp.height = bh;
+  const bctx = bmp.getContext('2d');
+  if (bctx) {
+    const tiles = ensureStaticTiles();
+    renderFoilCardToContext(bctx, cssW, cssH, bw, bh, dpr, tiles[cat] || tiles.mod, cat, rarity, STATIC_CENTER_STATE, 0);
+  }
+  staticCardBitmapCache.set(key, bmp);
+  return { key, bmp };
+}
+
+/**
+ * FB-104: Paints static cached pattern + 5-tier dual-direction foil onto small cards.
+ * Skips already-painted cards (O(1) key check), inspect cards, sold/empty/drag-origin slots,
+ * and hidden zero-size panes (leaving dataset.foilKey unset so they paint once revealed).
+ */
+export function paintStaticSmallCards(rootEl = null) {
+  if (typeof document === 'undefined') return;
+  const scope = rootEl || document.getElementById('phoneScreen');
+  if (!scope) return;
+  const list = scope.matches?.('.card-foil-canvas')
+    ? [scope]
+    : scope.querySelectorAll?.('.card-foil-canvas');
+  if (!list || !list.length) return;
+
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  for (let i = 0; i < list.length; i++) {
+    const canvas = list[i];
+    const cardEl = canvas.parentElement;
+    if (!cardEl) continue;
+    if (cardEl.classList.contains('inspect-card')) continue;
+    if (
+      cardEl.classList.contains('is-sold') ||
+      cardEl.classList.contains('is-empty') ||
+      cardEl.classList.contains('is-drag-origin')
+    ) continue;
+
+    const cssW = canvas.clientWidth || cardEl.clientWidth;
+    const cssH = canvas.clientHeight || cardEl.clientHeight;
+    if (cssW < 2 || cssH < 2) continue;
+
+    const bw = Math.max(1, Math.round(cssW * dpr));
+    const bh = Math.max(1, Math.round(cssH * dpr));
+    const cat = canvas.dataset.patCat || 'mod';
+    const rarity = getCardRarity(cardEl);
+    const key = `${cat}|${rarity}|${bw}x${bh}`;
+
+    if (canvas.dataset.foilKey === key && canvas.width === bw && canvas.height === bh) continue;
+
+    if (canvas.width !== bw) canvas.width = bw;
+    if (canvas.height !== bh) canvas.height = bh;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) continue;
+
+    const { bmp } = getStaticCardBitmap(cat, rarity, cssW, cssH, bw, bh, dpr);
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.globalAlpha = 1;
+    ctx.clearRect(0, 0, bw, bh);
+    ctx.drawImage(bmp, 0, 0);
+    canvas.dataset.foilKey = key;
+  }
+}
+
+function paintSingleHoveredSmallCard(cardEl, tiltState) {
+  const canvas = cardEl?.querySelector?.(':scope > .card-foil-canvas');
+  if (!canvas) return;
+  const cssW = canvas.clientWidth || cardEl.clientWidth;
+  const cssH = canvas.clientHeight || cardEl.clientHeight;
+  if (cssW < 2 || cssH < 2) return;
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const bw = Math.max(1, Math.round(cssW * dpr));
+  const bh = Math.max(1, Math.round(cssH * dpr));
+  if (canvas.width !== bw) canvas.width = bw;
+  if (canvas.height !== bh) canvas.height = bh;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+
+  const tiles = ensureStaticTiles();
+  const cat = canvas.dataset.patCat || 'mod';
+  const rarity = getCardRarity(cardEl);
+  delete canvas.dataset.foilKey;
+  renderFoilCardToContext(ctx, cssW, cssH, bw, bh, dpr, tiles[cat] || tiles.mod, cat, rarity, tiltState, 0);
+}
+
 export function applyCard3DTilt(el, nx, ny, maxDeg, perspPx, liftCss = '') {
   if (!el) return;
   const cx = Math.max(-1, Math.min(1, nx));
@@ -50,18 +252,13 @@ export function applyCard3DTilt(el, nx, ny, maxDeg, perspPx, liftCss = '') {
   el.style.setProperty('--glare-op', glareOp.toFixed(2));
   el.style.transform = `perspective(${perspPx}px) rotateX(${rx.toFixed(2)}deg) rotateY(${ry.toFixed(2)}deg)${liftCss ? ` ${liftCss}` : ''}`;
 
-  tiltStateMap.set(el, {
-    active: true,
-    mx,
-    my,
-    hx,
-    hy,
-    ang,
-    hxRev,
-    hyRev,
-    angRev,
-    glareOp
-  });
+  const state = { active: true, mx, my, hx, hy, ang, hxRev, hyRev, angRev, glareOp };
+  tiltStateMap.set(el, state);
+
+  // FB-104: Live tilt foil on desktop hover updates ONLY this single hovered small card
+  if (!el.classList.contains('inspect-card')) {
+    paintSingleHoveredSmallCard(el, state);
+  }
 }
 
 export function resetCard3DTilt(el) {
@@ -77,6 +274,11 @@ export function resetCard3DTilt(el) {
   el.style.setProperty('--holo-angle-rev', '38deg');
   el.style.setProperty('--glare-op', '0');
   tiltStateMap.delete(el);
+
+  // FB-104: Immediately restore cached static bitmap when mouse leaves small card
+  if (!el.classList.contains('inspect-card')) {
+    paintStaticSmallCards(el);
+  }
 }
 
 // ==================== Offscreen Alpha-Mask Tile Generators ====================
@@ -530,150 +732,98 @@ function drawGlare(ctx, w, h, rarity, s) {
   ctx.restore();
 }
 
-function rectsOverlap(a, b) {
-  return a.right > b.left && a.left < b.right && a.bottom > b.top && a.top < b.bottom;
+let inspectRafId = 0;
+let inspectLoopActive = false;
+let liveTilesCache = null;
+
+function ensureLiveTiles() {
+  if (!liveTilesCache) {
+    liveTilesCache = {
+      mod: document.createElement('canvas'),
+      array: document.createElement('canvas'),
+      part: document.createElement('canvas'),
+      potion: document.createElement('canvas')
+    };
+    renderPatternTileToCanvas('mod', liveTilesCache.mod, 0);
+  }
+  return liveTilesCache;
 }
 
-let patternLoopStarted = false;
-
 /**
- * Single lightweight rAF loop rendering 4 tiny alpha-mask tiles and compositing ONLY
- * visibly displayed card <canvas class="card-foil-canvas"> elements on GPU.
+ * FB-104: Starts or stops the live animated pattern rAF loop strictly for the open Large Inspect Card.
+ * When closed, 0 rAF frames run for card foils (zero contention during shop buys & drawer slides).
  */
-export function startCardPatternLoop() {
-  if (patternLoopStarted) return;
-  patternLoopStarted = true;
+export function setInspectFoilLoopActive(active) {
+  const next = Boolean(active);
+  if (next === inspectLoopActive) return;
+  inspectLoopActive = next;
+  if (!next) {
+    if (inspectRafId) {
+      cancelAnimationFrame(inspectRafId);
+      inspectRafId = 0;
+    }
+    return;
+  }
 
-  const phoneScreen = document.getElementById('phoneScreen');
   const inspectBackdrop = document.getElementById('inspectBackdrop');
-  const settleModal = document.getElementById('settleModal');
-  const dragGhost = document.getElementById('dragGhost');
-
-  // Allocate 4 tiny offscreen tile canvases + 1 shared scratch buffer
-  const tiles = {
-    mod: document.createElement('canvas'),
-    array: document.createElement('canvas'),
-    part: document.createElement('canvas'),
-    potion: document.createElement('canvas')
-  };
-  // mod tile is static (animated solely by pattern transform matrix)
-  renderPatternTileToCanvas('mod', tiles.mod, 0);
-
-  const scratch = document.createElement('canvas');
-  const scratchCtx = scratch.getContext('2d');
-  const canSetTransform = typeof DOMMatrix === 'function';
-
+  if (!inspectBackdrop) {
+    inspectLoopActive = false;
+    return;
+  }
+  const tiles = ensureLiveTiles();
   let t = 0;
   let lastTs = performance.now();
 
   const tick = (now) => {
+    if (!inspectLoopActive) {
+      inspectRafId = 0;
+      return;
+    }
     const dt = Math.min(0.05, Math.max(0, (now - lastTs) / 1000));
     lastTs = now;
 
-    if (!document.hidden && phoneScreen && scratchCtx) {
+    if (!document.hidden && inspectBackdrop.classList.contains('show')) {
       t += dt;
-
-      const inspectOpen = Boolean(inspectBackdrop?.classList.contains('show'));
-      const candidates = inspectOpen
-        ? inspectBackdrop.querySelectorAll('.card-foil-canvas')
-        : phoneScreen.querySelectorAll('.card-foil-canvas');
-
+      const candidates = inspectBackdrop.querySelectorAll('.card-foil-canvas');
       if (candidates.length > 0) {
-        const screenRect = phoneScreen.getBoundingClientRect();
-        const drawerOpen = phoneScreen.classList.contains('drawer-open');
-        const isBuy = phoneScreen.classList.contains('phase-buy');
-        const settleOpen = Boolean(settleModal?.classList.contains('show'));
-        const ghostShown = Boolean(dragGhost?.classList.contains('show'));
         const dpr = Math.min(2, window.devicePixelRatio || 1);
-
         const visible = [];
         const neededCats = new Set();
 
         for (let i = 0; i < candidates.length; i++) {
           const canvas = candidates[i];
           const cardEl = canvas.parentElement;
-          if (!cardEl) continue;
-
-          if (!inspectOpen) {
-            if (
-              cardEl.classList.contains('is-sold') ||
-              cardEl.classList.contains('is-empty') ||
-              cardEl.classList.contains('is-drag-origin')
-            ) continue;
-            if (!settleOpen && settleModal && settleModal.contains(canvas)) continue;
-            if (!ghostShown && dragGhost && dragGhost.contains(canvas)) continue;
-            if (!isBuy && !drawerOpen && canvas.closest('#shopLayer')) continue;
-          } else {
-            if (cardEl.classList.contains('type-hazard')) continue;
-          }
-
+          if (!cardEl || cardEl.classList.contains('type-hazard')) continue;
           const cssW = canvas.clientWidth || cardEl.clientWidth;
           const cssH = canvas.clientHeight || cardEl.clientHeight;
           if (cssW < 2 || cssH < 2) continue;
-
-          if (!inspectOpen) {
-            const cr = canvas.getBoundingClientRect();
-            if (!rectsOverlap(cr, screenRect)) continue;
-            const bpGrid = canvas.closest('.bp-grid');
-            if (bpGrid && !rectsOverlap(cr, bpGrid.getBoundingClientRect())) continue;
-          }
-
           const cat = canvas.dataset.patCat || 'mod';
           neededCats.add(cat);
-          visible.push({ canvas, cardEl, cat, cssW, cssH, isInspect: inspectOpen });
+          visible.push({ canvas, cardEl, cat, cssW, cssH });
         }
 
         if (visible.length > 0) {
-          // Redraw ONLY dynamic tiles that have at least one visible card
           if (neededCats.has('array')) renderPatternTileToCanvas('array', tiles.array, t);
           if (neededCats.has('part')) renderPatternTileToCanvas('part', tiles.part, t);
           if (neededCats.has('potion')) renderPatternTileToCanvas('potion', tiles.potion, t);
-
           const modShift = (t * 2.4) % (28 * Math.SQRT2);
 
           for (let i = 0; i < visible.length; i++) {
-            const item = visible[i];
-            const { canvas, cardEl, cat, cssW, cssH, isInspect } = item;
+            const { canvas, cardEl, cat, cssW, cssH } = visible[i];
             const bw = Math.max(1, Math.round(cssW * dpr));
             const bh = Math.max(1, Math.round(cssH * dpr));
             if (canvas.width !== bw) canvas.width = bw;
             if (canvas.height !== bh) canvas.height = bh;
-
             const ctx = canvas.getContext('2d');
             if (!ctx) continue;
 
-            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-            ctx.globalCompositeOperation = 'source-over';
-            ctx.globalAlpha = 1;
-            ctx.clearRect(0, 0, cssW, cssH);
-
-            const pat = ctx.createPattern(tiles[cat] || tiles.mod, 'repeat');
-            if (!pat) continue;
-            if (canSetTransform && pat.setTransform) {
-              if (cat === 'mod') {
-                pat.setTransform(new DOMMatrix().translate(0, modShift).rotate(45).scale(0.5));
-              } else if (cat === 'array') {
-                pat.setTransform(new DOMMatrix().scale(30 / 60, 51.9615 / 104));
-              } else {
-                pat.setTransform(new DOMMatrix().scale(0.5));
-              }
-            }
-
-            // Layer 0: Subtle base pattern substrate (0.11 opacity)
-            ctx.globalAlpha = 0.11;
-            ctx.fillStyle = pat;
-            ctx.fillRect(0, 0, cssW, cssH);
-
             const rarity = getCardRarity(cardEl);
-            if (rarity === 'N') continue;
-
-            const ops = RARITY_OPACITY[rarity];
             const tilt = tiltStateMap.get(cardEl);
             let s;
             if (tilt && tilt.active) {
               s = tilt;
             } else {
-              const period = getIdlePeriod(rarity, isInspect);
+              const period = getIdlePeriod(rarity, true);
               const p = period > 0 ? 0.5 - 0.5 * Math.cos(t * ((Math.PI * 2) / period)) : 0.5;
               s = {
                 mx: 50,
@@ -687,47 +837,23 @@ export function startCardPatternLoop() {
                 glareOp: 0
               };
             }
-
-            // Ensure shared scratch buffer fits current card
-            if (scratch.width < bw) scratch.width = bw;
-            if (scratch.height < bh) scratch.height = bh;
-
-            // Layer 1: Plate counter-sheen (inverted mask via destination-out — ZERO filter:invert!)
-            scratchCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
-            scratchCtx.globalCompositeOperation = 'source-over';
-            scratchCtx.globalAlpha = 1;
-            scratchCtx.clearRect(0, 0, cssW, cssH);
-            fillPlateGradient(scratchCtx, cssW, cssH, rarity, s);
-            scratchCtx.globalCompositeOperation = 'destination-out';
-            scratchCtx.fillStyle = pat;
-            scratchCtx.fillRect(0, 0, cssW, cssH);
-
-            ctx.globalCompositeOperation = 'source-over';
-            ctx.globalAlpha = ops.plate;
-            ctx.drawImage(scratch, 0, 0, bw, bh, 0, 0, cssW, cssH);
-
-            // Layer 2: Motif forward glint (positive mask via destination-in)
-            scratchCtx.globalCompositeOperation = 'source-over';
-            scratchCtx.clearRect(0, 0, cssW, cssH);
-            fillMotifGradient(scratchCtx, cssW, cssH, rarity, s);
-            scratchCtx.globalCompositeOperation = 'destination-in';
-            scratchCtx.fillStyle = pat;
-            scratchCtx.fillRect(0, 0, cssW, cssH);
-
-            ctx.globalCompositeOperation = 'source-over';
-            ctx.globalAlpha = ops.motif;
-            ctx.drawImage(scratch, 0, 0, bw, bh, 0, 0, cssW, cssH);
-
-            // Layer 3: Interactive tilt glare
-            drawGlare(ctx, cssW, cssH, rarity, s);
+            renderFoilCardToContext(ctx, cssW, cssH, bw, bh, dpr, tiles[cat] || tiles.mod, cat, rarity, s, modShift);
           }
         }
       }
     }
-
-    requestAnimationFrame(tick);
+    inspectRafId = requestAnimationFrame(tick);
   };
-  requestAnimationFrame(tick);
+  inspectRafId = requestAnimationFrame(tick);
+}
+
+/**
+ * Compatibility boot entry point: pre-renders static tiles and paints initial visible small cards.
+ * Live rAF animation is now strictly gated by setInspectFoilLoopActive(true) (FB-104).
+ */
+export function startCardPatternLoop() {
+  ensureStaticTiles();
+  paintStaticSmallCards();
 }
 
 /**
