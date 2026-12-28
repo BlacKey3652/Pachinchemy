@@ -3,6 +3,7 @@
  * booster pack 3-choose-1 overlay, read-only gameplay backpack, and 1:1 pointer drag controller.
  */
 import { SVG_TARGET, SVG_BLOOD_DROP, SVG_COIN, SVG_SAGE_GEM, UI_SVGS, renderCardArtHtml } from './icons.js';
+import { getCardPatternCat, buildCardFoilLayersHtml, resetCard3DTilt } from './card-foil.js';
 import { getShopRerollCost, getHazardRerollCost } from '../run/shop.js';
 import { getCardDynamicStat } from '../cards/catalog.js';
 import { sortBackpackCards } from '../run/run.js';
@@ -23,11 +24,13 @@ const POTION_WUXING_GROUP = Object.freeze({
 
 export function buildCardFaceHtml(card) {
   if (!card) return '';
+  const patCat = getCardPatternCat(card);
   const stat = getCardDynamicStat(card);
   const scaleTag = stat
     ? `<span class="sc-scale-badge"><span class="sc-scale-val">${stat.badgeText}</span></span>`
     : '';
   return `
+    ${buildCardFoilLayersHtml(patCat)}
     ${scaleTag}
     <span class="shop-ico">${renderCardArtHtml(card, 'card')}</span>
     <span class="shop-name">${card.name}</span>
@@ -234,9 +237,115 @@ export function createShopView({
     }
     if (dragGhost) {
       dragGhost.classList.remove('is-returning', 'is-snapped', 'show');
+      delete dragGhost.dataset.patCat;
       dragGhost.style.transform = '';
       dragGhost.innerHTML = '';
     }
+  }
+
+  // FB-095: Dual-Trigger Anti-Mistap Reroll Confirmation (Double-Tap <= 320ms OR Hold 1.0s SVG Circular Ring)
+  const rerollLastTapAt = {};
+  function bindRerollConfirmGesture(btn, { key, canAfford, onTrigger, onDenied }) {
+    if (!btn) return;
+    const HOLD_DELAY_MS = 100;
+    const HOLD_TOTAL_MS = 1000;
+    const RING_R = 15;
+    const RING_C = 2 * Math.PI * RING_R;
+
+    let holding = false;
+    let cancelled = false;
+    let fired = false;
+    let sx = 0;
+    let sy = 0;
+    let t0 = 0;
+    let rafId = 0;
+    let overlayEl = null;
+    let progEl = null;
+
+    const cleanup = () => {
+      holding = false;
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+      if (overlayEl) {
+        overlayEl.remove();
+        overlayEl = null;
+        progEl = null;
+      }
+    };
+
+    const ensureRing = () => {
+      if (overlayEl) return;
+      overlayEl = document.createElement('span');
+      overlayEl.className = 'reroll-ring-overlay';
+      overlayEl.innerHTML = `<svg class="reroll-ring-svg" viewBox="0 0 38 38" aria-hidden="true"><circle class="rr-track" cx="19" cy="19" r="${RING_R}"/><circle class="rr-prog" cx="19" cy="19" r="${RING_R}" stroke-dasharray="${RING_C.toFixed(2)}" stroke-dashoffset="${RING_C.toFixed(2)}"/></svg>`;
+      progEl = overlayEl.querySelector('.rr-prog');
+      btn.appendChild(overlayEl);
+    };
+
+    const step = () => {
+      if (!holding) return;
+      const elapsed = performance.now() - t0;
+      if (elapsed >= HOLD_DELAY_MS) {
+        ensureRing();
+        const p = Math.min(1, (elapsed - HOLD_DELAY_MS) / (HOLD_TOTAL_MS - HOLD_DELAY_MS));
+        if (progEl) progEl.setAttribute('stroke-dashoffset', (RING_C * (1 - p)).toFixed(2));
+        if (p >= 1) {
+          fired = true;
+          rerollLastTapAt[key] = 0;
+          cleanup();
+          onTrigger?.();
+          return;
+        }
+      }
+      rafId = requestAnimationFrame(step);
+    };
+
+    btn.addEventListener('click', (e) => e.stopPropagation());
+    btn.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0 && e.pointerType === 'mouse') return;
+      e.stopPropagation();
+      if (canAfford && !canAfford()) {
+        triggerDeniedFeedback(btn);
+        onDenied?.();
+        return;
+      }
+      cleanup();
+      holding = true;
+      cancelled = false;
+      fired = false;
+      sx = e.clientX;
+      sy = e.clientY;
+      t0 = performance.now();
+      try { btn.setPointerCapture(e.pointerId); } catch {}
+      rafId = requestAnimationFrame(step);
+    });
+    btn.addEventListener('pointermove', (e) => {
+      if (!holding) return;
+      if (Math.hypot(e.clientX - sx, e.clientY - sy) > 14) {
+        cancelled = true;
+        cleanup();
+      }
+    });
+    const endHold = () => {
+      if (!holding) return;
+      const wasFired = fired;
+      const wasCancelled = cancelled;
+      cleanup();
+      if (wasFired || wasCancelled) return;
+      const now = performance.now();
+      if (now - (rerollLastTapAt[key] || 0) <= DOUBLE_TAP_MS) {
+        rerollLastTapAt[key] = 0;
+        onTrigger?.();
+      } else {
+        rerollLastTapAt[key] = now;
+        triggerCardNudge(btn);
+      }
+    };
+    btn.addEventListener('pointerup', endHold);
+    btn.addEventListener('pointercancel', () => { cancelled = true; cleanup(); });
+    btn.addEventListener('lostpointercapture', () => { cancelled = true; cleanup(); });
   }
 
   function setGhostTransform(gx, gy, deg = 0) {
@@ -320,6 +429,7 @@ export function createShopView({
     if (!keepGhost) {
       dragGhost?.classList.remove('show', 'is-snapped', 'is-returning', 'pack-ghost');
       if (dragGhost) {
+        delete dragGhost.dataset.patCat;
         dragGhost.style.transform = '';
         dragGhost.innerHTML = '';
       }
@@ -373,6 +483,8 @@ export function createShopView({
     const beginDrag = (x, y) => {
       cancelReturnAnim();
       dragging = true;
+      el.classList.remove('is-hover-tilting');
+      resetCard3DTilt(el);
       activeOriginEl = el;
       el.classList.add('is-drag-origin');
       originRect = elRectInPhoneLocal(el);
@@ -397,9 +509,11 @@ export function createShopView({
         if (meta.isPack) {
           const icoCls = meta.pack.kind === 'part' ? 'part' : meta.pack.kind === 'potion' ? 'potion' : '';
           dragGhost.className = 'drag-ghost show pack-ghost';
+          delete dragGhost.dataset.patCat;
           dragGhost.innerHTML = `<span class="pack-svg-ico ${icoCls}">${UI_SVGS[meta.pack.key]}</span><span class="shop-name">${meta.pack.name}</span>`;
         } else {
           dragGhost.className = `drag-ghost show r-${meta.card.rarity}`;
+          dragGhost.dataset.patCat = getCardPatternCat(meta.card);
           dragGhost.innerHTML = buildCardFaceHtml(meta.card);
         }
         setGhostTransform(p.x + grabDx, p.y + grabDy, 0);
@@ -732,6 +846,7 @@ export function createShopView({
     for (const c of items) {
       const el = document.createElement('div');
       el.className = `shop-card r-${c.rarity}`;
+      el.dataset.patCat = getCardPatternCat(c);
       el.innerHTML = buildCardFaceHtml(c);
       attachCardGesture(el, { source: 'buy_backpack', card: c, canDrag: true });
       buyBpGrid.appendChild(el);
@@ -747,6 +862,7 @@ export function createShopView({
     for (const c of items) {
       const el = document.createElement('div');
       el.className = `shop-card r-${c.rarity}`;
+      el.dataset.patCat = getCardPatternCat(c);
       el.style.cursor = 'pointer';
       el.innerHTML = buildCardFaceHtml(c);
       attachCardGesture(el, { source: 'play_backpack', card: c, canDrag: false });
@@ -764,6 +880,7 @@ export function createShopView({
       if (c) {
         const cardEl = document.createElement('div');
         cardEl.className = `shop-card r-${c.rarity}`;
+        cardEl.dataset.patCat = getCardPatternCat(c);
         cardEl.innerHTML = buildCardFaceHtml(c);
         attachCardGesture(cardEl, { source: 'alchemy_input', alchIdx: idx, card: c, canDrag: true });
         sock.appendChild(cardEl);
@@ -779,6 +896,7 @@ export function createShopView({
       if (outCard) {
         const cardEl = document.createElement('div');
         cardEl.className = `shop-card r-${outCard.rarity}`;
+        cardEl.dataset.patCat = getCardPatternCat(outCard);
         cardEl.innerHTML = buildCardFaceHtml(outCard);
         attachCardGesture(cardEl, { source: 'alchemy_output', card: outCard, canDrag: true });
         alchemyOutputSlot.appendChild(cardEl);
@@ -803,7 +921,17 @@ export function createShopView({
     alchemyOutputSlot.classList.add('output-pop');
   }
 
+  function clearPaneAnimations() {
+    tabSwitchSeq += 1;
+    [buyShopPane, buyBackpackPane, buyStagePane, buyAlchemyPane].forEach((el) => {
+      if (!el) return;
+      el.getAnimations?.().forEach((a) => a.cancel());
+      el.classList.remove('is-exiting');
+    });
+  }
+
   function render(stageDef) {
+    clearPaneAnimations();
     const isShop = buyTab === 'shop';
     buyShopPane?.classList.toggle('active', isShop);
     buyBackpackPane?.classList.toggle('active', !isShop);
@@ -823,6 +951,7 @@ export function createShopView({
           cardEl.className = 'shop-card is-sold';
         } else {
           cardEl.className = `shop-card r-${offer.card.rarity}`;
+          cardEl.dataset.patCat = getCardPatternCat(offer.card);
           cardEl.innerHTML = buildCardFaceHtml(offer.card);
           attachCardGesture(cardEl, { source: 'shop_offer', offerIdx: idx, card: offer.card, canDrag: true });
         }
@@ -867,9 +996,14 @@ export function createShopView({
       rfBtn.type = 'button';
       rfBtn.id = 'btnRerollShop';
       rfBtn.className = `refresh-vert-btn${unaff ? ' unaffordable' : ''}`;
-      rfBtn.title = '花費賢者之石刷新商店';
+      rfBtn.title = '雙點或長按 1.0s 花費賢者之石刷新商店';
       rfBtn.innerHTML = `<span class="rf-ico">${UI_SVGS.refresh}</span>`;
-      rfBtn.addEventListener('click', () => onRerollShop?.());
+      bindRerollConfirmGesture(rfBtn, {
+        key: 'shop',
+        canAfford: () => run.redStoneCurrency >= rCost,
+        onTrigger: () => onRerollShop?.(),
+        onDenied: () => onRerollShop?.()
+      });
 
       const rfCostBar = document.createElement('span');
       rfCostBar.id = 'btnRerollShopCost';
@@ -891,6 +1025,7 @@ export function createShopView({
           run.openPack.cards.forEach((c, idx) => {
             const el = document.createElement('div');
             el.className = `shop-card r-${c.rarity}`;
+            el.dataset.patCat = getCardPatternCat(c);
             el.innerHTML = buildCardFaceHtml(c);
             attachCardGesture(el, { source: 'pack_choice', choiceIdx: idx, card: c, canDrag: true });
             packOpenCards.appendChild(el);
@@ -925,7 +1060,7 @@ export function createShopView({
               <div class="stage-mod-name">${stageDef.modifier?.name || '無關卡干擾'}</div>
               <div class="stage-mod-desc">${stageDef.modifier?.desc || '純分數達標關卡，無額外干擾。'}</div>
             </div>
-            ${stageDef.type !== 'small' ? `<button class="refresh-vert-btn compact-hz${run.redStoneCurrency < hCost ? ' unaffordable' : ''}" id="btnRerollHazard" type="button" title="花費賢者之石刷新關卡干擾"><span class="rf-ico">${UI_SVGS.refresh}</span><span class="rf-cost"><span class="ico-sage-gem">${SVG_SAGE_GEM}</span><span>${hCost}</span></span></button>` : ''}
+            ${stageDef.type !== 'small' ? `<button class="refresh-vert-btn compact-hz${run.redStoneCurrency < hCost ? ' unaffordable' : ''}" id="btnRerollHazard" type="button" title="雙點或長按 1.0s 花費賢者之石刷新關卡干擾"><span class="rf-ico">${UI_SVGS.refresh}</span><span class="rf-cost"><span class="ico-sage-gem">${SVG_SAGE_GEM}</span><span>${hCost}</span></span></button>` : ''}
           </div>
         </div>
       `;
@@ -933,10 +1068,15 @@ export function createShopView({
       if (modCard && stageDef.type !== 'small') {
         modCard.addEventListener('click', () => onInspectStage?.(stageDef));
       }
-      buyStagePane.querySelector('#btnRerollHazard')?.addEventListener('click', (e) => {
-        e.stopPropagation();
-        onRerollHazard?.();
-      });
+      const hzBtn = buyStagePane.querySelector('#btnRerollHazard');
+      if (hzBtn) {
+        bindRerollConfirmGesture(hzBtn, {
+          key: 'hazard',
+          canAfford: () => run.redStoneCurrency >= hCost,
+          onTrigger: () => onRerollHazard?.(),
+          onDenied: () => onRerollHazard?.()
+        });
+      }
     }
 
     // 5. Upper B: Buy-phase scrolling 4-col backpack
@@ -956,6 +1096,7 @@ export function createShopView({
     pendingBadgeHold = true;
     const fx = document.createElement('div');
     fx.className = `fly-card-fx r-${card.rarity || 'N'}`;
+    fx.dataset.patCat = getCardPatternCat(card);
     fx.innerHTML = buildCardFaceHtml(card);
     phoneScreen.appendChild(fx);
 
@@ -1071,7 +1212,7 @@ export function createShopView({
       { transform: `translate3d(${outX},0,0)`, opacity: 0 }
     ], { duration: 240, delay: delayMs, easing: ease, fill: 'both' });
 
-    inEl.animate?.([
+    const inAnim = inEl.animate?.([
       { transform: `translate3d(${inX},0,0)`, opacity: 0 },
       { transform: 'translate3d(0,0,0)', opacity: 1 }
     ], { duration: 240, delay: delayMs, easing: ease, fill: 'both' });
@@ -1079,9 +1220,15 @@ export function createShopView({
     if (outAnim) {
       outAnim.onfinish = () => {
         if (seq === tabSwitchSeq) outEl.classList.remove('is-exiting');
+        outAnim.cancel();
       };
     } else {
       outEl.classList.remove('is-exiting');
+    }
+    if (inAnim) {
+      inAnim.onfinish = () => {
+        inAnim.cancel();
+      };
     }
   }
 
@@ -1092,6 +1239,7 @@ export function createShopView({
     buyTab = target;
 
     if (!animate) {
+      clearPaneAnimations();
       render(run.getCurrentStage());
       return;
     }
@@ -1144,8 +1292,10 @@ export function createShopView({
     attachCardGesture,
     setBuyTab(tab) {
       buyTab = tab === 'backpack' ? 'backpack' : 'shop';
+      clearPaneAnimations();
     },
     getBuyTab: () => buyTab,
+    isDraggingCard: () => Boolean(activeCardDrag),
     cancelActiveCardDrag: () => activeCardDrag?.finish?.(),
     bindCallbacks({ onReturnShop, onCloseBackpack }) {
       returnShopCb = onReturnShop;

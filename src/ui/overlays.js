@@ -9,7 +9,9 @@ import { BOSS_HAZARDS, MID_MODIFIERS } from '../rules/modifiers.js';
 import { TUNING } from '../rules/tuning.js';
 import { getCardDynamicStat } from '../cards/catalog.js';
 import { HAPTIC_SWITCH_ID } from './haptics.js';
-import { SVG_TARGET, SVG_BLOOD_DROP, SVG_CHECK_OK, SVG_WARN_TRI, SVG_FUSE_FLAME, SVG_TROPHY, WUXING_SVGS, bindLongPress, renderCardArtHtml } from './icons.js';
+import { SVG_TARGET, SVG_BLOOD_DROP, SVG_COIN, SVG_SAGE_GEM, SVG_FUSE_FLAME, SVG_TROPHY, UI_SVGS, WUXING_SVGS, bindLongPress, renderCardArtHtml } from './icons.js';
+import { getCardPatternCat, buildCardFoilLayersHtml, applyCard3DTilt, resetCard3DTilt } from './card-foil.js';
+import { createNumberRoller } from './number-roller.js';
 
 export function createOverlays({
   run,
@@ -17,6 +19,7 @@ export function createOverlays({
   haptics,
   hookBus,
   onProceedNextShop,
+  onTriggerRewindOnFail,
   onRestartRun,
   onCutInPauseChange,
   debugActions
@@ -149,6 +152,19 @@ export function createOverlays({
   let cLastX = 0;
   let cLastT = 0;
   let cVelX = 0;
+  let inspectSuppressCloseUntil = 0;
+  let settleRafId = 0;
+  const settleTimers = [];
+
+  function clearSettleAnim() {
+    if (settleRafId) {
+      cancelAnimationFrame(settleRafId);
+      settleRafId = 0;
+    }
+    while (settleTimers.length) {
+      clearTimeout(settleTimers.pop());
+    }
+  }
 
   function applyCarouselTransform(dragPx = 0, dragging = false) {
     if (!inspectTrack) return;
@@ -169,6 +185,10 @@ export function createOverlays({
     inspectBackdrop.classList.remove('show');
     cDragActive = false;
     cMoved = false;
+    inspectTrack?.querySelectorAll('.inspect-card').forEach((card) => {
+      card.classList.remove('is-tilting', 'is-hover-card', 'tilt-spring');
+      resetCard3DTilt(card);
+    });
     if (wasOpen) synth?.cardClose?.();
   }
 
@@ -232,6 +252,7 @@ export function createOverlays({
     window.addEventListener('pointercancel', finishCarouselDrag);
 
     inspectBackdrop.addEventListener('click', (e) => {
+      if (performance.now() < inspectSuppressCloseUntil) return;
       if (cMoved) {
         cMoved = false;
         return;
@@ -268,23 +289,24 @@ export function createOverlays({
 
   function renderSlideHtml(s, idx) {
     const theme = s.theme || 'info';
+    const hasFoil = Boolean(s.patCat && theme !== 'hazard');
+    const foilLayers = hasFoil ? buildCardFoilLayersHtml(s.patCat) : '';
+    const rarityCls = hasFoil && s.rarity ? ` r-${s.rarity}` : '';
+    const patAttr = hasFoil ? ` data-pat-cat="${s.patCat}"` : '';
     const artBlock = s.hideArt ? '' : `<div class="inspect-art">${s.artHtml ?? ''}</div>`;
     const bodyBlock = s.bodyHtml
       ? s.bodyHtml
       : `<div class="inspect-desc">${s.desc || ''}</div>`;
     const subHtml = formatInspectSubHtml(s.sub);
-    const actionsHtml = s.actions?.length
-      ? `<div class="inspect-actions">${s.actions.map((a, i) => `<button type="button" class="inspect-act-btn ${a.cls || ''}" data-act-idx="${i}" ${a.disabled ? 'disabled' : ''}>${a.label}</button>`).join('')}</div>`
-      : '';
     return `
       <div class="inspect-slide" data-idx="${idx}">
-        <div class="inspect-card type-${theme}${s.hideArt ? ' no-art' : ''}">
+        <div class="inspect-card type-${theme}${rarityCls}${s.hideArt ? ' no-art' : ''}"${patAttr}>
+          ${foilLayers}
           <span class="inspect-badge">${s.badge || ''}</span>
           ${artBlock}
           <div class="inspect-title">${s.title || ''}</div>
           ${subHtml ? `<div class="inspect-sub">${subHtml}</div>` : ''}
           ${bodyBlock}
-          ${actionsHtml}
         </div>
       </div>
     `;
@@ -329,17 +351,75 @@ export function createOverlays({
     inspectBackdrop.classList.toggle('is-carousel', isCarousel);
     inspectBackdrop.classList.toggle('is-single', !isCarousel);
     inspectTrack.innerHTML = slides.map((s, i) => renderSlideHtml(s, i, isCarousel)).join('');
-    inspectTrack.querySelectorAll('.inspect-act-btn').forEach((btn) => {
-      btn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        const slideEl = btn.closest('.inspect-slide');
-        const sIdx = Number(slideEl?.dataset.idx ?? 0);
-        const aIdx = Number(btn.dataset.actIdx ?? 0);
-        const action = cSlides[sIdx]?.actions?.[aIdx];
-        if (!action || btn.disabled) return;
-        closeInspect();
-        action.onClick?.();
-      });
+    // FB-097: 3D tilt on large inspect cards (single = free drag-tilt + desktop hover; carousel = conflict-free hover tilt)
+    inspectTrack.querySelectorAll('.inspect-card').forEach((card) => {
+      if (card.classList.contains('type-hazard')) return;
+      const tiltFromEvent = (e, maxDeg) => {
+        const r = card.getBoundingClientRect();
+        if (!r.width || !r.height) return;
+        const nx = (e.clientX - (r.left + r.width / 2)) / (r.width * 0.55);
+        const ny = (e.clientY - (r.top + r.height / 2)) / (r.height * 0.55);
+        applyCard3DTilt(card, nx, ny, maxDeg, 960);
+      };
+      if (!isCarousel) {
+        let tilting = false;
+        let dragged = false;
+        let sx = 0;
+        let sy = 0;
+        const releaseTilt = () => {
+          if (!tilting) return;
+          tilting = false;
+          if (dragged) inspectSuppressCloseUntil = performance.now() + 260;
+          dragged = false;
+          card.classList.remove('is-tilting');
+          card.classList.add('tilt-spring');
+          resetCard3DTilt(card);
+        };
+        card.addEventListener('pointerdown', (e) => {
+          if (e.button !== 0 && e.pointerType === 'mouse') return;
+          e.stopPropagation();
+          tilting = true;
+          dragged = false;
+          sx = e.clientX;
+          sy = e.clientY;
+          card.classList.remove('tilt-spring');
+          card.classList.add('is-tilting');
+          try { card.setPointerCapture(e.pointerId); } catch {}
+          tiltFromEvent(e, 18);
+        });
+        card.addEventListener('pointermove', (e) => {
+          if (tilting) {
+            if (Math.hypot(e.clientX - sx, e.clientY - sy) > 5) dragged = true;
+            tiltFromEvent(e, 18);
+          } else if (e.pointerType === 'mouse' && window.matchMedia?.('(hover: hover)').matches) {
+            card.classList.remove('tilt-spring');
+            card.classList.add('is-hover-card');
+            tiltFromEvent(e, 9);
+          }
+        });
+        card.addEventListener('pointerup', releaseTilt);
+        card.addEventListener('pointercancel', releaseTilt);
+        card.addEventListener('lostpointercapture', releaseTilt);
+        card.addEventListener('pointerleave', () => {
+          if (!tilting) {
+            card.classList.remove('is-hover-card');
+            card.classList.add('tilt-spring');
+            resetCard3DTilt(card);
+          }
+        });
+      } else {
+        card.addEventListener('pointermove', (e) => {
+          if (cDragActive || e.pointerType !== 'mouse' || !window.matchMedia?.('(hover: hover)').matches) return;
+          card.classList.remove('tilt-spring');
+          card.classList.add('is-hover-card');
+          tiltFromEvent(e, 8);
+        });
+        card.addEventListener('pointerleave', () => {
+          card.classList.remove('is-hover-card');
+          card.classList.add('tilt-spring');
+          resetCard3DTilt(card);
+        });
+      }
     });
     applyCarouselTransform(0, false);
     inspectBackdrop.classList.add('show');
@@ -392,93 +472,242 @@ export function createOverlays({
   }
 
   function showSettlement(settlement, isFinalStage, rewardChoices = []) {
-    const statusCls = settlement.actualCleared ? 'ok' : 'forced';
-    const statusTxt = settlement.actualCleared
-      ? `${SVG_CHECK_OK} ${settlement.stageCode} 達標通關！`
-      : `${SVG_WARN_TRI} ${settlement.stageCode} 未達標（原型強制通關）`;
+    clearSettleAnim();
+    settleCard.classList.add('settle-card');
 
-    const reasonsHtml = settlement.failReasons.length
-      ? `<div class="settle-reasons">${settlement.failReasons.map((r) => `• ${r}`).join('<br/>')}</div>`
+    const isBoss = settlement.stageType === 'boss';
+    const row1Label = isBoss ? '造成傷害 / Boss 血量' : '本關得分 / 目標';
+    const row1Max = isBoss ? (settlement.bossMaxHp ?? settlement.target) : settlement.target;
+    const row1Val = isBoss
+      ? Math.max(0, row1Max - (settlement.bossRemaining ?? 0))
+      : Math.max(0, settlement.score || 0);
+    const feverText = settlement.feverWaves > 0
+      ? `W${settlement.feverWaves}${settlement.highFever ? '（高級）' : ''}`
+      : '未進入';
+    const fuseHtml = settlement.fuseBurned
+      ? `<span class="settle-fuse-burned">${SVG_FUSE_FLAME} 保險絲已燒毀</span>`
+      : '';
+    const failReasonsHtml = (!settlement.actualCleared && settlement.failReasons?.length)
+      ? `<div class="settle-fail-reasons" id="settleFailReasons">${settlement.failReasons.map((r) => `• ${r}`).join('<br/>')}</div>`
       : '';
 
-    const mainMetric = settlement.stageType === 'boss'
-      ? `<div class="settle-stat"><span class="lbl">Boss 剩餘血量</span><span class="val">${settlement.bossRemaining.toLocaleString()}</span></div>`
-      : `<div class="settle-stat"><span class="lbl">本關得分 / 目標</span><span class="val">${settlement.score.toLocaleString()} / ${settlement.target.toLocaleString()}</span></div>`;
-
-    let selectedRewardIdx = -1;
-    const showRewards = !isFinalStage && Array.isArray(rewardChoices) && rewardChoices.length > 0;
-    const rewardHtml = showRewards
-      ? `
-        <div class="settle-reward-box">
-          <div class="settle-reward-hdr">免費煉金卡三選一（長按看說明・未選視同跳過）</div>
-          <div class="settle-reward-row" id="settleRewardRow"></div>
+    const renderStage2Reward = () => {
+      clearSettleAnim();
+      let selectedRewardIdx = -1;
+      const showRewards = !isFinalStage && Array.isArray(rewardChoices) && rewardChoices.length > 0;
+      settleCard.innerHTML = `
+        <div class="settle-hdr">
+          <div class="settle-title">${settlement.stageCode} 過關獎勵</div>
         </div>
-      `
-      : '';
+        <div class="settle-reward-gold">
+          <span class="lbl">過關金幣獎勵</span>
+          <span class="val"><span class="ico-coin">${SVG_COIN}</span><span>+${settlement.clearGold}</span></span>
+        </div>
+        ${showRewards ? `
+          <div class="settle-reward-stage" id="settleRewardStage">
+            <div class="settle-reward-flash" id="settleRewardFlash"></div>
+            <div class="settle-reward-hdr">免費煉金卡三選一（長按看說明・未選視同跳過）</div>
+            <div class="settle-reward-row" id="settleRewardRow"></div>
+          </div>
+        ` : ''}
+        <div class="settle-footer">
+          <button class="shop-act-btn primary" id="btnSettleProceed" type="button" style="width:100%;">
+            ${isFinalStage ? `${SVG_TROPHY} 查看整局總結` : '▶ 前往下一關商店'}
+          </button>
+        </div>
+      `;
 
+      synth?.goldScore?.(2);
+      if (showRewards) {
+        synth?.packRip?.();
+        haptics?.launch?.();
+        const flashEl = settleCard.querySelector('#settleRewardFlash');
+        settleTimers.push(setTimeout(() => flashEl?.remove(), 440));
+        const rowEl = settleCard.querySelector('#settleRewardRow');
+        const fanOffsets = [-24, 0, 24];
+        rewardChoices.forEach((c, idx) => {
+          const patCat = getCardPatternCat(c);
+          const stat = getCardDynamicStat(c);
+          const badgeHtml = stat
+            ? `<span class="sc-scale-badge"><span class="sc-scale-val">${stat.badgeText}</span></span>`
+            : '';
+          const el = document.createElement('div');
+          el.className = `shop-card r-${c.rarity} settle-reward-card pack-card-enter`;
+          el.dataset.patCat = patCat;
+          el.style.setProperty('--fan-dx', `${fanOffsets[idx] ?? 0}px`);
+          el.style.animationDelay = `${140 + idx * 90}ms`;
+          el.innerHTML = `
+            ${buildCardFoilLayersHtml(patCat)}
+            ${badgeHtml}
+            <span class="shop-ico">${renderCardArtHtml(c, 'card')}</span>
+            <span class="shop-name">${c.name}</span>
+          `;
+          el.addEventListener('click', (e) => {
+            e.stopPropagation();
+            selectedRewardIdx = selectedRewardIdx === idx ? -1 : idx;
+            rowEl.querySelectorAll('.settle-reward-card').forEach((n, i) => {
+              n.classList.toggle('is-selected', i === selectedRewardIdx);
+            });
+          });
+          bindLongPress(el, {
+            delayMs: 400,
+            onTrigger: () => {
+              const curStat = getCardDynamicStat(c);
+              const fallbackSub = c.isBullet ? '投料彈替換卡' : c.isFuse ? '防爆保險絲' : '卡槽煉金卡';
+              openInfoInspect({
+                badge: `${c.rarity}・${c.catLabel || '煉金卡'}`,
+                title: c.name,
+                sub: curStat ? curStat.subText : fallbackSub,
+                desc: c.description,
+                artHtml: renderCardArtHtml(c, 'large'),
+                rarity: c.rarity,
+                patCat,
+                theme: 'info'
+              });
+            }
+          });
+          rowEl.appendChild(el);
+        });
+      }
+
+      settleCard.querySelector('#btnSettleProceed')?.addEventListener('click', (e) => {
+        e.stopPropagation();
+        clearSettleAnim();
+        const picked = selectedRewardIdx >= 0 ? rewardChoices[selectedRewardIdx] : null;
+        settleModal.classList.remove('show');
+        onProceedNextShop?.(picked);
+      });
+    };
+
+    // Stage 1: Unified large card with 4 sequential rows + score roller + Skip + neutral 下一步
     settleCard.innerHTML = `
-      <div class="modal-hdr">
-        <div class="modal-title">${settlement.stageCode} 結算</div>
+      <div class="settle-hdr">
+        <div class="settle-title">${settlement.stageCode} 結算</div>
+        <button class="settle-skip-btn" id="btnSettleSkip" type="button" title="跳過動畫" aria-label="跳過動畫">${UI_SVGS.skip}</button>
       </div>
-      <div class="settle-status ${statusCls}">${statusTxt}</div>
-      ${reasonsHtml}
-      <div class="settle-grid">
-        ${mainMetric}
-        <div class="settle-stat"><span class="lbl">狂熱波次</span><span class="val">${settlement.feverWaves > 0 ? `W${settlement.feverWaves}${settlement.highFever ? '（高級）' : ''}` : '未進入'}${settlement.fuseBurned ? `<span class="settle-fuse-burned">${SVG_FUSE_FLAME} 保險絲已燒毀</span>` : ''}</span></div>
-        <div class="settle-stat"><span class="lbl">拾取金幣 / 過關獎勵</span><span class="val">+${settlement.goldEarned} / +${settlement.clearGold}</span></div>
-        <div class="settle-stat"><span class="lbl">轉化賢者之石</span><span class="val">+${settlement.currencyStonesGained}</span></div>
+      <div class="settle-rows">
+        <div class="settle-row settle-row-score is-shown" id="settleRow1">
+          <span class="settle-lbl">${row1Label}</span>
+          <span class="settle-val"><span id="settleRollNum">0</span><span class="settle-slash"> / ${row1Max.toLocaleString()}</span></span>
+          ${failReasonsHtml}
+        </div>
+        <div class="settle-row" id="settleRow2">
+          <span class="settle-lbl">狂熱波次：</span>
+          <span class="settle-val">${feverText}${fuseHtml}</span>
+        </div>
+        <div class="settle-row" id="settleRow3">
+          <span class="settle-lbl">鍊成金幣：</span>
+          <span class="settle-val is-gold"><span class="ico-coin">${SVG_COIN}</span><span>+${settlement.goldEarned}</span></span>
+        </div>
+        <div class="settle-row" id="settleRow4">
+          <span class="settle-lbl">鍊成賢者之石：</span>
+          <span class="settle-val is-stone"><span class="ico-sage-gem">${SVG_SAGE_GEM}</span><span>+${settlement.currencyStonesGained}</span></span>
+        </div>
       </div>
-      ${rewardHtml}
-      <button class="shop-act-btn primary" id="btnSettleNext" type="button" style="width:100%;">
-        ${isFinalStage ? `${SVG_TROPHY} 查看整局總結` : '▶ 前往下一關商店'}
-      </button>
+      <div class="settle-footer">
+        <button class="shop-act-btn primary is-hidden" id="btnSettleNext" type="button" style="width:100%;">下一步</button>
+      </div>
     `;
 
-    if (showRewards) {
-      const rowEl = settleCard.querySelector('#settleRewardRow');
-      rewardChoices.forEach((c, idx) => {
-        const stat = getCardDynamicStat(c);
-        const badgeHtml = stat
-          ? `<span class="sc-scale-badge"><span class="sc-scale-val">${stat.badgeText}</span></span>`
-          : '';
-        const el = document.createElement('div');
-        el.className = `shop-card r-${c.rarity} settle-reward-card`;
-        el.innerHTML = `
-          ${badgeHtml}
-          <span class="shop-ico">${renderCardArtHtml(c, 'card')}</span>
-          <span class="shop-name">${c.name}</span>
-        `;
-        el.addEventListener('click', () => {
-          selectedRewardIdx = selectedRewardIdx === idx ? -1 : idx;
-          rowEl.querySelectorAll('.settle-reward-card').forEach((n, i) => {
-            n.classList.toggle('is-selected', i === selectedRewardIdx);
-          });
-        });
-        bindLongPress(el, {
-          delayMs: 500,
-          onTrigger: () => {
-            const curStat = getCardDynamicStat(c);
-            const fallbackSub = c.isBullet ? '投料彈替換卡' : c.isFuse ? '防爆保險絲' : '卡槽煉金卡';
-            openInfoInspect({
-              badge: `${c.rarity}・${c.catLabel || '煉金卡'}`,
-              title: c.name,
-              sub: curStat ? curStat.subText : fallbackSub,
-              desc: c.description,
-              artHtml: renderCardArtHtml(c, 'large'),
-              theme: 'info'
-            });
-          }
-        });
-        rowEl.appendChild(el);
-      });
-    }
+    const row1 = settleCard.querySelector('#settleRow1');
+    const row2 = settleCard.querySelector('#settleRow2');
+    const row3 = settleCard.querySelector('#settleRow3');
+    const row4 = settleCard.querySelector('#settleRow4');
+    const failEl = settleCard.querySelector('#settleFailReasons');
+    const rollEl = settleCard.querySelector('#settleRollNum');
+    const btnSkip = settleCard.querySelector('#btnSettleSkip');
+    const btnNext = settleCard.querySelector('#btnSettleNext');
 
-    settleCard.querySelector('#btnSettleNext')?.addEventListener('click', () => {
-      const picked = selectedRewardIdx >= 0 ? rewardChoices[selectedRewardIdx] : null;
-      settleModal.classList.remove('show');
-      onProceedNextShop?.(picked);
+    let stage1Done = false;
+    const roller = createNumberRoller({
+      initial: 0,
+      duration: 0.72,
+      onRender: (txt) => {
+        if (rollEl) rollEl.textContent = txt;
+      }
     });
+
+    const revealOutcome = () => {
+      row1?.classList.add(settlement.actualCleared ? 'is-pass' : 'is-fail');
+      failEl?.classList.add('is-shown');
+    };
+
+    const finishStage1 = (withSound = true) => {
+      if (stage1Done) return;
+      stage1Done = true;
+      clearSettleAnim();
+      roller.snap(row1Val, true);
+      revealOutcome();
+      [row2, row3, row4].forEach((r) => r?.classList.add('is-shown'));
+      btnSkip?.classList.add('is-hidden');
+      btnNext?.classList.remove('is-hidden');
+      if (withSound) {
+        if (settlement.actualCleared) synth?.goldScore?.(3);
+        else synth?.cardDenied?.();
+      }
+    };
+
+    btnSkip?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      finishStage1(false);
+    });
+    settleCard.onclick = () => {
+      if (!stage1Done && settleCard.querySelector('#settleRow1')) {
+        finishStage1(false);
+      }
+    };
+    btnNext?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      clearSettleAnim();
+      settleCard.onclick = null;
+      if (!settlement.actualCleared && run.rewindSpring > 0) {
+        settleModal.classList.remove('show');
+        onTriggerRewindOnFail?.();
+      } else if (!settlement.actualCleared || isFinalStage) {
+        settleModal.classList.remove('show');
+        onProceedNextShop?.(null);
+      } else {
+        renderStage2Reward();
+      }
+    });
+
     settleModal.classList.add('show');
+
+    // Run score roller via rAF, then stagger rows 2..4 and neutral 下一步 button
+    roller.setTarget(row1Val, { startFrom: 0, duration: 0.72 });
+    let lastTs = performance.now();
+    const tick = (now) => {
+      if (stage1Done) return;
+      const dt = Math.min(0.05, Math.max(0, (now - lastTs) / 1000));
+      lastTs = now;
+      const stillRolling = roller.update(dt, 1);
+      if (stillRolling) {
+        settleRafId = requestAnimationFrame(tick);
+      } else {
+        settleRafId = 0;
+        revealOutcome();
+        if (settlement.actualCleared) synth?.goldScore?.(3);
+        else synth?.cardDenied?.();
+        settleTimers.push(setTimeout(() => {
+          row2?.classList.add('is-shown');
+          synth?.mapTick?.();
+        }, 240));
+        settleTimers.push(setTimeout(() => {
+          row3?.classList.add('is-shown');
+          synth?.mapTick?.();
+        }, 460));
+        settleTimers.push(setTimeout(() => {
+          row4?.classList.add('is-shown');
+          synth?.mapTick?.();
+        }, 680));
+        settleTimers.push(setTimeout(() => {
+          stage1Done = true;
+          btnSkip?.classList.add('is-hidden');
+          btnNext?.classList.remove('is-hidden');
+        }, 900));
+      }
+    };
+    settleRafId = requestAnimationFrame(tick);
   }
 
   function showRunSummary(summary) {
@@ -772,6 +1001,7 @@ export function createOverlays({
   }
 
   function hideAll() {
+    clearSettleAnim();
     inspectBackdrop.classList.remove('show');
     settleModal.classList.remove('show');
     summaryModal.classList.remove('show');

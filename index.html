@@ -15,6 +15,123 @@
   <link rel="stylesheet" href="./src/styles.css" />
 </head>
 <body>
+  <!-- Shared zero-size live-animated SVG <pattern> definitions for FB-097 (NEVER display:none!) -->
+  <svg id="fb97PatDefs" style="position:fixed;width:0;height:0;overflow:hidden;pointer-events:none;" aria-hidden="true">
+    <defs>
+      <!-- 1. mod (機台改造): 45° rotated anti-slip steel tread plate + slow vertical downward drift -->
+      <pattern id="pat-mod" width="28" height="28" patternUnits="userSpaceOnUse" patternTransform="translate(0, 0) rotate(45)">
+        <rect width="28" height="28" fill="#000"/>
+        <g transform="scale(0.875)" fill="none" stroke="#fff" stroke-width="3.7" stroke-linecap="round">
+          <path d="M3.7 5.1H12.3M3.7 10.9H12.3M19.7 21.1H28.3M19.7 26.9H28.3M21.1 3.7V12.3M26.9 3.7V12.3M5.1 19.7V28.3M10.9 19.7V28.3"/>
+        </g>
+      </pattern>
+
+      <!-- 2. array (鍊成陣): Pointy-top Hex Weave (clipped hex weave + rotating interlaced bars & central ring) -->
+      <clipPath id="fb97HexClip">
+        <polygon points="0,-17.50 15.16,-8.75 15.16,8.75 0,17.50 -15.16,8.75 -15.16,-8.75"/>
+      </clipPath>
+      <pattern id="pat-array" width="30" height="51.9615" patternUnits="userSpaceOnUse">
+        <rect width="30" height="51.9615" fill="#000"/>
+        <g transform="translate(0,0)" clip-path="url(#fb97HexClip)">
+          <circle class="fb97-nhp-ring" cx="0" cy="0" r="10.39" fill="none" stroke="#fff" stroke-width="1.94"/>
+          <path class="fb97-nhp-back-k" fill="none" stroke="#000" stroke-width="3.78" stroke-linecap="butt" d=""/>
+          <path class="fb97-nhp-back-w" fill="none" stroke="#fff" stroke-width="1.94" stroke-linecap="butt" d=""/>
+          <path class="fb97-nhp-front-k" fill="none" stroke="#000" stroke-width="3.78" stroke-linecap="butt" d=""/>
+          <path class="fb97-nhp-front-w" fill="none" stroke="#fff" stroke-width="1.94" stroke-linecap="butt" d=""/>
+        </g>
+        <g transform="translate(30,0)" clip-path="url(#fb97HexClip)">
+          <circle class="fb97-nhp-ring" cx="0" cy="0" r="10.39" fill="none" stroke="#fff" stroke-width="1.94"/>
+          <path class="fb97-nhp-back-k" fill="none" stroke="#000" stroke-width="3.78" stroke-linecap="butt" d=""/>
+          <path class="fb97-nhp-back-w" fill="none" stroke="#fff" stroke-width="1.94" stroke-linecap="butt" d=""/>
+          <path class="fb97-nhp-front-k" fill="none" stroke="#000" stroke-width="3.78" stroke-linecap="butt" d=""/>
+          <path class="fb97-nhp-front-w" fill="none" stroke="#fff" stroke-width="1.94" stroke-linecap="butt" d=""/>
+        </g>
+        <g transform="translate(15,25.9808)" clip-path="url(#fb97HexClip)">
+          <circle class="fb97-nhp-ring" cx="0" cy="0" r="10.39" fill="none" stroke="#fff" stroke-width="1.94"/>
+          <path class="fb97-nhp-back-k" fill="none" stroke="#000" stroke-width="3.78" stroke-linecap="butt" d=""/>
+          <path class="fb97-nhp-back-w" fill="none" stroke="#fff" stroke-width="1.94" stroke-linecap="butt" d=""/>
+          <path class="fb97-nhp-front-k" fill="none" stroke="#000" stroke-width="3.78" stroke-linecap="butt" d=""/>
+          <path class="fb97-nhp-front-w" fill="none" stroke="#fff" stroke-width="1.94" stroke-linecap="butt" d=""/>
+        </g>
+        <g transform="translate(0,51.9615)" clip-path="url(#fb97HexClip)">
+          <circle class="fb97-nhp-ring" cx="0" cy="0" r="10.39" fill="none" stroke="#fff" stroke-width="1.94"/>
+          <path class="fb97-nhp-back-k" fill="none" stroke="#000" stroke-width="3.78" stroke-linecap="butt" d=""/>
+          <path class="fb97-nhp-back-w" fill="none" stroke="#fff" stroke-width="1.94" stroke-linecap="butt" d=""/>
+          <path class="fb97-nhp-front-k" fill="none" stroke="#000" stroke-width="3.78" stroke-linecap="butt" d=""/>
+          <path class="fb97-nhp-front-w" fill="none" stroke="#fff" stroke-width="1.94" stroke-linecap="butt" d=""/>
+        </g>
+        <g transform="translate(30,51.9615)" clip-path="url(#fb97HexClip)">
+          <circle class="fb97-nhp-ring" cx="0" cy="0" r="10.39" fill="none" stroke="#fff" stroke-width="1.94"/>
+          <path class="fb97-nhp-back-k" fill="none" stroke="#000" stroke-width="3.78" stroke-linecap="butt" d=""/>
+          <path class="fb97-nhp-back-w" fill="none" stroke="#fff" stroke-width="1.94" stroke-linecap="butt" d=""/>
+          <path class="fb97-nhp-front-k" fill="none" stroke="#000" stroke-width="3.78" stroke-linecap="butt" d=""/>
+          <path class="fb97-nhp-front-w" fill="none" stroke="#fff" stroke-width="1.94" stroke-linecap="butt" d=""/>
+        </g>
+      </pattern>
+
+      <!-- 3. part (煉金零件): Meshing 8-tooth gears (center rotated 22.5° CW, 4 corners 0° CCW) + rivet dots -->
+      <pattern id="pat-part" width="28" height="28" patternUnits="userSpaceOnUse">
+        <rect width="28" height="28" fill="#000"/>
+        <g transform="scale(0.875)">
+          <g id="fb97GearCenter" transform="translate(16,16) rotate(22.5)" fill="none" stroke="#fff">
+            <circle cx="0" cy="0" r="4.58" stroke-width="3.35"/>
+            <path stroke-width="2.2" d="M5.4 0H9.1M-9.1 0H-5.4M0 5.4V9.1M0 -9.1V-5.4M3.82 3.82L6.43 6.43M-6.43 -6.43L-3.82 -3.82M3.82 -3.82L6.43 -6.43M-6.43 6.43L-3.82 3.82"/>
+          </g>
+          <g class="fb97-gear-ccw" data-gx="0" data-gy="0" transform="translate(0,0) rotate(0)" fill="none" stroke="#fff">
+            <circle cx="0" cy="0" r="4.58" stroke-width="3.35"/>
+            <path stroke-width="2.2" d="M5.4 0H9.1M-9.1 0H-5.4M0 5.4V9.1M0 -9.1V-5.4M3.82 3.82L6.43 6.43M-6.43 -6.43L-3.82 -3.82M3.82 -3.82L6.43 -6.43M-6.43 6.43L-3.82 3.82"/>
+          </g>
+          <g class="fb97-gear-ccw" data-gx="32" data-gy="0" transform="translate(32,0) rotate(0)" fill="none" stroke="#fff">
+            <circle cx="0" cy="0" r="4.58" stroke-width="3.35"/>
+            <path stroke-width="2.2" d="M5.4 0H9.1M-9.1 0H-5.4M0 5.4V9.1M0 -9.1V-5.4M3.82 3.82L6.43 6.43M-6.43 -6.43L-3.82 -3.82M3.82 -3.82L6.43 -6.43M-6.43 6.43L-3.82 3.82"/>
+          </g>
+          <g class="fb97-gear-ccw" data-gx="0" data-gy="32" transform="translate(0,32) rotate(0)" fill="none" stroke="#fff">
+            <circle cx="0" cy="0" r="4.58" stroke-width="3.35"/>
+            <path stroke-width="2.2" d="M5.4 0H9.1M-9.1 0H-5.4M0 5.4V9.1M0 -9.1V-5.4M3.82 3.82L6.43 6.43M-6.43 -6.43L-3.82 -3.82M3.82 -3.82L6.43 -6.43M-6.43 6.43L-3.82 3.82"/>
+          </g>
+          <g class="fb97-gear-ccw" data-gx="32" data-gy="32" transform="translate(32,32) rotate(0)" fill="none" stroke="#fff">
+            <circle cx="0" cy="0" r="4.58" stroke-width="3.35"/>
+            <path stroke-width="2.2" d="M5.4 0H9.1M-9.1 0H-5.4M0 5.4V9.1M0 -9.1V-5.4M3.82 3.82L6.43 6.43M-6.43 -6.43L-3.82 -3.82M3.82 -3.82L6.43 -6.43M-6.43 6.43L-3.82 3.82"/>
+          </g>
+          <g fill="#fff">
+            <circle cx="16" cy="0" r="2.45"/>
+            <circle cx="16" cy="32" r="2.45"/>
+            <circle cx="0" cy="16" r="2.45"/>
+            <circle cx="32" cy="16" r="2.45"/>
+          </g>
+        </g>
+      </pattern>
+
+      <!-- 4. potion (煉金藥水): Thick drifts right, thin drifts left, medium static, entire field rises upward -->
+      <pattern id="pat-potion" width="22" height="44" patternUnits="userSpaceOnUse">
+        <rect width="22" height="44" fill="#000"/>
+        <g transform="scale(0.916667)">
+          <g id="fb97WaveUp" transform="translate(0, 0)" fill="none" stroke="#fff">
+            <g>
+              <g class="fb97-wave-thick" transform="translate(0,0)">
+                <path stroke-width="5.8" d="M-36 3.9C-31.6 3.9 -28.4 8.1 -24 8.1C-19.6 8.1 -16.4 3.9 -12 3.9C-7.6 3.9 -4.4 8.1 0 8.1C4.4 8.1 7.6 3.9 12 3.9C16.4 3.9 19.6 8.1 24 8.1C28.4 8.1 31.6 3.9 36 3.9C40.4 3.9 43.6 8.1 48 8.1"/>
+              </g>
+              <path stroke-width="3.7" d="M-18 19.4C-13.6 19.4 -10.4 16.6 -6 16.6C-1.6 16.6 1.6 19.4 6 19.4C10.4 19.4 13.6 16.6 18 16.6C22.4 16.6 25.6 19.4 30 19.4C34.4 19.4 37.6 16.6 42 16.6"/>
+              <g class="fb97-wave-thin" transform="translate(0,0)">
+                <path stroke-width="1.9" d="M-12 28.3C-7.6 28.3 -4.4 31.7 0 31.7C4.4 31.7 7.6 28.3 12 28.3C16.4 28.3 19.6 31.7 24 31.7C28.4 31.7 31.6 28.3 36 28.3C40.4 28.3 43.6 31.7 48 31.7C52.4 31.7 55.6 28.3 60 28.3"/>
+              </g>
+              <path stroke-width="3.7" d="M-18 43.4C-13.6 43.4 -10.4 40.6 -6 40.6C-1.6 40.6 1.6 43.4 6 43.4C10.4 43.4 13.6 40.6 18 40.6C22.4 40.6 25.6 43.4 30 43.4C34.4 43.4 37.6 40.6 42 40.6"/>
+            </g>
+            <g transform="translate(0,48)">
+              <g class="fb97-wave-thick" transform="translate(0,0)">
+                <path stroke-width="5.8" d="M-36 3.9C-31.6 3.9 -28.4 8.1 -24 8.1C-19.6 8.1 -16.4 3.9 -12 3.9C-7.6 3.9 -4.4 8.1 0 8.1C4.4 8.1 7.6 3.9 12 3.9C16.4 3.9 19.6 8.1 24 8.1C28.4 8.1 31.6 3.9 36 3.9C40.4 3.9 43.6 8.1 48 8.1"/>
+              </g>
+              <path stroke-width="3.7" d="M-18 19.4C-13.6 19.4 -10.4 16.6 -6 16.6C-1.6 16.6 1.6 19.4 6 19.4C10.4 19.4 13.6 16.6 18 16.6C22.4 16.6 25.6 19.4 30 19.4C34.4 19.4 37.6 16.6 42 16.6"/>
+              <g class="fb97-wave-thin" transform="translate(0,0)">
+                <path stroke-width="1.9" d="M-12 28.3C-7.6 28.3 -4.4 31.7 0 31.7C4.4 31.7 7.6 28.3 12 28.3C16.4 28.3 19.6 31.7 24 31.7C28.4 31.7 31.6 28.3 36 28.3C40.4 28.3 43.6 31.7 48 31.7C52.4 31.7 55.6 28.3 60 28.3"/>
+              </g>
+              <path stroke-width="3.7" d="M-18 43.4C-13.6 43.4 -10.4 40.6 -6 40.6C-1.6 40.6 1.6 43.4 6 43.4C10.4 43.4 13.6 40.6 18 40.6C22.4 40.6 25.6 43.4 30 43.4C34.4 43.4 37.6 40.6 42 40.6"/>
+            </g>
+          </g>
+        </g>
+      </pattern>
+    </defs>
+  </svg>
   <main class="app-stage">
     <div class="phone-shell" id="phoneShell">
       <div class="phone-screen text-minimal phase-buy drawer-open" id="phoneScreen">

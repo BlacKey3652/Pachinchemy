@@ -74,7 +74,12 @@
 | **FB-089** | UI / 演出 | 加長開卡包動畫節奏並修正爆開偏移。 | `shop-view.js`／`styles.css` 改 `left/top` 定位飛中（`280ms`）→ 鎖定中央震動裂包（`360ms`＋爆閃 `420ms`）→ 3 卡扇形展開（`340ms`／張距 `90ms`）。 | `[已實裝 v0.1.5.6]` |
 | **FB-090** | 手勢 / 商店操作 | 藥水／零件改上拖至上方第 3 排卡槽區使用；底欄統一全寬賣出。 | `index.html`／`shop-view.js`／`styles.css` 新增僅包覆 `#rowCards` 的翠綠 `#dockUseZone`，移除 `#dropZoneUse` 與左下拖曳熱區，底欄統一為全寬紅色 `賣出 (+N)`。 | `[已實裝 v0.1.5.6]` |
 | **FB-091** | UI / 背包佈局 | 遊玩中唯讀背包補齊外框與標題列對齊商店背包。 | `index.html`／`styles.css`／`shop-view.js` 為 `#backpackView` 補上 `.play-bp-box`、`.pane-hdr`、`#playBpCount` 與 `#btnPlayBpSort`。 | `[已實裝 v0.1.5.6]` |
-| **FB-092** | UI / 桌面相容 | 隱藏桌面版白色原生捲軸並恢復 4 欄背包置中。 | `styles.css` 於 `.bp-grid`、`.menu-body`、`.inspect-desc`、`.summary-list`、`.dbg-log`、`.modal-card` 隱藏原生捲軸並保留捲動功能。補 Test 31（共 **31 / 31 PASS**）。 | `[已實裝 v0.1.5.6]` |
+| **FB-092** | UI / 桌面相容 | 隱藏桌面版白色原生捲軸並恢復 4 欄背包置中。 | `styles.css` 於 `.bp-grid`、`.menu-body`、`.inspect-desc`、`.summary-list`、`.dbg-log`、`.modal-card` 隱藏原生捲軸並保留捲動功能。補 Test 31（共 **31 / 31 PASS**）。（`646ef965`） | `[已實裝 v0.1.5.6]` |
+| **FB-093** | UI / 流程修復 | 修復結算進下一關出現空商店介面＋過關金幣入帳後價格條未即時刷新。 | `shop-view.js` `animatePanePair()` 於 `onfinish` 立即 `cancel()` 並新增 `clearPaneAnimations()` 清除 `fill: 'both'` 殘留；`main.js` `onProceedNextShop()` 於過關金幣入帳後補 `shopView.render()`。 | `[已實裝 v0.1.5.7]` |
+| **FB-094** | UI / 手勢 | 移除大說明卡下方操作按鈕，純靠雙點與拖動操作。 | `main.js` 清空所有卡牌／卡包大卡 `actions`；`overlays.js`／`styles.css` 移除 `.inspect-actions` 區塊。 | `[已實裝 v0.1.5.7]` |
+| **FB-095** | UI / 手勢 | 商店刷新與干擾刷新雙軌防誤觸確認（雙點或 `1.0s` 長按圓環讀條）。 | `shop-view.js` 新增共用 `bindRerollConfirmGesture()` 並加入 SVG 圓環讀條樣式（單點僅輕晃防誤觸，`≤ 320ms` 雙點或 `1.0s` 長按滿圈觸發）。 | `[已實裝 v0.1.5.7]` |
+| **FB-096** | UI / 演出 / 流程 | 結算視窗翻新為比照大卡尺寸的兩段式演出。 | `overlays.js`／`main.js`／`styles.css` 實作第 1 段 4 行逐行演出（得分／Boss 傷害滾動變綠／紅，可 Skip，中性「下一步」不預告發條），失敗有發條後播回溯（無發條原型放行無獎勵），過關清空轉場至第 2 段金幣獎勵＋類開卡包三選一。 | `[已實裝 v0.1.5.7]` |
+| **FB-097** | UI / 卡片美術 / 手感 | 統一暗銅框、4 品類動態印花、5 階雙向閃卡與 3D 傾斜互動。 | 新增 `src/ui/card-foil.js` 並於 `index.html` 內嵌共用 `#fb97PatDefs`（`mod`/`array`/`part`/`potion` 單一 `rAF` 驅動）；整合低對比雙向 `N/R/SR/UR/LR` 閃卡材質、單張大卡 `±18°` 自由拖動傾斜／輪播大卡與電腦版小卡 hover 微傾。補 Test 32（共 **32 / 32 PASS**）。 | `[已實裝 v0.1.5.7]` |
 
 ### 波次 4：實裝於 [`v0.1.4`](../CHANGELOG.md#v014--2026-12-25)（`v0.1.4.0` ～ `v0.1.4.9`｜動態回饋強化、底條發亮、進階段等待、長按修復與細節打磨）
 

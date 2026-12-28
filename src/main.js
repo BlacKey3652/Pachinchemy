@@ -29,6 +29,7 @@ import { createShopView } from './ui/shop-view.js';
 import { createOverlays } from './ui/overlays.js';
 import { createHaptics } from './ui/haptics.js';
 import { SVG_COIN, SVG_SAGE_GEM, SVG_REWIND_GEAR, WUXING_SVGS, UI_SVGS, bindLongPress, renderCardArtHtml } from './ui/icons.js';
+import { startCardPatternLoop, initDesktopSmallCardHoverTilt, getCardPatternCat } from './ui/card-foil.js';
 
 const phoneScreen = document.getElementById('phoneScreen');
 const phoneShell = document.getElementById('phoneShell');
@@ -192,7 +193,7 @@ const overlays = createOverlays({
   },
   onProceedNextShop: (selectedRewardCard = null) => {
     const settle = stage?.state.settlement;
-    const pendingGold = (settle && !settle.rewardClaimed) ? (settle.clearGold || 0) : 0;
+    const pendingGold = (settle && settle.actualCleared && !settle.rewardClaimed) ? (settle.clearGold || 0) : 0;
     if (settle) settle.rewardClaimed = true;
     run.settlementRewards = null;
 
@@ -210,16 +211,18 @@ const overlays = createOverlays({
       return;
     }
     enterBuyPhase();
-    // FB-047: Award clearGold once shop & fixed wallet are visible so gold icon bounces + floats +N
+    // FB-047 / FB-093: Award clearGold once shop & fixed wallet are visible, then refresh shop price pills immediately
     if (pendingGold > 0) {
       void document.getElementById('fixedWalletGoldItem')?.offsetWidth;
       run.gold += pendingGold;
       dock.syncWallet(true);
+      shopView.render(run.getCurrentStage());
     }
     if (selectedRewardCard) {
       showToast(`已收錄《${selectedRewardCard.name}》至背包`);
     }
   },
+  onTriggerRewindOnFail: () => triggerRewindToShop('未達標・自動消耗逆時發條回溯'),
   onRestartRun: (seed) => restartRun(seed),
   debugActions: {
     getCatalogCards: () => catalog.all,
@@ -260,12 +263,14 @@ const overlays = createOverlays({
       overlays.clearBanners();
       stage.debugJumpPhase(phase);
       if (phase === 'settle' && stage.state.settlement) {
-        if (!run.settlementRewards && run.currentStageIndex < 14) {
+        if (stage.state.settlement.actualCleared && !run.settlementRewards && run.currentStageIndex < 14) {
           run.settlementRewards = generateSettlementRewards(catalog, run.getShopRng('reward'), {
             stageDef: run.getCurrentStage(),
             cabinetId: run.cabinet?.id || 'prima_materia',
             makeUid: () => run.nextCardUid()
           });
+        } else if (!stage.state.settlement.actualCleared) {
+          run.settlementRewards = null;
         }
         overlays.showSettlement(stage.state.settlement, run.currentStageIndex === 14, run.settlementRewards || []);
       }
@@ -524,13 +529,7 @@ function handleOpenCardInspect(meta) {
         ? '隨機抽出 3 張卡槽煉金卡，擇 1 張收錄進背包或裝備（未選前可跳過）。'
         : '隨機抽出 3 張消耗卡，選定即強制立即消耗使用（未選前可跳過）。',
       artHtml: `<span class="inspect-svg">${pk.key === 'pack_part' ? '🧰' : pk.key === 'pack_potion' ? '⚗' : '🃏'}</span>`,
-      theme: 'info',
-      actions: [{
-        label: `購買並開包 (-${pk.price})`,
-        cls: 'primary',
-        disabled: run.gold < pk.price,
-        onClick: () => buyAndOpenPack(meta.packIdx)
-      }]
+      theme: 'info'
     });
     return;
   }
@@ -554,91 +553,6 @@ function handleOpenCardInspect(meta) {
   };
   const hasLiveStat = Boolean(getCardDynamicStat(c, { run, stage }));
   const sub = buildCardSub();
-  const actions = [];
-
-  if (meta.source === 'shop_offer') {
-    const canAfford = run.gold >= c.price;
-    actions.push({
-      label: `買入背包 (-${c.price})`,
-      cls: 'primary',
-      disabled: !canAfford,
-      onClick: () => buyOfferToBackpack(meta.offerIdx)
-    });
-    if (c.kind === 'card') {
-      const emptyIdx = run.equippedCards.findIndex((x) => !x);
-      if (emptyIdx >= 0) {
-        actions.push({
-          label: `買並裝備 (-${c.price})`,
-          cls: 'secondary',
-          disabled: !canAfford,
-          onClick: () => buyOfferToSlot(meta.offerIdx, emptyIdx)
-        });
-      }
-    } else {
-      actions.push({
-        label: c.kind === 'part' ? `買並選釘 (-${c.price})` : `買並使用 (-${c.price})`,
-        cls: 'secondary',
-        disabled: !canAfford,
-        onClick: () => buyOfferAndUse(meta.offerIdx)
-      });
-    }
-  } else if (meta.source === 'pack_choice') {
-    const pKind = run.openPack?.packKind || c.kind;
-    if (pKind === 'part' || pKind === 'potion') {
-      actions.push({
-        label: pKind === 'part' ? '選擇並選釘使用' : '選擇並立即使用',
-        cls: 'primary',
-        onClick: () => claimPackCard(meta.choiceIdx, -1)
-      });
-    } else {
-      actions.push({
-        label: '收錄至背包',
-        cls: 'primary',
-        onClick: () => claimPackCard(meta.choiceIdx, -1)
-      });
-      const emptyIdx = run.equippedCards.findIndex((x) => !x);
-      if (emptyIdx >= 0) {
-        actions.push({
-          label: '直接裝備',
-          cls: 'secondary',
-          onClick: () => claimPackCard(meta.choiceIdx, emptyIdx)
-        });
-      }
-    }
-  } else if (meta.source === 'buy_backpack' && run.macroMode === 'buy') {
-    if (c.kind === 'card') {
-      const emptyIdx = run.equippedCards.findIndex((x) => !x);
-      if (emptyIdx >= 0) {
-        actions.push({
-          label: '裝備至空槽',
-          cls: 'primary',
-          onClick: () => equipCardFromBackpack(c.uid, emptyIdx)
-        });
-      }
-    } else {
-      actions.push({
-        label: c.kind === 'part' ? '使用並選釘' : '立即使用',
-        cls: 'primary',
-        onClick: () => useConsumableCard(c, { fromTab: 'backpack', consumeFromBackpack: true })
-      });
-    }
-    actions.push({
-      label: `賣出 (+${c.sellValue})`,
-      cls: 'warn',
-      onClick: () => sellCardFromBackpack(c.uid)
-    });
-  } else if (meta.source === 'equipped_slot' && run.macroMode === 'buy') {
-    actions.push({
-      label: '卸下回背包',
-      cls: 'primary',
-      onClick: () => unequipCardSlot(meta.slotIdx)
-    });
-    actions.push({
-      label: `賣出 (+${c.sellValue})`,
-      cls: 'warn',
-      onClick: () => sellCardFromSlot(meta.slotIdx)
-    });
-  }
 
   overlays.openInfoInspect({
     badge: `${c.rarity}・${c.catLabel}`,
@@ -647,8 +561,9 @@ function handleOpenCardInspect(meta) {
     liveSubBuilder: hasLiveStat ? buildCardSub : null,
     desc: c.description,
     artHtml: renderCardArtHtml(c, 'large'),
-    theme: c.kind === 'part' ? 'info' : c.kind === 'potion' ? 'currency' : 'ball',
-    actions
+    rarity: c.rarity,
+    patCat: getCardPatternCat(c),
+    theme: 'info'
   });
 }
 
@@ -1287,22 +1202,18 @@ function handleVisualEvent(ev) {
         syncUI();
         break;
       }
-      if (!ev.actualCleared && run.rewindSpring > 0) {
-        if (stage.state.boss) hud.syncBossVisualHp(stage.state.boss.hp, stage.state.boss.maxHp);
-        syncUI();
-        triggerRewindToShop('未達標・自動消耗逆時發條回溯');
-        break;
-      }
-      synth.stageClear();
+      if (ev.actualCleared) synth.stageClear();
       if (stage.state.boss) hud.syncBossVisualHp(stage.state.boss.hp, stage.state.boss.maxHp);
       else hud.syncNormalVisualScore(stage.state.score);
       syncUI();
-      if (!run.settlementRewards && run.currentStageIndex < 14) {
+      if (ev.actualCleared && !run.settlementRewards && run.currentStageIndex < 14) {
         run.settlementRewards = generateSettlementRewards(catalog, run.getShopRng('reward'), {
           stageDef: run.getCurrentStage(),
           cabinetId: run.cabinet?.id || 'prima_materia',
           makeUid: () => run.nextCardUid()
         });
+      } else if (!ev.actualCleared) {
+        run.settlementRewards = null;
       }
       overlays.showSettlement(ev, run.currentStageIndex === 14, run.settlementRewards || []);
       break;
@@ -2073,26 +1984,30 @@ function frame(ts) {
     const settleData = skipSettlementData || stage?.state.settlement || null;
     if (!skipModalShown && skipElapsed >= 0.28 && settleData) {
       skipModalShown = true;
-      synth.stageClear();
-      if (!run.settlementRewards && run.currentStageIndex < 14) {
+      if (settleData.actualCleared) synth.stageClear();
+      if (settleData.actualCleared && !run.settlementRewards && run.currentStageIndex < 14) {
         run.settlementRewards = generateSettlementRewards(catalog, run.getShopRng('reward'), {
           stageDef: run.getCurrentStage(),
           cabinetId: run.cabinet?.id || 'prima_materia',
           makeUid: () => run.nextCardUid()
         });
+      } else if (!settleData.actualCleared) {
+        run.settlementRewards = null;
       }
       overlays.showSettlement(settleData, run.currentStageIndex === 14, run.settlementRewards || []);
     }
     if (skipElapsed >= 0.54) {
       if (!skipModalShown && settleData) {
         skipModalShown = true;
-        synth.stageClear();
-        if (!run.settlementRewards && run.currentStageIndex < 14) {
+        if (settleData.actualCleared) synth.stageClear();
+        if (settleData.actualCleared && !run.settlementRewards && run.currentStageIndex < 14) {
           run.settlementRewards = generateSettlementRewards(catalog, run.getShopRng('reward'), {
             stageDef: run.getCurrentStage(),
             cabinetId: run.cabinet?.id || 'prima_materia',
             makeUid: () => run.nextCardUid()
           });
+        } else if (!settleData.actualCleared) {
+          run.settlementRewards = null;
         }
         overlays.showSettlement(settleData, run.currentStageIndex === 14, run.settlementRewards || []);
       }
@@ -2165,6 +2080,16 @@ detectStandaloneMode();
 autoScalePhone();
 bindInspectionCards();
 bindPlayfieldGestures();
+startCardPatternLoop();
+initDesktopSmallCardHoverTilt({
+  rootEl: phoneScreen,
+  isSuppressed: () => (
+    shopView.isDraggingCard?.()
+    || launchControl.state?.pulling
+    || document.getElementById('inspectBackdrop')?.classList.contains('show')
+    || overlays.isMenuOpen()
+  )
+});
 if (!tryRestoreP1Lock()) {
   enterBuyPhase();
 }

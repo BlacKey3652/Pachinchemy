@@ -7,6 +7,7 @@ import { getShownBallBase } from '../rules/scoring.js';
 import { BOARD_VIEW } from '../render/board-painter.js';
 import { getCardDynamicStat } from '../cards/catalog.js';
 import { renderCardArtHtml } from './icons.js';
+import { getCardPatternCat, buildCardFoilLayersHtml } from './card-foil.js';
 
 export function formatMachineMult(v) {
   return `×${Number(v ?? 1).toFixed(2).replace(/\.00$/, '.0')}`;
@@ -474,11 +475,14 @@ export function createDockController({
         el.innerHTML = isSealed ? `<div class="seal-lock">🔒</div>` : '';
       } else {
         const stat = getCardDynamicStat(card);
+        const patCat = getCardPatternCat(card);
         const badgeHtml = stat
           ? `<span class="sc-scale-badge"><span class="sc-scale-val">${stat.badgeText}</span></span>`
           : '';
         el.className = `slot-card r-${card.rarity || 'N'}${isSealed ? ' sealed' : ''}`;
+        el.dataset.patCat = patCat;
         el.innerHTML = `
+          ${buildCardFoilLayersHtml(patCat)}
           ${badgeHtml}
           <div class="sc-art-wrap"><div class="sc-icon">${renderCardArtHtml(card, 'card')}</div></div>
           <div class="sc-title">${card.name}</div>

@@ -2197,7 +2197,7 @@ html.is-standalone {
   transition: opacity 0.24s ease, visibility 0.24s ease;
 }
 /* Long-press inspect card always sits ABOVE settlement modals, cut-ins, and toasts */
-.inspect-backdrop { z-index: 95; padding: 0; }
+.inspect-backdrop { z-index: 95; padding: 0; perspective: 960px; }
 .inspect-backdrop.show,
 .modal-backdrop.show {
   opacity: 1;
@@ -2253,16 +2253,47 @@ html.is-standalone {
   width: min(84.5cqw, 340px);
   height: min(68cqh, 540px);
   max-height: 84cqh;
-  background: linear-gradient(180deg, #2f261e 0%, #17130f 100%);
-  border: 2.5px solid var(--brass);
+  background: linear-gradient(180deg, #211b15 0%, #0e0b09 100%);
+  border: 2.5px solid #7c6445;
   border-radius: 22px;
-  padding: 22px 18px 16px;
+  padding: 22px 18px 18px;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.9), inset 0 0 36px rgba(212, 164, 84, 0.16);
+  position: relative;
+  overflow: hidden;
+  touch-action: none;
+  user-select: none;
+  will-change: transform;
+  cursor: grab;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.9), inset 0 1px 0 rgba(255, 226, 170, 0.14), inset 0 0 36px rgba(0, 0, 0, 0.38);
+  --mx: 50%;
+  --my: 50%;
+  --holo-x: 50%;
+  --holo-y: 50%;
+  --holo-angle: 126deg;
+  --holo-x-rev: 50%;
+  --holo-y-rev: 50%;
+  --holo-angle-rev: 38deg;
+  --glare-op: 0;
+}
+.inspect-card.is-tilting {
+  transition: box-shadow 0.12s ease;
+  cursor: grabbing;
+}
+.inspect-card.tilt-spring {
+  transition: transform 0.42s cubic-bezier(0.22, 1.25, 0.36, 1), box-shadow 0.35s ease;
+}
+.inspect-card > .inspect-badge,
+.inspect-card > .inspect-art,
+.inspect-card > .inspect-title,
+.inspect-card > .inspect-sub,
+.inspect-card > .inspect-desc,
+.inspect-card > .inspect-split-sections {
+  position: relative;
+  z-index: 5;
 }
 .inspect-card.no-art {
   justify-content: flex-start;
@@ -2692,12 +2723,15 @@ html.is-standalone {
   animation: scoreHurtShake 0.36s ease-out;
 }
 
-/* Shared card rarity borders & faces across slots / shop / backpack / settlement */
-.slot-card.r-N, .shop-card.r-N, .drag-ghost.r-N { border-color: #7e8999; }
-.slot-card.r-R, .shop-card.r-R, .drag-ghost.r-R { border-color: #4aa3e8; box-shadow: inset 0 0 10px rgba(74, 163, 232, 0.16); }
-.slot-card.r-SR, .shop-card.r-SR, .drag-ghost.r-SR { border-color: #b46ef2; box-shadow: inset 0 0 10px rgba(180, 110, 242, 0.22); }
-.slot-card.r-UR, .shop-card.r-UR, .drag-ghost.r-UR { border-color: #f5c84c; box-shadow: inset 0 0 12px rgba(245, 200, 76, 0.28); }
-.slot-card.r-LR, .shop-card.r-LR, .drag-ghost.r-LR { border-color: #f25f5c; box-shadow: inset 0 0 12px rgba(242, 95, 92, 0.3); }
+/* Unified Dark Antique Bronze Borders (FB-097: reserved colored frames for future card effects) */
+.slot-card.r-N, .shop-card.r-N, .drag-ghost.r-N,
+.slot-card.r-R, .shop-card.r-R, .drag-ghost.r-R,
+.slot-card.r-SR, .shop-card.r-SR, .drag-ghost.r-SR,
+.slot-card.r-UR, .shop-card.r-UR, .drag-ghost.r-UR,
+.slot-card.r-LR, .shop-card.r-LR, .drag-ghost.r-LR {
+  border-color: #6b563c;
+  box-shadow: inset 0 1px 0 rgba(255, 226, 170, 0.10), inset 0 -1px 0 rgba(0, 0, 0, 0.45);
+}
 
 .slot-card {
   position: relative;
@@ -3125,6 +3159,8 @@ html.is-standalone {
 .pack-svg-ico svg { width: 28px; height: 28px; display: block; }
 
 .refresh-vert-btn {
+  position: relative;
+  overflow: hidden;
   width: var(--card-w, 72px);
   height: var(--card-h, 80px);
   flex: 0 0 var(--card-h, 80px);
@@ -3139,7 +3175,43 @@ html.is-standalone {
   justify-content: center;
   padding: 6px;
   cursor: pointer;
+  touch-action: none;
+  user-select: none;
   transition: transform 0.12s ease, border-color 0.15s ease, background 0.15s ease;
+}
+/* FB-095: Circular SVG hold-confirm ring overlay */
+.reroll-ring-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(12, 10, 8, 0.62);
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: 6;
+}
+.reroll-ring-svg {
+  width: 34px;
+  height: 34px;
+  transform: rotate(-90deg);
+  display: block;
+}
+.refresh-vert-btn.compact-hz .reroll-ring-svg {
+  width: 24px;
+  height: 24px;
+}
+.reroll-ring-svg .rr-track {
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.18);
+  stroke-width: 3.4;
+}
+.reroll-ring-svg .rr-prog {
+  fill: none;
+  stroke: #ff7a92;
+  stroke-width: 3.4;
+  stroke-linecap: round;
+  filter: drop-shadow(0 0 4px rgba(255, 112, 138, 0.75));
 }
 .refresh-vert-btn:active { transform: scale(0.96); }
 .refresh-vert-btn.compact-hz {
@@ -3765,58 +3837,210 @@ html.is-standalone {
   animation: packCardFanIn 0.34s cubic-bezier(0.22, 1.28, 0.36, 1) both;
 }
 
-/* Full-size Inspect Card Action Buttons */
-.inspect-actions {
-  display: flex;
-  gap: 8px;
-  width: 100%;
-  margin-top: 6px;
-}
-.inspect-act-btn {
-  flex: 1;
-  border-radius: 10px;
-  padding: 9px 8px;
-  font-size: 13px;
-  font-weight: 800;
-  border: 1.5px solid #6b5638;
-  background: #2b231b;
-  color: #f3e8d2;
-  cursor: pointer;
-}
-.inspect-act-btn.primary {
-  background: linear-gradient(180deg, #c98f32, #8c5e18);
-  border-color: #ffd982;
-  color: #fffaf0;
-}
-.inspect-act-btn.secondary {
-  background: rgba(48, 108, 128, 0.85);
-  border-color: #67c9f0;
-  color: #e6f7ff;
-}
-.inspect-act-btn.warn {
-  background: rgba(118, 34, 48, 0.85);
-  border-color: #ff6b7d;
-  color: #ffe3e7;
-}
-.inspect-act-btn:disabled { opacity: 0.42; cursor: not-allowed; }
-
-/* FB-054: Embedded Settlement 3-Choose-1 Reward Cards */
-.settle-reward-box {
+/* ==================== FB-096: Two-Stage Large Settlement Card ==================== */
+.modal-card.settle-card {
+  width: min(84.5cqw, 340px);
+  min-height: min(66cqh, 500px);
+  max-height: 84cqh;
+  background: linear-gradient(180deg, #211b15 0%, #0e0b09 100%);
+  border: 2.5px solid #7c6445;
+  border-radius: 22px;
+  padding: 20px 18px 18px;
   display: flex;
   flex-direction: column;
+  justify-content: space-between;
+  gap: 14px;
+  position: relative;
+  overflow: hidden;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.92), inset 0 1px 0 rgba(255, 226, 170, 0.14);
+}
+.settle-hdr {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  min-height: 30px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid rgba(212, 164, 84, 0.28);
+}
+.settle-title {
+  font-size: 20px;
+  font-weight: 900;
+  color: #fff3d6;
+  letter-spacing: 0.4px;
+}
+.settle-skip-btn {
+  position: absolute;
+  right: -2px;
+  top: 50%;
+  transform: translateY(-56%);
+  width: 34px;
+  height: 34px;
+  padding: 6px;
+  background: transparent;
+  border: none;
+  color: #e6d5b8;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+.settle-skip-btn svg { width: 20px; height: 20px; display: block; }
+.settle-skip-btn.is-hidden { display: none; }
+
+.settle-rows {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 10px;
+}
+.settle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
   gap: 6px;
-  padding: 8px;
-  border-radius: 10px;
-  background: rgba(16, 13, 10, 0.65);
-  border: 1px solid rgba(212, 164, 84, 0.3);
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(212, 164, 84, 0.2);
+  opacity: 0;
+  transform: translateY(10px);
+  transition: opacity 0.24s ease, transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), background 0.26s ease, border-color 0.26s ease, box-shadow 0.26s ease;
+}
+.settle-row.is-shown {
+  opacity: 1;
+  transform: translateY(0);
+}
+.settle-row-score {
+  flex-direction: column;
+  align-items: center;
+  padding: 16px 14px;
+  gap: 4px;
+}
+.settle-row-score .settle-val {
+  font-size: 24px;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+}
+.settle-row-score .settle-slash {
+  font-size: 16px;
+  font-weight: 700;
+  color: #a99c88;
+}
+.settle-row-score.is-pass {
+  background: rgba(54, 168, 96, 0.22);
+  border-color: #56d882;
+  box-shadow: 0 0 18px rgba(86, 216, 130, 0.26);
+}
+.settle-row-score.is-pass .settle-val { color: #9effbe; }
+.settle-row-score.is-fail {
+  background: rgba(216, 60, 82, 0.22);
+  border-color: #ff6b7d;
+  box-shadow: 0 0 18px rgba(255, 107, 125, 0.26);
+}
+.settle-row-score.is-fail .settle-val { color: #ffb3be; }
+.settle-fail-reasons {
+  display: none;
+  font-size: 11px;
+  color: #ffb8c2;
+  text-align: center;
+  line-height: 1.45;
+  margin-top: 2px;
+}
+.settle-fail-reasons.is-shown { display: block; }
+.settle-lbl {
+  font-size: 13px;
+  font-weight: 800;
+  color: #cfc1a8;
+}
+.settle-val {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 15px;
+  font-weight: 900;
+  color: #fff3d6;
+  font-variant-numeric: tabular-nums;
+}
+.settle-val.is-gold { color: var(--gold); }
+.settle-val.is-stone { color: #ff8ea1; }
+.settle-footer {
+  min-height: 46px;
+  display: flex;
+  align-items: stretch;
+}
+.settle-footer .shop-act-btn {
+  min-height: 46px;
+  height: 46px;
+}
+.settle-footer .is-hidden { display: none !important; }
+
+/* Stage 2: Victory Gold Reward + Pack-Open Style 3-Choose-1 */
+@keyframes settleGoldPop {
+  0% { opacity: 0; transform: scale(0.84) translateY(8px); }
+  65% { opacity: 1; transform: scale(1.05) translateY(0); }
+  100% { opacity: 1; transform: scale(1) translateY(0); }
+}
+.settle-reward-gold {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 16px;
+  border-radius: 12px;
+  background: rgba(245, 200, 76, 0.14);
+  border: 1.5px solid rgba(245, 200, 76, 0.56);
+  box-shadow: 0 0 18px rgba(245, 200, 76, 0.22);
+  animation: settleGoldPop 0.34s cubic-bezier(0.22, 1.28, 0.36, 1) both;
+}
+.settle-reward-gold .lbl { font-size: 13px; font-weight: 800; color: #f6e2a8; }
+.settle-reward-gold .val {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 21px;
+  font-weight: 900;
+  color: var(--gold);
+  font-variant-numeric: tabular-nums;
+}
+.settle-reward-stage {
+  position: relative;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 12px 6px;
+  border-radius: 14px;
+  background: rgba(14, 11, 8, 0.62);
+  border: 1px solid rgba(212, 164, 84, 0.24);
+  overflow: hidden;
+}
+.settle-reward-flash {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 110px;
+  height: 110px;
+  border-radius: 50%;
+  pointer-events: none;
+  z-index: 1;
+  background: radial-gradient(circle, rgba(255, 232, 145, 0.92), rgba(245, 200, 76, 0) 70%);
+  animation: packRipFlash 0.42s ease-out forwards;
 }
 .settle-reward-hdr {
+  position: relative;
+  z-index: 2;
   font-size: 11px;
   font-weight: 800;
   color: #e5c678;
   text-align: center;
 }
 .settle-reward-row {
+  position: relative;
+  z-index: 2;
   display: flex;
   justify-content: center;
   gap: 10px;
@@ -3827,8 +4051,324 @@ html.is-standalone {
 }
 .settle-reward-card.is-selected {
   border-width: 2.5px;
-  border-color: #ffe57a;
-  box-shadow: 0 0 16px rgba(245, 200, 76, 0.78), inset 0 0 10px rgba(245, 200, 76, 0.32);
-  transform: translateY(-3px);
+  border-color: #ffe57a !important;
+  box-shadow: 0 0 18px rgba(245, 200, 76, 0.8), inset 0 0 10px rgba(245, 200, 76, 0.34) !important;
+  transform: translateY(-4px);
 }
 .confirm-card { z-index: 105; }
+
+/* ==================== FB-097: UNIFIED BRONZE FRAME, 4 FINALIZED LIVE PATTERNS & 5-TIER DUAL-DIRECTION HOLOFOIL ==================== */
+.phone-screen {
+  --foil-strength: 1;
+}
+.shop-card,
+.slot-card,
+.drag-ghost,
+.fly-card-fx {
+  background: linear-gradient(180deg, #1f1a15 0%, #0f0c09 100%);
+  --mx: 50%;
+  --my: 50%;
+  --holo-x: 50%;
+  --holo-y: 50%;
+  --holo-angle: 126deg;
+  --holo-x-rev: 50%;
+  --holo-y-rev: 50%;
+  --holo-angle-rev: 38deg;
+  --glare-op: 0;
+}
+/* Subtle dark bottom scrim for effortless title readability over all 5 rarities (above foil 0..3, below art/text 5) */
+.shop-card:not(.is-sold):not(.is-drag-origin)::after,
+.slot-card:not(.is-empty):not(.is-drag-origin)::after,
+.drag-ghost:not(.pack-ghost)::after,
+.fly-card-fx::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: 4;
+  background: linear-gradient(180deg, rgba(8, 6, 4, 0.08) 0%, rgba(8, 6, 4, 0.16) 56%, rgba(6, 5, 4, 0.74) 100%);
+}
+/* Foreground art/text strictly ABOVE all 4 substrate/foil layers (z-index 0..3) */
+.shop-card > .shop-ico,
+.shop-card > .shop-name,
+.slot-card > .sc-art-wrap,
+.slot-card > .sc-title,
+.drag-ghost > .shop-ico,
+.drag-ghost > .shop-name,
+.fly-card-fx > .shop-ico,
+.fly-card-fx > .shop-name {
+  position: relative;
+  z-index: 5;
+}
+.shop-card > .shop-name,
+.slot-card > .sc-title,
+.drag-ghost > .shop-name,
+.fly-card-fx > .shop-name {
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.95), 0 0 6px rgba(0, 0, 0, 0.75);
+}
+.sc-scale-badge { z-index: 6; }
+.seal-lock { z-index: 7; }
+
+.card-pattern,
+.card-foil,
+.card-pattern-foil,
+.card-glare {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border-radius: inherit;
+  overflow: hidden;
+}
+.card-pattern      { z-index: 0; mix-blend-mode: screen; opacity: 0.11; }
+.card-foil         { z-index: 1; isolation: isolate; mix-blend-mode: screen; }
+.card-pattern-foil { z-index: 2; isolation: isolate; mix-blend-mode: screen; }
+.card-glare        { z-index: 3; }
+
+.inspect-card.type-hazard > .card-pattern,
+.inspect-card.type-hazard > .card-foil,
+.inspect-card.type-hazard > .card-pattern-foil,
+.inspect-card.type-hazard > .card-glare {
+  display: none;
+}
+.foil-grad {
+  position: absolute;
+  inset: 0;
+  background-color: #000;
+  border-radius: inherit;
+  pointer-events: none;
+}
+.pat-svg,
+.pat-mask-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  pointer-events: none;
+}
+.pat-mask-svg { mix-blend-mode: multiply; }
+.pat-mask-svg.is-inv { filter: invert(1); }
+
+/* N: Matte dark parchment — zero sheen, zero pattern foil */
+.r-N > .card-foil,
+.r-N > .card-pattern-foil,
+.r-N > .card-glare { display: none; }
+
+/* R: Cool Silver */
+.r-R > .card-foil         { opacity: calc(0.24 * var(--foil-strength)); }
+.r-R > .card-pattern-foil { opacity: calc(0.54 * var(--foil-strength)); }
+.r-R > .card-foil > .foil-grad-rev {
+  background-image:
+    linear-gradient(
+      var(--holo-angle-rev),
+      transparent 22%,
+      rgba(148, 176, 210, 0.16) 40%,
+      rgba(208, 226, 248, 0.28) 50%,
+      rgba(140, 168, 204, 0.14) 60%,
+      transparent 78%
+    ),
+    repeating-linear-gradient(
+      35deg,
+      transparent 0px,
+      transparent 6px,
+      rgba(196, 218, 242, 0.04) 7px,
+      transparent 8px
+    );
+  background-size: 260% 260%, 100% 100%;
+  background-position: var(--holo-x-rev) var(--holo-y-rev), 0 0;
+}
+.r-R > .card-pattern-foil > .foil-grad-fwd {
+  background-image:
+    linear-gradient(
+      var(--holo-angle),
+      transparent 26%,
+      rgba(166, 196, 232, 0.42) 42%,
+      rgba(242, 248, 255, 0.78) 50%,
+      rgba(160, 190, 226, 0.40) 58%,
+      transparent 74%
+    ),
+    radial-gradient(circle at var(--mx) var(--my), rgba(235, 246, 255, 0.58), transparent 54%);
+  background-size: 260% 260%, 100% 100%;
+  background-position: var(--holo-x) var(--holo-y), 0 0;
+}
+.r-R > .card-glare {
+  background: radial-gradient(circle at var(--mx) var(--my), rgba(210, 232, 255, 0.20), transparent 62%);
+  opacity: var(--glare-op);
+  mix-blend-mode: screen;
+}
+
+/* SR: Deep Indigo / Royal Violet / Sapphire Blue (zero pink/rainbow) */
+.r-SR > .card-foil         { opacity: calc(0.32 * var(--foil-strength)); }
+.r-SR > .card-pattern-foil { opacity: calc(0.64 * var(--foil-strength)); }
+.r-SR > .card-foil > .foil-grad-rev {
+  background-image:
+    linear-gradient(
+      var(--holo-angle-rev),
+      transparent 16%,
+      rgba(46, 56, 178, 0.28) 32%,
+      rgba(96, 72, 210, 0.34) 48%,
+      rgba(78, 128, 224, 0.26) 64%,
+      transparent 82%
+    ),
+    repeating-linear-gradient(
+      40deg,
+      transparent 0px,
+      transparent 8px,
+      rgba(136, 154, 238, 0.055) 9px,
+      transparent 10px
+    );
+  background-size: 260% 260%, 100% 100%;
+  background-position: var(--holo-x-rev) var(--holo-y-rev), 0 0;
+}
+.r-SR > .card-pattern-foil > .foil-grad-fwd {
+  background-image:
+    linear-gradient(
+      var(--holo-angle),
+      rgba(56, 70, 210, 0.55) 14%,
+      rgba(128, 94, 246, 0.78) 36%,
+      rgba(196, 216, 255, 0.92) 50%,
+      rgba(86, 128, 248, 0.76) 64%,
+      rgba(74, 62, 204, 0.55) 86%
+    ),
+    radial-gradient(circle at var(--mx) var(--my), rgba(206, 222, 255, 0.72), transparent 52%);
+  background-size: 260% 260%, 100% 100%;
+  background-position: var(--holo-x) var(--holo-y), 0 0;
+}
+.r-SR > .card-glare {
+  background: radial-gradient(circle at var(--mx) var(--my), rgba(164, 192, 255, 0.24), rgba(88, 78, 220, 0.10) 40%, transparent 68%);
+  opacity: var(--glare-op);
+  mix-blend-mode: screen;
+}
+
+/* UR: Antique Liquid Gold */
+.r-UR > .card-foil         { opacity: calc(0.36 * var(--foil-strength)); }
+.r-UR > .card-pattern-foil { opacity: calc(0.72 * var(--foil-strength)); }
+.r-UR > .card-foil > .foil-grad-rev {
+  background-image:
+    linear-gradient(
+      var(--holo-angle-rev),
+      transparent 14%,
+      rgba(156, 96, 18, 0.28) 30%,
+      rgba(222, 168, 46, 0.34) 48%,
+      rgba(244, 218, 136, 0.38) 56%,
+      rgba(176, 112, 22, 0.24) 72%,
+      transparent 88%
+    ),
+    repeating-linear-gradient(
+      38deg,
+      transparent 0px,
+      transparent 5px,
+      rgba(240, 210, 124, 0.06) 6px,
+      transparent 7px
+    );
+  background-size: 280% 280%, 100% 100%;
+  background-position: var(--holo-x-rev) var(--holo-y-rev), 0 0;
+}
+.r-UR > .card-pattern-foil > .foil-grad-fwd {
+  background-image:
+    linear-gradient(
+      var(--holo-angle),
+      rgba(148, 88, 12, 0.58) 12%,
+      rgba(232, 174, 44, 0.82) 36%,
+      rgba(255, 244, 192, 0.96) 50%,
+      rgba(236, 178, 48, 0.80) 64%,
+      rgba(164, 98, 16, 0.58) 88%
+    ),
+    radial-gradient(circle at var(--mx) var(--my), rgba(255, 246, 196, 0.78), transparent 52%);
+  background-size: 280% 280%, 100% 100%;
+  background-position: var(--holo-x) var(--holo-y), 0 0;
+}
+.r-UR > .card-glare {
+  background: radial-gradient(circle at var(--mx) var(--my), rgba(255, 238, 168, 0.28), rgba(220, 164, 42, 0.11) 40%, transparent 70%);
+  opacity: var(--glare-op);
+  mix-blend-mode: screen;
+}
+
+/* LR: Prismatic Rainbow */
+.r-LR > .card-foil         { opacity: calc(0.38 * var(--foil-strength)); }
+.r-LR > .card-pattern-foil { opacity: calc(0.76 * var(--foil-strength)); }
+.r-LR > .card-foil > .foil-grad-rev {
+  background-image:
+    repeating-linear-gradient(
+      var(--holo-angle-rev),
+      rgba(64, 192, 244, 0.30) 0%,
+      rgba(148, 96, 240, 0.30) 8.33%,
+      rgba(232, 86, 192, 0.28) 16.67%,
+      rgba(236, 84, 124, 0.28) 25%,
+      rgba(236, 182, 66, 0.28) 33.33%,
+      rgba(76, 214, 146, 0.28) 41.67%,
+      rgba(64, 192, 244, 0.30) 50%
+    ),
+    repeating-linear-gradient(
+      -45deg,
+      rgba(255, 255, 255, 0.035) 0px,
+      rgba(255, 255, 255, 0.035) 1px,
+      transparent 2px,
+      transparent 6px
+    );
+  background-size: 340% 340%, 100% 100%;
+  background-position: var(--holo-x-rev) var(--holo-y-rev), 0 0;
+}
+.r-LR > .card-pattern-foil > .foil-grad-fwd {
+  background-image:
+    repeating-linear-gradient(
+      var(--holo-angle),
+      rgba(255, 86, 138, 0.80) 0%,
+      rgba(255, 198, 72, 0.84) 8.33%,
+      rgba(96, 242, 158, 0.82) 16.67%,
+      rgba(68, 214, 255, 0.86) 25%,
+      rgba(164, 112, 255, 0.84) 33.33%,
+      rgba(252, 98, 212, 0.82) 41.67%,
+      rgba(255, 86, 138, 0.80) 50%
+    ),
+    radial-gradient(circle at var(--mx) var(--my), rgba(255, 255, 255, 0.72), transparent 50%);
+  background-size: 340% 340%, 100% 100%;
+  background-position: var(--holo-x) var(--holo-y), 0 0;
+}
+.r-LR > .card-glare {
+  background:
+    radial-gradient(circle at var(--mx) var(--my), rgba(255, 255, 255, 0.30), rgba(128, 214, 248, 0.12) 36%, transparent 66%),
+    radial-gradient(circle at calc(100% - var(--mx)) calc(100% - var(--my)), rgba(240, 128, 208, 0.14), transparent 54%);
+  opacity: var(--glare-op);
+  mix-blend-mode: screen;
+}
+
+@keyframes idleFoilDrift {
+  0%, 100% { background-position: 15% 25%, 0 0; }
+  50%      { background-position: 85% 75%, 0 0; }
+}
+@keyframes idleFoilDriftRev {
+  0%, 100% { background-position: 85% 25%, 0 0; }
+  50%      { background-position: 15% 75%, 0 0; }
+}
+.shop-card.r-UR:not(.is-hover-tilting) > .card-pattern-foil > .foil-grad-fwd,
+.slot-card.r-UR:not(.is-hover-tilting) > .card-pattern-foil > .foil-grad-fwd {
+  animation: idleFoilDrift 5.2s ease-in-out infinite;
+}
+.shop-card.r-UR:not(.is-hover-tilting) > .card-foil > .foil-grad-rev,
+.slot-card.r-UR:not(.is-hover-tilting) > .card-foil > .foil-grad-rev {
+  animation: idleFoilDriftRev 5.2s ease-in-out infinite;
+}
+.shop-card.r-LR:not(.is-hover-tilting) > .card-pattern-foil > .foil-grad-fwd,
+.slot-card.r-LR:not(.is-hover-tilting) > .card-pattern-foil > .foil-grad-fwd {
+  animation: idleFoilDrift 4.0s ease-in-out infinite;
+}
+.shop-card.r-LR:not(.is-hover-tilting) > .card-foil > .foil-grad-rev,
+.slot-card.r-LR:not(.is-hover-tilting) > .card-foil > .foil-grad-rev {
+  animation: idleFoilDriftRev 4.0s ease-in-out infinite;
+}
+.inspect-card.r-R:not(.is-tilting):not(.is-hover-card) > .card-pattern-foil > .foil-grad-fwd  { animation: idleFoilDrift 6.5s ease-in-out infinite; }
+.inspect-card.r-R:not(.is-tilting):not(.is-hover-card) > .card-foil > .foil-grad-rev          { animation: idleFoilDriftRev 6.5s ease-in-out infinite; }
+.inspect-card.r-SR:not(.is-tilting):not(.is-hover-card) > .card-pattern-foil > .foil-grad-fwd { animation: idleFoilDrift 5.6s ease-in-out infinite; }
+.inspect-card.r-SR:not(.is-tilting):not(.is-hover-card) > .card-foil > .foil-grad-rev         { animation: idleFoilDriftRev 5.6s ease-in-out infinite; }
+.inspect-card.r-UR:not(.is-tilting):not(.is-hover-card) > .card-pattern-foil > .foil-grad-fwd { animation: idleFoilDrift 4.8s ease-in-out infinite; }
+.inspect-card.r-UR:not(.is-tilting):not(.is-hover-card) > .card-foil > .foil-grad-rev         { animation: idleFoilDriftRev 4.8s ease-in-out infinite; }
+.inspect-card.r-LR:not(.is-tilting):not(.is-hover-card) > .card-pattern-foil > .foil-grad-fwd { animation: idleFoilDrift 4.0s ease-in-out infinite; }
+.inspect-card.r-LR:not(.is-tilting):not(.is-hover-card) > .card-foil > .foil-grad-rev         { animation: idleFoilDriftRev 4.0s ease-in-out infinite; }
+
+.is-hover-tilting {
+  transition: box-shadow 0.14s ease, border-color 0.15s ease !important;
+  z-index: 6 !important;
+  box-shadow: 0 10px 22px rgba(0, 0, 0, 0.68), 0 0 14px rgba(212, 164, 84, 0.24) !important;
+}

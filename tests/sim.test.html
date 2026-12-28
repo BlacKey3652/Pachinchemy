@@ -62,6 +62,7 @@
     import { buildCardFaceHtml } from '../src/ui/shop-view.js';
     import { createNumberRoller } from '../src/ui/number-roller.js';
     import { PIN_VISUAL_SPEC, createBoardPainter } from '../src/render/board-painter.js';
+    import { getCardPatternCat, buildCardFoilLayersHtml, applyCard3DTilt, resetCard3DTilt } from '../src/ui/card-foil.js';
 
     const results = [];
     const resultsEl = document.getElementById('results');
@@ -741,7 +742,7 @@
 
     // Test 19: Wave-1 20-card catalog & APP_VERSION
     test('v0.1.5 / FB-051/052：20 張第一波卡牌載入、定價/回收價與四碼版本號', () => {
-      assert(TUNING.APP_VERSION === 'v0.1.5.6' && /^v0\.1\.5\.\d+$/.test(TUNING.APP_VERSION), `APP_VERSION 應為 v0.1.5.6，實得 ${TUNING.APP_VERSION}`);
+      assert(TUNING.APP_VERSION === 'v0.1.5.7' && /^v0\.1\.5\.\d+$/.test(TUNING.APP_VERSION), `APP_VERSION 應為 v0.1.5.7，實得 ${TUNING.APP_VERSION}`);
       assert(WAVE1_CARD_IDS.length === 20, `預期 20 張第一波卡牌，實得 ${WAVE1_CARD_IDS.length}`);
       assert(catalog.all.length === 20, `catalog.all 應載入 20 張，實得 ${catalog.all.length}`);
       assert(catalog.byKind.card.length === 9, `卡槽煉金卡應有 9 張，實得 ${catalog.byKind.card.length}`);
@@ -1129,7 +1130,7 @@
 
     // Test 31: v0.1.5.6 pin visual spec, painter auto-rebuild on gear/element change, proportional drawerSlideBurst (FB-084/085/086)
     test('v0.1.5.6 / FB-084～092：方案 C 貼釘刻弧／厚環齒輪參數、動態簽章重繪與棘輪比例補播', () => {
-      assert(TUNING.APP_VERSION === 'v0.1.5.6', `版本常數應為 v0.1.5.6，實得 ${TUNING.APP_VERSION}`);
+      assert(TUNING.APP_VERSION === 'v0.1.5.7', `版本常數應為 v0.1.5.7，實得 ${TUNING.APP_VERSION}`);
       assert(PIN_VISUAL_SPEC.arcR === 7.2 && PIN_VISUAL_SPEC.arcWidth === 1.3, 'arcR/arcWidth 應為 7.2/1.3');
       assert(PIN_VISUAL_SPEC.arcSpanDeg === 36 && PIN_VISUAL_SPEC.arcPitchDeg === 55, 'arcSpan/arcPitch 應為 36/55');
       assert(PIN_VISUAL_SPEC.gearRootR === 8.6 && PIN_VISUAL_SPEC.gearToothH === 1.5 && PIN_VISUAL_SPEC.gearHoleR === 3.0, 'gear 幾何應為 8.6/1.5/3.0');
@@ -1173,6 +1174,38 @@
       synth.drawerSlideBurst(1, { startP: 0.15, remaining: 0.85 });
       synth.drawerSlideBurst(-1, { startP: 0.92, remaining: 0.08 });
       return `ver=${TUNING.APP_VERSION}, spec=7.2/1.3/36/55+8.6/1.5/3.0, painter=OK, burst=OK`;
+    });
+
+    // Test 32: v0.1.5.7 FB-093..097 card patterns, 4-layer dual-direction holofoil, 3D tilt helpers & clean face
+    test('v0.1.5.7 / FB-093～097：4 品類動態印花映射、雙向閃卡 4 圖層與 3D 傾斜工具驗證', () => {
+      const counts = { mod: 0, array: 0, part: 0, potion: 0 };
+      for (const c of catalog.all) {
+        const cat = getCardPatternCat(c);
+        assert(cat in counts, `未知印花分類: ${cat}`);
+        counts[cat] += 1;
+      }
+      assert(
+        counts.mod === 5 && counts.array === 4 && counts.part === 6 && counts.potion === 5,
+        `印花分類數量應為 mod:5/array:4/part:6/potion:5，實得 ${JSON.stringify(counts)}`
+      );
+
+      for (const cat of ['mod', 'array', 'part', 'potion']) {
+        const html = buildCardFoilLayersHtml(cat);
+        assert(html.includes('card-pattern') && html.includes('card-foil') && html.includes('card-pattern-foil') && html.includes('card-glare'), `${cat} 缺少 4 層閃卡結構`);
+        assert(html.includes(`url(#pat-${cat})`), `${cat} 未參照 url(#pat-${cat})`);
+      }
+
+      const eaHtml = buildCardFaceHtml(catalog.createInstance('element_array', 'ea-foil'));
+      assert(eaHtml.includes('url(#pat-array)') && eaHtml.includes('sc-scale-badge'), 'buildCardFaceHtml 應含印花層與動態徽章');
+      assert(!eaHtml.includes('sc-cat-dot') && !eaHtml.includes('dur-tag'), '小卡仍不應含分類點或效期標籤');
+
+      const dummy = document.createElement('div');
+      applyCard3DTilt(dummy, 0.5, -0.5, 18, 960);
+      assert(dummy.style.transform.includes('perspective(960px)') && dummy.style.getPropertyValue('--holo-x') !== '', 'applyCard3DTilt 應更新 transform 與 --holo-x');
+      assert(dummy.style.getPropertyValue('--holo-x-rev') !== '', 'applyCard3DTilt 應更新反向 --holo-x-rev');
+      resetCard3DTilt(dummy);
+      assert(dummy.style.transform === '' && dummy.style.getPropertyValue('--glare-op') === '0', 'resetCard3DTilt 應清除傾斜與高光');
+      return `counts=5/4/6/5, foilLayers=4x4, face=OK, tilt3D=OK`;
     });
 
     // Render report
