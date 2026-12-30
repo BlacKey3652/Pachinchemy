@@ -240,12 +240,15 @@ export function createDockController({
     }
   }
 
-  function syncCardDynamicBadge(slotIndex, card, delta = 0) {
+  function syncCardDynamicBadge(slotIndex, card, delta = 0, ctx = null) {
     const cardEl = rowCards.children[slotIndex];
     if (!cardEl || !card) return;
-    const stat = getCardDynamicStat(card);
-    if (!stat) return;
+    const stat = getCardDynamicStat(card, ctx || { run });
     let badgeEl = cardEl.querySelector('.sc-scale-badge');
+    if (!stat) {
+      if (badgeEl) badgeEl.remove();
+      return;
+    }
     if (!badgeEl) {
       badgeEl = document.createElement('span');
       badgeEl.className = 'sc-scale-badge';
@@ -256,13 +259,15 @@ export function createDockController({
     if (valEl) valEl.textContent = stat.badgeText;
     else badgeEl.textContent = stat.badgeText;
 
-    // Identical pop + rising delta float as Row 2 base-value bar (FB-060)
-    const targetPop = valEl || badgeEl;
-    targetPop.classList.remove('wallet-pop');
-    void targetPop.offsetWidth;
-    targetPop.classList.add('wallet-pop');
-    if (delta > 0) {
-      triggerBadgeFloat(slotIndex, badgeEl, delta);
+    if (delta !== 0) {
+      // Identical pop + rising delta float as Row 2 base-value bar (FB-060)
+      const targetPop = valEl || badgeEl;
+      targetPop.classList.remove('wallet-pop');
+      void targetPop.offsetWidth;
+      targetPop.classList.add('wallet-pop');
+      if (delta > 0) {
+        triggerBadgeFloat(slotIndex, badgeEl, delta);
+      }
     }
   }
 
@@ -475,7 +480,7 @@ export function createDockController({
         el.className = `slot-card is-empty${isSealed ? ' sealed' : ''}`;
         el.innerHTML = isSealed ? `<div class="seal-lock">🔒</div>` : '';
       } else {
-        const stat = getCardDynamicStat(card);
+        const stat = getCardDynamicStat(card, { run });
         const patCat = getCardPatternCat(card);
         const badgeHtml = stat
           ? `<span class="sc-scale-badge"><span class="sc-scale-val">${stat.badgeText}</span></span>`
@@ -540,11 +545,16 @@ export function createDockController({
     // Row 2 Pill 1: active feed bullet icon & value
     const leadIcoEl = gaugePillLead?.querySelector('.gauge-inner > span:first-child');
     if (leadIcoEl) {
-      leadIcoEl.className = activeBulletKind === 'gold'
-        ? 'ico-gold sm'
-        : activeBulletKind === 'heavy_lead'
-          ? 'ico-heavy-lead'
-          : 'ico-lead';
+      const bulletIcoMap = {
+        gold: 'ico-gold sm',
+        heavy_lead: 'ico-heavy-lead',
+        flame_bullet: 'ico-flame',
+        ice_bullet: 'ico-ice',
+        flint_bullet: 'ico-flint',
+        steam_bullet: 'ico-steam',
+        forged_bullet: 'ico-forged'
+      };
+      leadIcoEl.className = bulletIcoMap[activeBulletKind] || 'ico-lead';
     }
     gaugeLead.textContent = activeBulletKind === 'gold'
       ? fmtBase(getShownBallBase('gold', params))

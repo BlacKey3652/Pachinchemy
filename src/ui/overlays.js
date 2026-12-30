@@ -531,7 +531,7 @@ export function createOverlays({
         const fanOffsets = [-24, 0, 24];
         rewardChoices.forEach((c, idx) => {
           const patCat = getCardPatternCat(c);
-          const stat = getCardDynamicStat(c);
+          const stat = getCardDynamicStat(c, { run });
           const badgeHtml = stat
             ? `<span class="sc-scale-badge"><span class="sc-scale-val">${stat.badgeText}</span></span>`
             : '';
@@ -556,7 +556,7 @@ export function createOverlays({
           bindLongPress(el, {
             delayMs: 400,
             onTrigger: () => {
-              const curStat = getCardDynamicStat(c);
+              const curStat = getCardDynamicStat(c, { run });
               const fallbackSub = c.isBullet ? '投料彈替換卡' : c.isFuse ? '防爆保險絲' : '卡槽煉金卡';
               openInfoInspect({
                 badge: `${c.rarity}・${c.catLabel || '煉金卡'}`,
@@ -876,7 +876,10 @@ export function createOverlays({
           <div class="dbg-lbl">指定種子重開</div>
           <div class="dbg-row">
             <input class="dbg-input" id="dbgSeedInput" type="text" placeholder="輸入數字或文字種子" value="${run.seed}" />
-            <button class="dbg-btn warn" id="btnRestartSeed" type="button">重開</button>
+          </div>
+          <div class="dbg-row">
+            <button class="dbg-btn active" id="btnRestartSeed" type="button">套用種子重開</button>
+            <button class="dbg-btn warn" id="btnRestartRandom" type="button">隨機新局</button>
           </div>
         </div>
 
@@ -994,6 +997,10 @@ export function createOverlays({
       const val = menuCard.querySelector('#dbgSeedInput').value.trim();
       closeMenu();
       onRestartRun?.(val || undefined);
+    });
+    menuCard.querySelector('#btnRestartRandom')?.addEventListener('click', () => {
+      closeMenu();
+      onRestartRun?.(undefined);
     });
 
     menuModal.classList.add('show');

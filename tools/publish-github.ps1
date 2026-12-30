@@ -63,10 +63,10 @@ try {
     }
   }
 
-  # 2. Scan local workspace (strictly excluding reference/, .git/, *.bak, *.log, OS junk)
+  # 2. Scan local workspace (strictly excluding reference/, art_source/, .git/, *.bak, *.log, OS junk)
   $localFiles = Get-ChildItem -Path $root -Recurse -File -Force | Where-Object {
     $rel = $_.FullName.Substring($root.Length).TrimStart('\')
-    $rel -notmatch '^(reference|\.git)(\\|$)' -and
+    $rel -notmatch '^(reference|art_source|\.git)(\\|$)' -and
     $rel -notmatch '\.bak$' -and
     $rel -notmatch '\.log$' -and
     $_.Name -ne '.DS_Store' -and
@@ -81,7 +81,7 @@ try {
 
   foreach ($f in $localFiles) {
     $relPath = $f.FullName.Substring($root.Length).TrimStart('\').Replace('\', '/')
-    if ($relPath.StartsWith('reference/') -or $relPath -eq 'reference') {
+    if ($relPath.StartsWith('reference/') -or $relPath -eq 'reference' -or $relPath.StartsWith('art_source/') -or $relPath -eq 'art_source') {
       throw "安全攔截：禁止上傳 $relPath"
     }
     $bytes = [System.IO.File]::ReadAllBytes($f.FullName)

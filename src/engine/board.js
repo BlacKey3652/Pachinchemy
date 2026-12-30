@@ -163,6 +163,7 @@ export function createBoard(config) {
     halfCount: groupCount * 2,
     edges,
     isSplit,
+    steamJets: Array(groupCount * 2).fill(false),
     compoundRange: null, // { startHalf, endHalf } inclusive or null
     dividerNormalTop,
     dividerLowTop,
@@ -332,6 +333,20 @@ export function createBoard(config) {
     setCompoundRange(range) {
       slots.compoundRange = range ? { startHalf: range.startHalf, endHalf: range.endHalf } : null;
       rebuildIndex();
+    },
+    setSteamJets(flags) {
+      if (!Array.isArray(flags)) return;
+      for (let i = 0; i < slots.halfCount; i++) {
+        slots.steamJets[i] = Boolean(flags[i]);
+      }
+    },
+    clearSteamJets() {
+      for (let i = 0; i < slots.halfCount; i++) {
+        slots.steamJets[i] = false;
+      }
+    },
+    exportSteamJets() {
+      return slots.steamJets.slice();
     },
     addPin(pin) {
       pins.push({

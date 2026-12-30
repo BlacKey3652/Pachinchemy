@@ -4182,3 +4182,86 @@ html.is-standalone {
   z-index: 6 !important;
   box-shadow: 0 10px 22px rgba(0, 0, 0, 0.68), 0 0 14px rgba(212, 164, 84, 0.24) !important;
 }
+
+/* v0.1.6.0 Alchemy bench 3-mode output preview glows (FB-112 / FB-113) */
+.alchemy-sock.preview-refine {
+  border-color: #f6c453 !important;
+  box-shadow: 0 0 14px rgba(246, 196, 83, 0.55), inset 0 0 10px rgba(246, 196, 83, 0.22);
+}
+.alchemy-sock.preview-recipe {
+  border-color: #58b4f0 !important;
+  box-shadow: 0 0 14px rgba(88, 180, 240, 0.55), inset 0 0 10px rgba(88, 180, 240, 0.22);
+}
+.alchemy-sock.preview-free {
+  border-color: #c084fc !important;
+  box-shadow: 0 0 14px rgba(192, 132, 252, 0.5), inset 0 0 10px rgba(192, 132, 252, 0.2);
+}
+.alchemy-preview-tag {
+  position: absolute;
+  bottom: 3px;
+  left: 2px;
+  right: 2px;
+  text-align: center;
+  font-size: 9px;
+  font-weight: 800;
+  color: #fff3d6;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.85);
+  pointer-events: none;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* v0.1.6.0 New bullet orb & mini-icon styles */
+.ico-flame, .ico-ice, .ico-flint, .ico-steam, .ico-forged {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+.ico-flame {
+  background: radial-gradient(circle at 35% 30%, #fff2b2, #ff7338 55%, #8c1a0a);
+  border: 1px solid #ffb875;
+}
+.ico-ice {
+  background: radial-gradient(circle at 35% 30%, #ffffff, #8ee6ff 55%, #1e78a8);
+  border: 1px solid #d4f7ff;
+}
+.ico-flint {
+  background: radial-gradient(circle at 35% 30%, #c2c9d4, #6b707a 58%, #2b2f36);
+  border: 1px solid #9aa0ab;
+}
+.ico-steam {
+  background: radial-gradient(circle at 35% 30%, #ffffff, #cde8f5 58%, #58788a);
+  border: 1px solid #e8f8ff;
+}
+.ico-forged {
+  background: radial-gradient(circle at 35% 30%, #ffe8b8, #b8864a 52%, #3b2412);
+  border: 1px solid #f2c177;
+}
+.card-art-orb.orb-flame {
+  background: radial-gradient(circle at 32% 28%, #fff2b2 0%, #ff7338 48%, #8c1a0a 100%);
+  border: 1.5px solid #ffb875;
+  box-shadow: 0 0 10px rgba(255, 115, 56, 0.65);
+}
+.card-art-orb.orb-ice {
+  background: radial-gradient(circle at 32% 28%, #ffffff 0%, #8ee6ff 50%, #1e78a8 100%);
+  border: 1.5px solid #d4f7ff;
+  box-shadow: 0 0 10px rgba(142, 230, 255, 0.65);
+}
+.card-art-orb.orb-flint {
+  background: radial-gradient(circle at 34% 28%, #c2c9d4 0%, #6b707a 56%, #2b2f36 100%);
+  border: 1.5px solid #9aa0ab;
+  box-shadow: 0 0 8px rgba(154, 160, 171, 0.48);
+}
+.card-art-orb.orb-steam {
+  background: radial-gradient(circle at 32% 28%, #ffffff 0%, #cde8f5 56%, #58788a 100%);
+  border: 1.5px solid #e8f8ff;
+  box-shadow: 0 0 10px rgba(205, 232, 245, 0.65);
+}
+.card-art-orb.orb-forged {
+  background: radial-gradient(circle at 32% 28%, #ffe8b8 0%, #b8864a 48%, #3b2412 100%);
+  border: 1.5px solid #f2c177;
+  box-shadow: 0 0 10px rgba(242, 193, 119, 0.58);
+}

@@ -1,6 +1,9 @@
 # 嚴禁上傳第三方參考原始碼與大型音檔
 reference/
 
+# 本地美術與動畫原始工程檔（.blend / .psd / .aep / 測試渲染稿，僅留本機不隨 GitHub Pages 上傳）
+art_source/
+
 # 編輯器自動備份檔
 data/cards.json.bak
 *.bak

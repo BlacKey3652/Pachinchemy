@@ -149,6 +149,16 @@ export function createEffects({
     burstFlash = 0.45;
   }
 
+  function addSteamJetPuff(x, y) {
+    ripples.push({ x, y: y - 4, r: 5, maxR: 34, color: '#d6f5ff', age: 0, duration: 0.3 });
+    ripples.push({ x, y: y - 10, r: 3, maxR: 22, color: '#ffffff', age: 0, duration: 0.24 });
+  }
+
+  function addIceSplitFx(x, y) {
+    ripples.push({ x, y, r: 4, maxR: 28, color: '#9ee8ff', age: 0, duration: 0.26 });
+    ripples.push({ x, y, r: 2, maxR: 16, color: '#ffffff', age: 0, duration: 0.2 });
+  }
+
   function addJackpotEffect(x, y, isHighJackpot = false) {
     const px = Math.max(24, Math.min(346, x ?? 184));
     const py = Math.min(502, y ?? 496);
@@ -897,6 +907,8 @@ export function createEffects({
     addFurnaceRipple,
     addElementPinBurst,
     addBurstEffect,
+    addSteamJetPuff,
+    addIceSplitFx,
     addJackpotEffect,
     addIndependentBonus,
     addBossDamageSequence,

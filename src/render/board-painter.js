@@ -360,6 +360,67 @@ export function createBoardPainter(canvas, board) {
     c.restore();
   }
 
+  function drawSteamJets(c, simTime) {
+    const jets = board.slots?.steamJets;
+    if (!Array.isArray(jets)) return;
+    const pTop = board.slots.pocketVisualTop;
+    const pBot = Math.min(board.slots.pocketVisualBottom, BOARD_VIEW.y + BOARD_VIEW.h - 2);
+    const pulse = 0.5 + 0.5 * Math.sin(simTime * 9);
+    for (let h = 0; h < jets.length; h++) {
+      if (!jets[h]) continue;
+      const hb = board.slots.halfBounds[h];
+      if (!hb) continue;
+      const cx = hb.cx;
+      const w = hb.right - hb.left;
+      c.save();
+      const grad = c.createLinearGradient(0, pTop, 0, pTop - 32);
+      grad.addColorStop(0, `rgba(198, 240, 255, ${(0.28 + pulse * 0.18).toFixed(2)})`);
+      grad.addColorStop(1, 'rgba(198, 240, 255, 0)');
+      c.fillStyle = grad;
+      c.fillRect(hb.left + 2, pTop - 32, w - 4, 32);
+
+      // Nozzle bar + upward chevrons
+      c.strokeStyle = '#9fe8ff';
+      c.lineWidth = 2.4;
+      c.beginPath();
+      c.moveTo(hb.left + 4, pTop + 3);
+      c.lineTo(hb.right - 4, pTop + 3);
+      c.stroke();
+
+      c.strokeStyle = `rgba(232, 250, 255, ${(0.65 + pulse * 0.3).toFixed(2)})`;
+      c.lineWidth = 1.6;
+      const yOff = pulse * 5;
+      for (let k = 0; k < 2; k++) {
+        const cy = pTop - 7 - k * 9 - yOff;
+        c.beginPath();
+        c.moveTo(cx - 6, cy + 4);
+        c.lineTo(cx, cy);
+        c.lineTo(cx + 6, cy + 4);
+        c.stroke();
+      }
+      c.restore();
+    }
+  }
+
+  function drawPartTargetSlots(c, partTargetSlots, simTime) {
+    if (!Array.isArray(partTargetSlots) || !partTargetSlots.length) return;
+    const pulse = 0.5 + 0.5 * Math.sin(simTime * 7.5);
+    const pTop = board.slots.dividerNormalTop;
+    const pBot = Math.min(board.slots.pocketVisualBottom, BOARD_VIEW.y + BOARD_VIEW.h - 2);
+    c.save();
+    for (const s of partTargetSlots) {
+      const w = s.x1 - s.x0;
+      c.fillStyle = `rgba(104, 232, 221, ${(0.14 + pulse * 0.14).toFixed(2)})`;
+      c.strokeStyle = `rgba(128, 245, 255, ${(0.7 + pulse * 0.3).toFixed(2)})`;
+      c.lineWidth = 2.4;
+      c.beginPath();
+      c.roundRect(s.x0 + 2, pTop + 2, w - 4, pBot - pTop - 4, 5);
+      c.fill();
+      c.stroke();
+    }
+    c.restore();
+  }
+
   function drawCompoundOverlay(c, stageState) {
     const cr = stageState?.compoundRange;
     if (!cr || stageState?.phase !== 'fever') return;
@@ -777,7 +838,13 @@ export function createBoardPainter(canvas, board) {
 
   function drawBall(c, b) {
     const { x, y, r, kind } = b;
-    const isHeavyLead = kind === 'lead' && b.meta?.bulletId === 'heavy_lead';
+    const bulletId = b.meta?.bulletId || null;
+    const isHeavyLead = kind === 'lead' && bulletId === 'heavy_lead';
+    const isFlame = kind === 'lead' && bulletId === 'flame_bullet';
+    const isIce = kind === 'lead' && bulletId === 'ice_bullet';
+    const isFlint = kind === 'lead' && bulletId === 'flint_bullet';
+    const isSteam = kind === 'lead' && bulletId === 'steam_bullet';
+    const isForged = kind === 'lead' && bulletId === 'forged_bullet';
     c.save();
     if (kind === 'gold') {
       const g = c.createRadialGradient(x - r * 0.35, y - r * 0.35, r * 0.12, x, y, r);
@@ -812,6 +879,78 @@ export function createBoardPainter(canvas, board) {
       g.addColorStop(1, '#0d0405');
       c.fillStyle = g;
       c.strokeStyle = '#ff8542';
+      c.lineWidth = 1.1;
+    } else if (isFlame) {
+      const g = c.createRadialGradient(x - r * 0.3, y - r * 0.3, r * 0.1, x, y, r);
+      g.addColorStop(0, '#fff2b2');
+      g.addColorStop(0.45, '#ff7338');
+      g.addColorStop(1, '#8c1a0a');
+      c.fillStyle = g;
+      c.strokeStyle = '#ffb875';
+      c.lineWidth = 1.0;
+    } else if (isIce) {
+      const stage = Number(b.meta?.iceStage || 0);
+      const drawR = stage >= 2 ? r * 0.72 : stage === 1 ? r * 0.86 : r;
+      const g = c.createRadialGradient(x - drawR * 0.3, y - drawR * 0.3, drawR * 0.1, x, y, drawR);
+      g.addColorStop(0, '#ffffff');
+      g.addColorStop(0.5, '#8ee6ff');
+      g.addColorStop(1, '#1e78a8');
+      c.fillStyle = g;
+      c.strokeStyle = '#d4f7ff';
+      c.lineWidth = 0.9;
+      c.beginPath();
+      c.arc(x, y, drawR, 0, Math.PI * 2);
+      c.fill();
+      c.stroke();
+      c.restore();
+      return;
+    } else if (isFlint) {
+      const fState = b.meta?.flintState || 'unlit';
+      const g = c.createRadialGradient(x - r * 0.3, y - r * 0.3, r * 0.1, x, y, r);
+      if (fState === 'lit') {
+        g.addColorStop(0, '#fff9c4');
+        g.addColorStop(0.45, '#ff9100');
+        g.addColorStop(1, '#a82208');
+        c.strokeStyle = '#ffe082';
+        c.shadowColor = '#ff7b00';
+        c.shadowBlur = 7;
+      } else if (fState === 'extinguished') {
+        g.addColorStop(0, '#969696');
+        g.addColorStop(0.6, '#484848');
+        g.addColorStop(1, '#1e1e1e');
+        c.strokeStyle = '#333333';
+      } else {
+        g.addColorStop(0, '#c2c9d4');
+        g.addColorStop(0.55, '#6b707a');
+        g.addColorStop(1, '#2b2f36');
+        c.strokeStyle = '#9aa0ab';
+      }
+      c.fillStyle = g;
+      c.lineWidth = 1.0;
+    } else if (isSteam) {
+      const g = c.createRadialGradient(x - r * 0.3, y - r * 0.3, r * 0.1, x, y, r);
+      g.addColorStop(0, '#ffffff');
+      g.addColorStop(0.55, '#cde8f5');
+      g.addColorStop(1, '#58788a');
+      c.fillStyle = g;
+      c.strokeStyle = '#e8f8ff';
+      c.lineWidth = 1.0;
+      if (b.jet?.activeNow) {
+        const ang = b.angle || 0;
+        c.strokeStyle = 'rgba(220, 248, 255, 0.78)';
+        c.lineWidth = 2.6;
+        c.beginPath();
+        c.moveTo(x - Math.cos(ang) * r, y - Math.sin(ang) * r);
+        c.lineTo(x - Math.cos(ang) * (r + 9), y - Math.sin(ang) * (r + 9));
+        c.stroke();
+      }
+    } else if (isForged) {
+      const g = c.createRadialGradient(x - r * 0.3, y - r * 0.3, r * 0.1, x, y, r);
+      g.addColorStop(0, '#ffe8b8');
+      g.addColorStop(0.45, '#b8864a');
+      g.addColorStop(1, '#3b2412');
+      c.fillStyle = g;
+      c.strokeStyle = '#f2c177';
       c.lineWidth = 1.1;
     } else if (isHeavyLead) {
       const g = c.createRadialGradient(x - r * 0.35, y - r * 0.35, r * 0.12, x, y, r);
@@ -901,13 +1040,15 @@ export function createBoardPainter(canvas, board) {
     // Resting feed ball slightly lowered to kiss top of push head (cy=496)
     if (isP0) {
       const ballKind = activeBulletKind === 'gold' ? 'gold' : 'lead';
-      const meta = activeBulletKind === 'heavy_lead' ? { bulletId: 'heavy_lead' } : {};
+      const meta = activeBulletKind && activeBulletKind !== 'lead' && activeBulletKind !== 'gold'
+        ? { bulletId: activeBulletKind }
+        : {};
       drawBall(c, { x: 370.5 + jitterX, y: 496 + svgDrop, r: board.ballRadius, kind: ballKind, meta });
     }
     c.restore();
   }
 
-  function render({ world, stageState, elementSnap, plunger, effects, isP0, partTargetPinIds = null }) {
+  function render({ world, stageState, elementSnap, plunger, effects, isP0, partTargetPinIds = null, partTargetSlots = null }) {
     if (!world) return;
     if (computePinSignature() !== cachedPinSig) rebuildStaticLayer();
 
@@ -943,7 +1084,9 @@ export function createBoardPainter(canvas, board) {
     drawValves(ctx, world.valves);
     drawCompoundOverlay(ctx, stageState);
     drawSlotsAndDividers(ctx, stageState);
+    drawSteamJets(ctx, world.time);
     drawPartTargetRings(ctx, partTargetPinIds, world.time);
+    drawPartTargetSlots(ctx, partTargetSlots, world.time);
 
     for (let i = 0; i < world.balls.length; i++) {
       drawBall(ctx, world.balls[i]);

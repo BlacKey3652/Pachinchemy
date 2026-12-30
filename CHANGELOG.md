@@ -4,6 +4,27 @@
 
 ---
 
+## [v0.1.6] — 2026-12-30
+
+### 卡牌庫擴充至 40 張、多階精煉／配方／自由鍊成台、復活表現分級、種子重開修復與資產雙根目錄同步（對應 `docs/feedback.md` `FB-110` ～ `FB-116`）
+- **資產雙根目錄與線上瘦身（`FB-111`）**：同步 `docs/assets_spec.md`、`assets/` 規範目錄、`.gitignore` 與 `tools/publish-github.ps1`（排除 `art_source/` 並清除遠端根目錄舊版 24 MB 測試圖檔，本地保留於 `art_source/patterns_test/`）。
+- **卡牌庫擴充（20 → 40 張）**：
+  - `data/cards.json` 整理定案：將 `valve_artisan_copy_27_copy_28` 更名為 `valve_artisan_t3` 並與 `valve_artisan`／`_t2` 鄰接排列；對齊 `gold_reserve`（`+0.02`）、`flint_bullet`（`3s / 3x`）、`valve_artisan` 1～3 階、`lucky_stone` 1～3 階、`compound_chamber` 1～3 階、`forged_bullet`（`impactScale: 1400`）、`steam_bullet`（`jetAccel: 1350`）與 `advanced_fuse.dynamicStat`；為全部 40 張實裝卡補齊統一精簡 `cardText` 並將狀態更新為 `implemented`（其餘 5 張 `draft`/`todo` 維持不實裝）。
+  - **27 張卡槽煉金卡**：新增 `紅石口袋 2/3 階`（最高上限 `null > 10 > 5 > 3`）、`閥門工匠 1/2/3 階`（僅 3 階永久開啟並覆蓋《閥門鏽死》）、`黃金儲蓄`（每 10 金幣 `+0.02` 動態倍率）、`高級保險絲`（`20%/40%/60%/80%/100%` 動態損壞率）、`冰彈`（撞釘／墊 `25%→10%` 碎裂、嚴格先加後乘減半、熔爐產 `3/2/1` 金彈）、`炎彈`（`×3`）、`打火石`（撞 4 次或互撞起火 3 秒 `×3`、熄火 `×0.5`、雙起火互碰重置倒數）、`蒸氣彈`（`×3`、首撞延遲 1 秒依自轉角噴射 2 秒）、`鍛造彈`（非墊強力撞擊遞增倍率無總上限，單次 `≤ 1.2`）、`幸運之石 1/2/3 階`（開局 `10/20/40%` 持有 3 顆賢者原石）、`黃金鍊成陣`（僅首次觸發分流當波展開 5 顆爐心彈、無爆爐口、高分十半槽）、`大化合槽 2/3 階`（寬度 `4/5` 半槽）。
+  - **8 張煉金零件**：新增底部槽位指定零件 `分流隔板`（永久分流 1 個五行大槽，納入快照）與 `蒸氣噴射`（本關臨時安裝於單一半槽，隨機偏角吹飛彈珠最多 3 次後入袋）。
+  - **5 張五行煉金藥水**：維持全數實裝。
+- **背包 4 大品類排序（`FB-110`）**：`sortBackpackCards()` 改依 `modify → array → part → potion` 四大分類排序（同類再依稀有度與卡名）。
+- **卡牌鍊成台三模式與預覽（`FB-112` / `FB-113`）**：實裝嚴格同階**卡片精煉**（`prevCardId`/`nextCardId`；`1+2` 與滿階回退自由鍊成）、雙向**配方鍊成**（`炎彈 + 冰彈 → 蒸氣彈`）與**自由鍊成**（平均稀有度、`25%` 升 1 階封頂 `UR`、排除 `tierWeightMult = 0`）；產出格顯示金／藍／紫三色發光預覽標籤。
+- **復活判定與表現分級（`FB-114`）**：
+  - 採 Model A：中波踩爆爐時保險絲／高級保險絲仍即時由左至右吸收，但僅發出 `fuseDamaged` toast 與卡槽紅閃／更新；整波落定後統一發出單一 `waveRevived` `major` 大動態。
+  - 非保險絲復活改為波尾嚴格由左至右判定；每張《死亡鍊成》獨立記錄 `savedRevives`（過關歸零，大於 0 才顯示動態徽章）。
+- **商店單一資料源（`FB-115`）**：`catalog.js` 匯出 `meta`（`packPrices`、`rarityTierWeights`、`singleCategoryWeights`、`recipes`、`refinementMap`），`shop.js` 優先讀取 `catalog.meta` 並過濾／乘算 `tierWeightMult`。
+- **指定種子重開修復（`FB-116`）**：`rng.js` `normalizeSeed()` 將純非負整數字串直接解析為 `Number(s) >>> 0`；選單拆分為「**套用種子重開**」與「**隨機新局**」兩鈕。
+- **視覺與圖示補齊**：新增 5 張新投料彈之檯面球體繪製、卡面球體 Orb 與狀態列／底欄迷你圖示；新增 `drawSteamJets()`、`drawPartTargetSlots()`、`addSteamJetPuff()`、`addIceSplitFx()`；`gold_reserve` 動態徽章與 `machineMult` 全場景即時同步。
+- **回歸測試**：更新 Tests 19/27/28/31/32/33 並新增 Tests 35–40，`tests/sim.test.html` **40 / 40 PASS**，0 console error。
+
+---
+
 ## [v0.1.5] — 2026-12-26
 
 ### 第一波 20 張煉金卡實裝、雙頁商店／背包、稀有度分級、禁忌賢者石環境與除錯選單強化（對應 `docs/feedback.md` `FB-051` ～ `FB-055`）

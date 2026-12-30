@@ -106,6 +106,10 @@ export class World {
         if (permanentOpen) {
           v.open = true;
           v.fold = 1;
+        } else {
+          v.open = false;
+          v.remaining = 0;
+          v.fold = 0;
         }
       }
       if (Number.isFinite(extraOpenSeconds)) {
@@ -359,8 +363,12 @@ export class World {
     const spread = opts.spreadRad ?? 0.22;
     const speed = Math.max(80, Math.hypot(parent.vx, parent.vy));
     const baseAngle = Math.atan2(parent.vy, parent.vx);
-    const childBase = parent.base * 0.5;
+    // Strict additive-before-multiplicative halving: merge flightAdd into baseRaw before halving.
+    const parentRaw = Number(parent.baseRaw ?? parent.base ?? 1);
+    const parentAdd = Number(parent.flightAdd ?? 0);
+    const childBaseRaw = (parentRaw + parentAdd) * 0.5;
     const childMass = clampMass(parent.mass * 0.5);
+    const childMeta = opts.meta ? { ...parent.meta, ...opts.meta, splitFrom: parent.id } : { ...parent.meta, splitFrom: parent.id };
 
     const makeChild = (sign) => {
       const a = baseAngle + sign * spread;
@@ -372,14 +380,16 @@ export class World {
         Math.sin(a) * speed,
         {
           phase: parent.phase,
-          base: childBase,
+          base: childBaseRaw,
+          baseRaw: childBaseRaw,
+          flightAdd: 0,
           tempMult: parent.tempMult,
           mass: childMass,
           hitCount: parent.hitCount,
           status: parent.status,
           splitGroup: groupId,
           splitImmuneUntil: immuneUntil,
-          meta: { ...parent.meta, splitFrom: parent.id }
+          meta: { ...childMeta }
         }
       );
     };
@@ -660,15 +670,34 @@ export class World {
       const oldX = b.x;
       const oldY = b.y;
 
-      // Optional delayed jet acceleration (reserved for steam_bullet etc.)
+      // Flint bullet burn countdown (lit -> extinguished)
+      if (b.meta?.flintState === 'lit') {
+        b.meta.flintTimer = Math.max(0, Number(b.meta.flintTimer || 0) - STEP);
+        if (b.meta.flintTimer <= 0) {
+          b.meta.flintState = 'extinguished';
+          b.tempMult = Number(b.meta.extinguishedMult ?? 0.5);
+        }
+      }
+
+      // Optional delayed jet acceleration (steam_bullet supports followSpin)
       let ax = 0;
       let ay = GRAVITY;
-      if (b.jet) {
+      if (b.jet && b.jet.active !== false) {
         b.jet.age += STEP;
-        if (b.jet.age >= b.jet.delay && b.jet.age <= b.jet.delay + b.jet.duration) {
-          ax += b.jet.ax;
-          ay += b.jet.ay;
+        const activeNow = b.jet.age >= b.jet.delay && b.jet.age <= b.jet.delay + b.jet.duration;
+        b.jet.activeNow = activeNow;
+        if (activeNow) {
+          if (b.jet.followSpin) {
+            const accel = Number(b.jet.accel ?? 1350);
+            ax += Math.cos(b.angle) * accel;
+            ay += Math.sin(b.angle) * accel;
+          } else {
+            ax += Number(b.jet.ax ?? 0);
+            ay += Number(b.jet.ay ?? 0);
+          }
         }
+      } else if (b.jet) {
+        b.jet.activeNow = false;
       }
 
       b.vx += ax * STEP;
@@ -806,6 +835,34 @@ export class World {
       const isRightHalf = b.x >= gb.cx;
       const halfIndex = group * 2 + (isRightHalf ? 1 : 0);
       const slotKey = slots.isSplit[group] ? `h-${halfIndex}` : `g-${group}`;
+
+      // Steam jet part: bounce upward with random non-zero angle before pocket scoring (max 3 bounces)
+      const maxJetBounces = this.steamJetMaxBounces ?? 3;
+      const jetSpeed = this.steamJetSpeed ?? 740;
+      if (slots.steamJets && slots.steamJets[halfIndex] && (b.meta?.steamJetBounces || 0) < maxJetBounces) {
+        if (b.valveRoute) this.releaseValveRoute(b);
+        b.meta = b.meta || {};
+        b.meta.steamJetBounces = (b.meta.steamJetBounces || 0) + 1;
+        const sign = this.rng.next() < 0.5 ? -1 : 1;
+        const offsetAngle = sign * this.rng.range(0.14, 0.42);
+        const speed = jetSpeed;
+        b.y = triggerY - 2;
+        b.vx = Math.sin(offsetAngle) * speed;
+        b.vy = -Math.cos(offsetAngle) * speed;
+        b.spin = sign * this.rng.range(4, 10);
+        this.events.push({
+          type: ENGINE_EVENTS.STEAM_JET,
+          ballId: b.id,
+          ball: b,
+          kind: b.kind,
+          halfIndex,
+          group,
+          bounceCount: b.meta.steamJetBounces,
+          x: b.x,
+          y: triggerY
+        });
+        continue;
+      }
 
       this.events.push({
         type: ENGINE_EVENTS.SCORE,

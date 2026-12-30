@@ -22,10 +22,10 @@ const POTION_WUXING_GROUP = Object.freeze({
   potion_fire: 4
 });
 
-export function buildCardFaceHtml(card) {
+export function buildCardFaceHtml(card, ctx = null) {
   if (!card) return '';
   const patCat = getCardPatternCat(card);
-  const stat = getCardDynamicStat(card);
+  const stat = getCardDynamicStat(card, ctx);
   const scaleTag = stat
     ? `<span class="sc-scale-badge"><span class="sc-scale-val">${stat.badgeText}</span></span>`
     : '';
@@ -99,7 +99,8 @@ export function createShopView({
   onUseFromAlchemy,
   onSellFromAlchemy,
   onConfirmAlchemy,
-  onOpenRecipeBook
+  onOpenRecipeBook,
+  getAlchemyPreview
 }) {
   const phoneScreen = document.getElementById('mainStage') || document.getElementById('phoneScreen');
   const buyShopPane = document.getElementById('buyShopPane');
@@ -525,7 +526,7 @@ export function createShopView({
         } else {
           dragGhost.className = `drag-ghost show r-${meta.card.rarity}`;
           dragGhost.dataset.patCat = getCardPatternCat(meta.card);
-          dragGhost.innerHTML = buildCardFaceHtml(meta.card);
+          dragGhost.innerHTML = buildCardFaceHtml(meta.card, { run });
           paintStaticSmallCards(dragGhost);
         }
         setGhostTransform(p.x + grabDx, p.y + grabDy, 0);
@@ -867,7 +868,7 @@ export function createShopView({
       const el = document.createElement('div');
       el.className = `shop-card r-${c.rarity}`;
       el.dataset.patCat = getCardPatternCat(c);
-      el.innerHTML = buildCardFaceHtml(c);
+      el.innerHTML = buildCardFaceHtml(c, { run });
       attachCardGesture(el, { source: 'buy_backpack', card: c, canDrag: true });
       buyBpGrid.appendChild(el);
     }
@@ -886,7 +887,7 @@ export function createShopView({
       el.className = `shop-card r-${c.rarity}`;
       el.dataset.patCat = getCardPatternCat(c);
       el.style.cursor = 'pointer';
-      el.innerHTML = buildCardFaceHtml(c);
+      el.innerHTML = buildCardFaceHtml(c, { run });
       attachCardGesture(el, { source: 'play_backpack', card: c, canDrag: false });
       playBpGrid.appendChild(el);
     }
@@ -904,7 +905,7 @@ export function createShopView({
         const cardEl = document.createElement('div');
         cardEl.className = `shop-card r-${c.rarity}`;
         cardEl.dataset.patCat = getCardPatternCat(c);
-        cardEl.innerHTML = buildCardFaceHtml(c);
+        cardEl.innerHTML = buildCardFaceHtml(c, { run });
         attachCardGesture(cardEl, { source: 'alchemy_input', alchIdx: idx, card: c, canDrag: true });
         sock.appendChild(cardEl);
       }
@@ -913,18 +914,27 @@ export function createShopView({
     if (alchemyOutputSlot) {
       alchemyOutputSlot.innerHTML = '';
       const outCard = run.alchemyOutput;
-      const readyPreview = !outCard && Boolean(inputs[0] && inputs[1]);
+      const preview = !outCard && inputs[0] && inputs[1] ? getAlchemyPreview?.() : null;
+      const readyPreview = Boolean(preview);
       alchemyOutputSlot.classList.toggle('has-card', Boolean(outCard));
       alchemyOutputSlot.classList.toggle('ready-preview', readyPreview);
+      alchemyOutputSlot.classList.toggle('preview-refine', preview?.mode === 'refine');
+      alchemyOutputSlot.classList.toggle('preview-recipe', preview?.mode === 'recipe');
+      alchemyOutputSlot.classList.toggle('preview-free', preview?.mode === 'free');
       if (outCard) {
         const cardEl = document.createElement('div');
         cardEl.className = `shop-card r-${outCard.rarity}`;
         cardEl.dataset.patCat = getCardPatternCat(outCard);
-        cardEl.innerHTML = buildCardFaceHtml(outCard);
+        cardEl.innerHTML = buildCardFaceHtml(outCard, { run });
         attachCardGesture(cardEl, { source: 'alchemy_output', card: outCard, canDrag: true });
         alchemyOutputSlot.appendChild(cardEl);
-      } else if (readyPreview) {
-        alchemyOutputSlot.innerHTML = `<span class="ui-svg-ico lg">${UI_SVGS.flask}</span>`;
+      } else if (preview) {
+        const badgeText = preview.mode === 'refine'
+          ? `精煉 ➜ ${preview.targetDef?.name || '升階'}`
+          : preview.mode === 'recipe'
+            ? `配方 ➜ ${preview.targetDef?.name || '成品'}`
+            : `自由・${preview.targetRarity || 'R'}`;
+        alchemyOutputSlot.innerHTML = `<span class="ui-svg-ico lg">${UI_SVGS.flask}</span><span class="alchemy-preview-tag">${badgeText}</span>`;
       } else {
         alchemyOutputSlot.innerHTML = `<span class="ui-svg-ico lg" style="opacity:0.4;">${UI_SVGS.flask}</span>`;
       }
@@ -976,7 +986,7 @@ export function createShopView({
         } else {
           cardEl.className = `shop-card r-${offer.card.rarity}`;
           cardEl.dataset.patCat = getCardPatternCat(offer.card);
-          cardEl.innerHTML = buildCardFaceHtml(offer.card);
+          cardEl.innerHTML = buildCardFaceHtml(offer.card, { run });
           attachCardGesture(cardEl, { source: 'shop_offer', offerIdx: idx, card: offer.card, canDrag: true });
         }
         const priceEl = document.createElement('span');
@@ -1050,7 +1060,7 @@ export function createShopView({
             const el = document.createElement('div');
             el.className = `shop-card r-${c.rarity}`;
             el.dataset.patCat = getCardPatternCat(c);
-            el.innerHTML = buildCardFaceHtml(c);
+            el.innerHTML = buildCardFaceHtml(c, { run });
             attachCardGesture(el, { source: 'pack_choice', choiceIdx: idx, card: c, canDrag: true });
             packOpenCards.appendChild(el);
           });
@@ -1131,7 +1141,7 @@ export function createShopView({
     const fx = document.createElement('div');
     fx.className = `fly-card-fx r-${card.rarity || 'N'}`;
     fx.dataset.patCat = getCardPatternCat(card);
-    fx.innerHTML = buildCardFaceHtml(card);
+    fx.innerHTML = buildCardFaceHtml(card, { run });
     phoneScreen.appendChild(fx);
     paintStaticSmallCards(fx);
 

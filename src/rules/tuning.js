@@ -3,7 +3,7 @@
  */
 export const TUNING = Object.freeze({
   // App version (4-digit: vX.Y.Z.N where .N increments per GitHub upload)
-  APP_VERSION: 'v0.1.5.9',
+  APP_VERSION: 'v0.1.6.0',
 
   // Run starting resources
   INITIAL_GOLD: 20,
@@ -35,6 +35,10 @@ export const TUNING = Object.freeze({
   GEAR_BASE_ADD: Object.freeze([0, 1, 2, 3]),
   GEAR_OMEGA: 8,
   GEAR_RADIUS_DELTA: 0.9,
+
+  // Steam jet part parameters (v0.1.6.0)
+  STEAM_JET_MAX_BOUNCES: 3,
+  STEAM_JET_SPEED: 740,
 
   // Compound chamber card parameters (Wave-1 confirmed)
   COMPOUND_CHAMBER_BASE_SCORE: 300,

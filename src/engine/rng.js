@@ -4,9 +4,13 @@
  */
 export function normalizeSeed(seed) {
   if (typeof seed === 'string') {
+    const trimmed = seed.trim();
+    if (/^\d+$/.test(trimmed)) {
+      return (Number(trimmed) >>> 0);
+    }
     let h = 2166136261 >>> 0;
-    for (let i = 0; i < seed.length; i++) {
-      h ^= seed.charCodeAt(i);
+    for (let i = 0; i < trimmed.length; i++) {
+      h ^= trimmed.charCodeAt(i);
       h = Math.imul(h, 16777619) >>> 0;
     }
     return h >>> 0;

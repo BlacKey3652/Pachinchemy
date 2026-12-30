@@ -9,5 +9,6 @@ export const ENGINE_EVENTS = Object.freeze({
   VALVE_OPEN: 'valveOpen',
   VALVE_CLOSE: 'valveClose',
   SPLIT: 'split',
+  STEAM_JET: 'steamJet',
   SCORE: 'score'
 });

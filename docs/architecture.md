@@ -44,7 +44,9 @@ Audio / Net    WebAudio、錢包、大廳                    可整個拔掉（�
 Pachinchemy/
   core_rules.md           規格（v15）
   data/cards.json         全品類卡牌／消耗品／定價／配方／標籤池單一資料源（Schema v3）
-  docs/                   設計文件（ui_layout.md v1.4、motion_and_feedback.md v1.0、architecture.md v0.3、feedback.md）
+  docs/                   設計文件（ui_layout.md v1.4、motion_and_feedback.md v1.0、assets_spec.md v1.0、architecture.md v0.3、feedback.md）
+  assets/                 Runtime 遊戲壓縮成品素材（cards / vfx / board / ui / audio；隨 GitHub Pages 發布）
+  art_source/             本地原始工程檔與測試稿（.blend / .psd / .aep / patterns_test；不上傳 GitHub Pages）
   reference/              原站，唯讀
   src/
     engine/               純模擬，不碰 DOM

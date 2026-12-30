@@ -9,14 +9,23 @@ import { TUNING } from '../rules/tuning.js';
 import { getModifierByKey, pickBossHazard, pickMidModifier } from '../rules/modifiers.js';
 
 export const BACKPACK_SORT_MODES = Object.freeze(['kind', 'rarity', 'acquired']);
+const BP_GROUP_ORDER = { modify: 0, array: 1, part: 2, potion: 3 };
 const BP_KIND_ORDER = { card: 0, part: 1, potion: 2 };
 const BP_RARITY_ORDER = { LR: 0, UR: 1, SR: 2, R: 3, N: 4 };
 
+function getCardSortGroupRank(c) {
+  if (!c) return 9;
+  if (c.catGroup && BP_GROUP_ORDER[c.catGroup] !== undefined) return BP_GROUP_ORDER[c.catGroup];
+  if (c.kind === 'part') return 2;
+  if (c.kind === 'potion') return 3;
+  return BP_KIND_ORDER[c.kind] ?? 9;
+}
+
 /**
- * Pure 3-mode backpack sorter (FB-062):
- * - 'kind' (default): card -> part -> potion, then rarity LR->N, then name
- * - 'rarity': rarity LR->N, then kind, then name
- * - 'acquired': newest acquiredSeq first (re-entering backpack refreshes acquiredSeq), then kind, then name
+ * Pure 3-mode backpack sorter (FB-062 / v0.1.6.0 4-category):
+ * - 'kind' (default): modify -> array -> part -> potion, then rarity LR->N, then name
+ * - 'rarity': rarity LR->N, then 4-category, then name
+ * - 'acquired': newest acquiredSeq first (re-entering backpack refreshes acquiredSeq), then 4-category, then name
  */
 export function sortBackpackCards(cards, mode = 'kind') {
   if (!Array.isArray(cards)) return [];
@@ -24,18 +33,18 @@ export function sortBackpackCards(cards, mode = 'kind') {
     if (mode === 'acquired') {
       const ad = (b.acquiredSeq || 0) - (a.acquiredSeq || 0);
       if (ad !== 0) return ad;
-      const kd = (BP_KIND_ORDER[a.kind] ?? 9) - (BP_KIND_ORDER[b.kind] ?? 9);
+      const kd = getCardSortGroupRank(a) - getCardSortGroupRank(b);
       if (kd !== 0) return kd;
       return (a.name || '').localeCompare(b.name || '', 'zh-Hant');
     }
     if (mode === 'rarity') {
       const rd = (BP_RARITY_ORDER[a.rarity] ?? 9) - (BP_RARITY_ORDER[b.rarity] ?? 9);
       if (rd !== 0) return rd;
-      const kd = (BP_KIND_ORDER[a.kind] ?? 9) - (BP_KIND_ORDER[b.kind] ?? 9);
+      const kd = getCardSortGroupRank(a) - getCardSortGroupRank(b);
       if (kd !== 0) return kd;
       return (a.name || '').localeCompare(b.name || '', 'zh-Hant');
     }
-    const kd = (BP_KIND_ORDER[a.kind] ?? 9) - (BP_KIND_ORDER[b.kind] ?? 9);
+    const kd = getCardSortGroupRank(a) - getCardSortGroupRank(b);
     if (kd !== 0) return kd;
     const rd = (BP_RARITY_ORDER[a.rarity] ?? 9) - (BP_RARITY_ORDER[b.rarity] ?? 9);
     if (rd !== 0) return rd;
@@ -86,6 +95,8 @@ export function createRun(options = {}) {
     redStoneCurrency: TUNING.INITIAL_RED_STONE_CURRENCY,
     rewindSpring: TUNING.INITIAL_REWIND_SPRING,
     slotPotionBonus: [0, 0, 0, 0, 0], // Earth(0), Metal(1), Water(2), Wood(3), Fire(4)
+    permanentSlotSplits: [false, false, false, false, false],
+    stageSteamJets: Array(10).fill(false),
     baseScoreBonus: { lead: 0, red_stone: 0, core: 0 },
     machineMultBonus: 0,
     equippedCards: createEmptySlots(cabinet.cardSlotCap ?? TUNING.CARD_SLOT_CAP),
@@ -136,8 +147,13 @@ export function createRun(options = {}) {
       for (let i = 0; i < this.equippedCards.length; i++) {
         if (i === sealedIdx) continue;
         const c = this.equippedCards[i];
-        if (c && c.id === 'element_array') {
-          sum += c.state?.multBonus || 0;
+        if (!c) continue;
+        if (c.id === 'element_array') {
+          sum += Number(c.state?.multBonus || 0);
+        } else if (c.id === 'gold_reserve') {
+          const step = Number(c.params?.goldStep || 10);
+          const per = Number(c.params?.multPerStep || 0.02);
+          sum += Math.floor(Math.max(0, this.gold) / step) * per;
         }
       }
       return Number(sum.toFixed(4));
@@ -157,12 +173,16 @@ export function createRun(options = {}) {
     getEffectiveStoneCap(stageDef = null, sealedIdx = this.sealedSlotIndex) {
       const st = stageDef ?? this.getCurrentStage();
       if (st?.modifier?.key === 'sage_gaze') return null;
+      let bestCap = TUNING.STAGE_RED_STONE_CAP;
       for (let i = 0; i < this.equippedCards.length; i++) {
         if (i === sealedIdx) continue;
         const c = this.equippedCards[i];
-        if (c && c.id === 'red_stone_pocket') return 5;
+        if (!c || !c.id.startsWith('red_stone_pocket')) continue;
+        const cap = c.params && 'stageStoneCap' in c.params ? c.params.stageStoneCap : 5;
+        if (cap === null || cap === undefined) return null; // unlimited wins immediately
+        if (bestCap !== null && cap > bestCap) bestCap = cap;
       }
-      return TUNING.STAGE_RED_STONE_CAP;
+      return bestCap;
     },
 
     stampBackpackCard(cardInst) {
@@ -366,10 +386,61 @@ export function createRun(options = {}) {
       return val;
     },
 
+    evaluateAlchemyPreview(catalog) {
+      const a = this.alchemyInputs[0];
+      const b = this.alchemyInputs[1];
+      if (!catalog || !a || !b) return null;
+      const refineMap = catalog.meta?.refinementMap || {};
+      // 1. Refinement: strict same-card same-tier with valid nextCardId
+      if (a.id === b.id && refineMap[a.id] && catalog.byId.has(refineMap[a.id])) {
+        const targetId = refineMap[a.id];
+        return { mode: 'refine', label: '卡片精煉', targetId, targetDef: catalog.byId.get(targetId) };
+      }
+      // 2. Specified recipe (order-insensitive)
+      const recipes = catalog.meta?.recipes || [];
+      for (const r of recipes) {
+        if (!Array.isArray(r.inputs) || r.inputs.length !== 2) continue;
+        const match = (r.inputs[0] === a.id && r.inputs[1] === b.id) || (r.inputs[0] === b.id && r.inputs[1] === a.id);
+        if (match && catalog.byId.has(r.output)) {
+          return { mode: 'recipe', label: '配方鍊成', targetId: r.output, targetDef: catalog.byId.get(r.output) };
+        }
+      }
+      // 3. Free alchemy
+      const order = TUNING.RARITY_ORDER;
+      const idxA = Math.max(0, order.indexOf(a.rarity));
+      const idxB = Math.max(0, order.indexOf(b.rarity));
+      const baseIdx = Math.min(3, Math.round((idxA + idxB) * 0.5)); // cap at UR (index 3)
+      return { mode: 'free', label: '自由鍊成', targetId: null, baseRarityIndex: baseIdx, targetRarity: order[baseIdx] };
+    },
+
     confirmAlchemy(catalog) {
       if (!catalog || !this.alchemyInputs[0] || !this.alchemyInputs[1] || this.alchemyOutput) return null;
-      // Prototype test pipeline: consume any 2 inputs and output 1 reinforced_gear into take-only output slot 3
-      const out = catalog.createInstance('reinforced_gear', this.nextCardUid());
+      const preview = this.evaluateAlchemyPreview(catalog);
+      if (!preview) return null;
+      let outId = preview.targetId;
+      if (preview.mode === 'free') {
+        const order = TUNING.RARITY_ORDER;
+        let rIdx = preview.baseRarityIndex ?? 0;
+        const alchRng = this.rng.fork(`alchemy-${this.uidCounter}-${this.alchemyInputs[0].id}-${this.alchemyInputs[1].id}`);
+        if (alchRng.next() < 0.25 && rIdx < 3) rIdx += 1; // 25% +1 rarity step capped at UR
+        const targetRarity = order[rIdx];
+        const eligible = (catalog.all || []).filter((d) => (d.tierWeightMult ?? 1) > 0 && !d.isTestCard);
+        let pool = eligible.filter((d) => d.rarity === targetRarity);
+        if (!pool.length) {
+          for (let i = rIdx - 1; i >= 0 && !pool.length; i--) {
+            pool = eligible.filter((d) => d.rarity === order[i]);
+          }
+        }
+        if (!pool.length) {
+          for (let i = rIdx + 1; i <= 3 && !pool.length; i++) {
+            pool = eligible.filter((d) => d.rarity === order[i]);
+          }
+        }
+        if (!pool.length) pool = eligible;
+        if (!pool.length) return null;
+        outId = pool[alchRng.int(pool.length)].id;
+      }
+      const out = catalog.createInstance(outId, this.nextCardUid());
       if (!out) return null;
       this.alchemyInputs = [null, null];
       this.alchemyOutput = out;
@@ -419,6 +490,7 @@ export function createRun(options = {}) {
       this.settlementRewards = null;
       this.macroMode = 'buy';
       this.sealedSlotIndex = -1;
+      this.stageSteamJets = Array(10).fill(false);
       return true;
     },
 
@@ -440,6 +512,8 @@ export function createRun(options = {}) {
         redStoneCurrency: this.redStoneCurrency,
         rewindSpring: this.rewindSpring,
         slotPotionBonus: this.slotPotionBonus.slice(),
+        permanentSlotSplits: this.permanentSlotSplits.slice(),
+        stageSteamJets: this.stageSteamJets.slice(),
         baseScoreBonus: { ...this.baseScoreBonus },
         machineMultBonus: this.machineMultBonus,
         equippedCards: this.equippedCards.map(serCard),
@@ -479,6 +553,12 @@ export function createRun(options = {}) {
       this.slotPotionBonus = Array.isArray(snap.slotPotionBonus) && snap.slotPotionBonus.length === 5
         ? snap.slotPotionBonus.slice()
         : [0, 0, 0, 0, 0];
+      this.permanentSlotSplits = Array.isArray(snap.permanentSlotSplits) && snap.permanentSlotSplits.length === 5
+        ? snap.permanentSlotSplits.map(Boolean)
+        : [false, false, false, false, false];
+      this.stageSteamJets = Array.isArray(snap.stageSteamJets) && snap.stageSteamJets.length === 10
+        ? snap.stageSteamJets.map(Boolean)
+        : Array(10).fill(false);
       this.baseScoreBonus = snap.baseScoreBonus
         ? { lead: snap.baseScoreBonus.lead || 0, red_stone: snap.baseScoreBonus.red_stone || 0, core: snap.baseScoreBonus.core || 0 }
         : { lead: 0, red_stone: 0, core: 0 };
@@ -524,6 +604,7 @@ export function createRun(options = {}) {
 
     advanceToNextShop() {
       this.returnAlchemyCardsToBackpack();
+      this.stageSteamJets = Array(10).fill(false);
       if (this.currentStageIndex < this.stages.length - 1) {
         this.currentStageIndex += 1;
         this.shopGenerationId += 1;
@@ -579,6 +660,8 @@ export function createRun(options = {}) {
       this.redStoneCurrency = TUNING.INITIAL_RED_STONE_CURRENCY;
       this.rewindSpring = TUNING.INITIAL_REWIND_SPRING;
       this.slotPotionBonus = [0, 0, 0, 0, 0];
+      this.permanentSlotSplits = [false, false, false, false, false];
+      this.stageSteamJets = Array(10).fill(false);
       this.baseScoreBonus = { lead: 0, red_stone: 0, core: 0 };
       this.machineMultBonus = 0;
       this.equippedCards = createEmptySlots(this.cardSlotCap);

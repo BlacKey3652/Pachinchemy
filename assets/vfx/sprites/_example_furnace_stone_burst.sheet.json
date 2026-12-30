@@ -1,0 +1,20 @@
+{
+  "$schemaComment": "Pachinchemy VFX Sprite Sheet 描述檔範本（實際正式檔請移除 _example_ 前綴並與同名 .webp 放於同資料夾）",
+  "id": "furnace_stone_burst",
+  "image": "./furnace_stone_burst.webp",
+  "frameWidth": 256,
+  "frameHeight": 256,
+  "cols": 4,
+  "rows": 4,
+  "frameCount": 14,
+  "fps": 30,
+  "loop": false,
+  "anchor": [0.5, 0.5],
+  "logicalSize": [140, 140],
+  "blendMode": "lighter",
+  "presentationTier": "board_fx",
+  "scaleToSpeed3x": true,
+  "triggerEvent": "furnaceEnter:red_stone",
+  "hitFrame": 4,
+  "notes": "均分 4x4 格（總圖 1024x1024，最後 2 格留空）；使用加色混合 (lighter) 疊於轉化熔爐上方，跟隨按住 3x 加速，按 Skip 立即清除。"
+}

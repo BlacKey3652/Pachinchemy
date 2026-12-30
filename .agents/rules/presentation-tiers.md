@@ -13,7 +13,7 @@ description: Pachinchemy 演出動態三層級規範（大動態 major / 小橫�
   - 進入鍊成狂熱（`P3`）
   - 高級鍊成狂熱覺醒（`high_fever`）
   - Boss 破甲／鎖血解除（`boss_break`）
-  - 第一波卡牌觸發（`v0.1.5.0`）：**保險絲燒毀復活**（`fuseBurned`，取代爆爐小橫幅）、**分流鍊成陣**全盤分流（`splitArrayTrigger`）、**大化合槽**生成（`compoundChamberTrigger`）、**死亡鍊成**獲得復活庫存（`deathAlchemyTrigger`）
+  - 卡牌與復活觸發：**波次結束復活揭曉**（統一於整波落定後播 1 次：`保險絲復活`、`死亡鍊成・復活`、未來機率復活卡等；保險絲於波次中途即時耗損改歸第三層級 `toast`）、**分流鍊成陣**全盤分流（`splitArrayTrigger`）、**大化合槽**生成（`compoundChamberTrigger`）、**死亡鍊成**獲得復活庫存（`deathAlchemyTrigger`）
 
 ## 2. 第二層級：小橫幅（`tier: 'small'`）
 - **行為**：精簡條狀橫幅，**僅跳顯示、不暫停背景物理模擬**，採佇列依序播放，不中斷物理推演節奏；預設時長 `1200ms`，並同樣支援**按住檯面 `3×` 加速**。
@@ -29,6 +29,7 @@ description: Pachinchemy 演出動態三層級規範（大動態 major / 小橫�
     - `賢者原石 +N`（`stoneProduced`）
     - `賢者之石 +1`（`currencyStoneGained`）
     - `以 X% 力道發射！`（`onFire`）
+    - `保險絲損耗／已燒毀`（波次中途踩爆爐口即時耗損保險絲，搭配卡槽彈跳／燒毀消失＋音效紅閃；復活原因統一延至波次結束以 `major` 大動態揭曉）
     - `沒有可用的逆時發條`（操作受阻提示）
   - **狀態條局部快閃（`triggerBossExtraFlash`）**：
     - 尾關催化 `+N 額外投入`（`#bsbExtraFlash`，獨立節點僅播一次）

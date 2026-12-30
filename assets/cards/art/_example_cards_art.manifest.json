@@ -1,0 +1,37 @@
+{
+  "$schemaComment": "Pachinchemy 卡面主圖漸進替換清單範本（未登錄或尚未匯出之 card.id 將自動回退現行程式球體／SVG／Emoji）",
+  "version": 1,
+  "basePath": "./assets/cards/art/",
+  "defaults": {
+    "format": "webp",
+    "sizePx": 512,
+    "safeAreaRatio": 0.8,
+    "fitMode": "contain"
+  },
+  "cards": {
+    "red_stone_pocket": {
+      "file": "red_stone_pocket.webp",
+      "kind": "card",
+      "scaleSmall": 1.0,
+      "scaleLarge": 1.0,
+      "offsetY": 0,
+      "notes": "512x512 透明底去背物件，小卡與大卡共用單一檔案。"
+    },
+    "forbidden_stone": {
+      "file": "forbidden_stone.webp",
+      "kind": "card",
+      "scaleSmall": 1.05,
+      "scaleLarge": 1.0,
+      "offsetY": 0,
+      "notes": "紫紅色系主體，邊緣保留細暗輪廓抗高階閃卡。"
+    },
+    "potion_fire": {
+      "file": "potion_fire.svg",
+      "kind": "potion",
+      "scaleSmall": 1.0,
+      "scaleLarge": 1.0,
+      "offsetY": 0,
+      "notes": "純向量圖示建議用 .svg（viewBox 0 0 64 64）。"
+    }
+  }
+}

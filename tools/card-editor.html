@@ -147,6 +147,129 @@
   .badge.todo { color: #ff9c9c; border-color: #6e3030; background: #2d1818; }
   .badge.flag { color: #7cd4ff; border-color: #29526b; background: #152633; }
   .badge.lr { color: #ff8c89; border-color: #822b29; background: #361515; font-weight: 700; }
+  .badge.tier { color: #ffe29a; border-color: #7d6124; background: #302612; font-weight: 700; }
+  .badge.text-tag { color: #8de6c5; border-color: #23594a; background: #132922; font-size: 10.5px; }
+  .badge.desc-tag { color: #a7b4cc; border-color: #364157; background: #1d2330; font-size: 10.5px; }
+
+  /* Evolution Chain Grouping & Reordering */
+  .chain-group {
+    grid-column: 1 / -1;
+    background: linear-gradient(180deg, rgba(212,163,76,.06), rgba(25,29,38,.55));
+    border: 1px dashed rgba(212,163,76,.42);
+    border-radius: 10px;
+    padding: 8px 10px 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    transition: border-color .14s, box-shadow .14s;
+  }
+  .chain-group-hdr {
+    display: flex; align-items: center; gap: 7px; flex-wrap: wrap;
+    font-size: 12px; color: #edd19a;
+  }
+  .chain-group-hdr .chain-title { font-weight: 700; }
+  .chain-row {
+    display: flex; flex-wrap: wrap; align-items: stretch; gap: 8px;
+  }
+  .chain-row .card-tile {
+    flex: 1 1 230px; max-width: 340px; min-width: 215px;
+  }
+  .chain-arrow {
+    display: flex; align-items: center; justify-content: center;
+    color: var(--brass); font-weight: 800; font-size: 16px; padding: 0 2px;
+    user-select: none;
+  }
+  .reorder-ctrls {
+    display: inline-flex; align-items: center; gap: 3px; margin-left: auto;
+  }
+  .drag-grip {
+    cursor: grab; color: var(--muted); font-size: 12px; padding: 1px 4px;
+    border-radius: 4px; user-select: none; letter-spacing: -1px;
+  }
+  .drag-grip:hover { color: var(--brass); background: rgba(255,255,255,.06); }
+  .move-btn {
+    background: #1b212d; border: 1px solid #303a4f; color: var(--muted);
+    width: 20px; height: 20px; border-radius: 4px; cursor: pointer;
+    font-size: 10px; line-height: 1; display: inline-flex; align-items: center; justify-content: center;
+    padding: 0;
+  }
+  .move-btn:hover:not(:disabled) { border-color: var(--brass); color: var(--brass); background: #262e40; }
+  .move-btn:disabled { opacity: .32; cursor: default; }
+  .tile-top-bar {
+    display: flex; align-items: center; gap: 6px; margin-bottom: -2px;
+  }
+  .draggable-unit.dragging { opacity: .45; }
+  .draggable-unit.drag-over-before { box-shadow: -3px 0 0 0 var(--brass), 0 -2px 0 0 rgba(212,163,76,.6); border-color: var(--brass) !important; }
+  .draggable-unit.drag-over-after { box-shadow: 3px 0 0 0 var(--brass), 0 2px 0 0 rgba(212,163,76,.6); border-color: var(--brass) !important; }
+  tr.draggable-unit.drag-over-before td { border-top: 2px solid var(--brass); }
+  tr.draggable-unit.drag-over-after td { border-bottom: 2px solid var(--brass); }
+  tr.chain-subrow td:first-child { padding-left: 22px; position: relative; }
+  tr.chain-subrow td:first-child::before {
+    content: "└"; position: absolute; left: 8px; top: 50%; transform: translateY(-50%);
+    color: var(--brass-dim); font-weight: 700;
+  }
+
+  /* Inspector Multi-tier Chain Box */
+  .chain-box {
+    background: var(--bg); border: 1px solid var(--border); border-radius: 7px;
+    padding: 9px 11px; display: flex; flex-direction: column; gap: 8px;
+  }
+  .chain-box.active { border-color: var(--brass-dim); background: #151923; }
+  .chain-trail {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 5px;
+    font-size: 12px; padding: 6px 8px; background: #1a202d; border-radius: 6px;
+    border: 1px solid #2b3447;
+  }
+  .chain-node {
+    padding: 2px 7px; border-radius: 5px; background: #232a3a; border: 1px solid #354059;
+    cursor: pointer; color: var(--text); transition: .12s;
+  }
+  .chain-node:hover { border-color: var(--brass); color: var(--brass); }
+  .chain-node.current { background: #362914; border-color: var(--brass); color: #ffe09a; font-weight: 700; }
+  .field-hint { font-size: 11px; color: #7f8ba3; font-weight: 400; }
+  .refine-recipe-card {
+    background: linear-gradient(180deg, rgba(88,180,240,.08), rgba(25,29,38,.9));
+    border: 1px solid rgba(88,180,240,.35); border-radius: 8px;
+    padding: 9px 12px; margin-bottom: 8px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+    font-size: 13px;
+  }
+  .refine-chip {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 4px 9px; border-radius: 6px; background: #19202e; border: 1px solid #334059;
+    cursor: pointer; transition: .12s;
+  }
+  .refine-chip:hover { border-color: var(--brass); background: #232b3e; }
+
+  /* Dynamic stat badge preview & editor box */
+  .dyn-stat-box {
+    background: var(--bg); border: 1px solid var(--border); border-radius: 7px;
+    padding: 9px 11px; display: flex; flex-direction: column; gap: 8px;
+  }
+  .dyn-stat-box.active { border-color: rgba(141,230,197,.45); background: #121b1a; }
+  .tile-dyn-badge {
+    margin-left: auto;
+    font-size: 10.5px; font-weight: 800; font-family: Consolas, monospace;
+    padding: 1px 6px; border-radius: 999px;
+    background: #17302a; border: 1px solid #3d8e77; color: #9ff0d3;
+    letter-spacing: .2px;
+  }
+  .tile-dyn-badge.pos-only {
+    border-style: dashed; background: #1c2432; border-color: #6b88b4; color: #b7cff5;
+  }
+  .dyn-preview-line {
+    font-size: 11.5px; color: #b9c5d8; background: #18202c;
+    border: 1px solid #2b3548; border-radius: 5px; padding: 5px 8px;
+  }
+  .dyn-preview-line strong { color: #9ff0d3; }
+  .auto-save-pill {
+    display: inline-flex; align-items: center; gap: 5px;
+    font-size: 12px; color: var(--muted); cursor: pointer; user-select: none;
+    padding: 3px 9px; border-radius: 999px; background: #1e2431; border: 1px solid var(--border);
+  }
+  .auto-save-pill input { margin: 0; }
+  .tier-sum-cell { font-size: 11px; color: var(--muted); white-space: nowrap; }
+  .stat-sub { font-size: 10.5px; color: var(--muted); margin-top: 2px; line-height: 1.3; }
+  .stat-sub.shifted { color: #f6c453; }
 
   table.data-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
   table.data-table th, table.data-table td {
@@ -315,13 +438,16 @@
   <div class="brand">⚗️ Pachinchemy 卡牌共編器</div>
   <div class="status-pill"><span class="dot" id="connDot"></span><span id="connText">偵測中...</span></div>
   <div class="status-pill" id="dirtyPill" style="display:none"><span class="dot warn"></span><span>未儲存變更</span></div>
+  <label class="auto-save-pill" id="autoSaveWrap" style="display:none" title="勾選後每次編輯停頓 0.7 秒自動寫回 data/cards.json">
+    <input type="checkbox" id="chkAutoSave"> 自動儲存
+  </label>
   <div class="spacer"></div>
   <button class="btn" id="btnOpenFile" style="display:none">📂 開啟 cards.json</button>
   <button class="btn" id="btnReload" title="重新讀取 data/cards.json 同步最新內容">↻ 重新載入</button>
   <button class="btn" id="btnExport">⬇ 匯出 JSON</button>
   <button class="btn" id="btnAddCard">＋ 新增煉金卡</button>
   <button class="btn" id="btnAddConsumable">＋ 新增消耗品</button>
-  <button class="btn primary" id="btnSave">💾 儲存 (Ctrl+S)</button>
+  <button class="btn primary" id="btnSave">💾 儲存 (Alt+S)</button>
 </header>
 
 <div class="ref-bar">
@@ -384,6 +510,7 @@
           <option value="isBullet">僅投料彈替換</option>
           <option value="isFuse">僅保險絲</option>
           <option value="isScaling">僅成長保值</option>
+          <option value="hasDynamicStat">僅有右上動態數值</option>
         </select>
         <select id="fCabinet"><option value="">全部機台</option></select>
         <select id="fCabMode" style="display:none">
@@ -439,11 +566,24 @@
     <!-- TAB: POOL ANALYZER -->
     <div class="tab-panel" id="tab-pool" style="display:none">
       <div class="toolbar">
-        <label style="font-size:12.5px">抽池品類：
-          <select id="poolKind">
-            <option value="card">卡槽煉金卡</option>
-            <option value="part">煉金零件</option>
-            <option value="potion">煉金藥水</option>
+        <label style="font-size:12.5px">場景：
+          <select id="poolScenario">
+            <option value="shop_single">商店單品混抽 (50/30/20)</option>
+            <option value="pack_card">煉金卡包</option>
+            <option value="pack_part">零件卡包</option>
+            <option value="pack_potion">藥水卡包</option>
+            <option value="settle_small">結算三選一（小關 Tier=Ante）</option>
+            <option value="settle_mid">結算三選一（中關 Tier=Ante+1）</option>
+            <option value="settle_boss">結算三選一（尾關 Boss：Tier 5 保底 SR+）</option>
+          </select>
+        </label>
+        <label style="font-size:12.5px">進度：
+          <select id="poolAnte">
+            <option value="1">Ante 1</option>
+            <option value="2">Ante 2</option>
+            <option value="3">Ante 3</option>
+            <option value="4">Ante 4</option>
+            <option value="5">Ante 5</option>
           </select>
         </label>
         <label style="font-size:12.5px">機台：<select id="poolCabinet"></select></label>
@@ -451,6 +591,12 @@
           <select id="poolDiscovery">
             <option value="undiscovered">未開圖鑑（鼓勵鍊成 ×0.1）</option>
             <option value="discovered">已開圖鑑（鼓勵鍊成 ×0.5）</option>
+          </select>
+        </label>
+        <label style="font-size:12.5px">卡池：
+          <select id="poolStatusScope">
+            <option value="all">全部卡牌</option>
+            <option value="implemented">僅已實裝</option>
           </select>
         </label>
         <label style="font-size:12.5px;display:flex;align-items:center;gap:4px">
@@ -503,7 +649,14 @@
     clearTimeout(toast._t);
     toast._t = setTimeout(() => el.classList.remove('show'), 2400);
   }
-  function setDirty(v) { dirty = v; $('dirtyPill').style.display = v ? 'flex' : 'none'; }
+  function setDirty(v) {
+    dirty = v;
+    $('dirtyPill').style.display = v ? 'flex' : 'none';
+    if (v && serverMode && $('chkAutoSave')?.checked) {
+      clearTimeout(setDirty._autoTimer);
+      setDirty._autoTimer = setTimeout(() => { if (dirty) saveData({ silent: false }); }, 700);
+    }
+  }
   function setConn(state, text) { $('connDot').className = 'dot ' + state; $('connText').textContent = text; }
 
   function initSplitter() {
@@ -537,7 +690,9 @@
         if (!res.ok) throw new Error('HTTP ' + res.status);
         data = await res.json();
         serverMode = true;
-        setConn('ok', '本機伺服器已連線（Ctrl+S 直接寫回）');
+        $('autoSaveWrap').style.display = 'inline-flex';
+        $('chkAutoSave').checked = localStorage.getItem('pachinchemy_editor_autosave') === '1';
+        setConn('ok', '本機伺服器已連線（Alt+S 直接寫回）');
         onDataLoaded();
         return;
       } catch (e) { console.warn(e); }
@@ -548,15 +703,448 @@
     $('cardsContainer').innerHTML = `<div class="empty-state">目前以本機檔案開啟。<br>建議雙擊 <code>tools/啟動卡牌編輯器.bat</code>，或點上方 <b>📂 開啟 cards.json</b>。</div>`;
   }
 
+  const DEFAULT_TIER_WEIGHTS = [
+    { tier: 1, label: 'Tier 1 (Ante 1)', weights: { N: 70, R: 25, SR: 5, UR: 0, LR: 0 } },
+    { tier: 2, label: 'Tier 2 (Ante 2)', weights: { N: 55, R: 32, SR: 11, UR: 2, LR: 0 } },
+    { tier: 3, label: 'Tier 3 (Ante 3)', weights: { N: 42, R: 35, SR: 17, UR: 5, LR: 1 } },
+    { tier: 4, label: 'Tier 4 (Ante 4)', weights: { N: 32, R: 34, SR: 23, UR: 9, LR: 2 } },
+    { tier: 5, label: 'Tier 5 (Ante 5+)', weights: { N: 24, R: 32, SR: 27, UR: 13, LR: 4 } }
+  ];
+
   function ensureSchema() {
     data.consumables = data.consumables || [];
     data.recipes = data.recipes || [];
     data.meta.rarityOrder = data.meta.rarityOrder || ['N', 'R', 'SR', 'UR', 'LR'];
     data.meta.priceTiers = data.meta.priceTiers || {
-      card:   { label: '卡槽煉金卡', prices: { N: 12, R: 20, SR: 32, UR: 48, LR: 80 } },
-      part:   { label: '煉金零件',   prices: { N: 10, R: 16, SR: 26, UR: 40, LR: 65 } },
-      potion: { label: '煉金藥水',   prices: { N: 8,  R: 14, SR: 22, UR: 34, LR: 55 } }
+      card:   { label: '卡槽煉金卡', prices: { N: 8, R: 13, SR: 21, UR: 34, LR: 55 } },
+      part:   { label: '煉金零件',   prices: { N: 5, R: 8,  SR: 13, UR: 20, LR: 32 } },
+      potion: { label: '煉金藥水',   prices: { N: 4, R: 7,  SR: 10, UR: 15, LR: 20 } }
     };
+    data.meta.packPrices = data.meta.packPrices || {
+      card:   { label: '煉金卡包', price: 12 },
+      part:   { label: '零件卡包', price: 7 },
+      potion: { label: '藥水卡包', price: 6 }
+    };
+    data.meta.singleCategoryWeights = data.meta.singleCategoryWeights || { card: 50, part: 30, potion: 20 };
+    if (!Array.isArray(data.meta.rarityTierWeights) || data.meta.rarityTierWeights.length !== 5) {
+      data.meta.rarityTierWeights = JSON.parse(JSON.stringify(DEFAULT_TIER_WEIGHTS));
+    }
+    const normalizeItem = (it) => {
+      if (typeof it.cardText !== 'string') it.cardText = '';
+      if (typeof it.description !== 'string') it.description = '';
+      if (typeof it.notes !== 'string') it.notes = '';
+      if (it.prevCardId === undefined) it.prevCardId = null;
+      if (it.nextCardId === undefined) it.nextCardId = null;
+      if (typeof it.hasMultiTier !== 'boolean') {
+        it.hasMultiTier = Boolean(it.prevCardId || it.nextCardId);
+      }
+      if (!it.dynamicStat || typeof it.dynamicStat !== 'object') {
+        it.dynamicStat = { enabled: false, label: '', visibility: 'positive', format: '' };
+      } else {
+        it.dynamicStat.enabled = Boolean(it.dynamicStat.enabled);
+        if (typeof it.dynamicStat.label !== 'string') it.dynamicStat.label = '';
+        if (it.dynamicStat.visibility !== 'always' && it.dynamicStat.visibility !== 'positive') {
+          it.dynamicStat.visibility = 'positive';
+        }
+        if (typeof it.dynamicStat.format !== 'string') it.dynamicStat.format = '';
+      }
+    };
+    for (const c of data.cards) normalizeItem(c);
+    for (const x of data.consumables) normalizeItem(x);
+    // Migrate legacy tier-2/3 cards whose cabinetWeights were all zeroed out:
+    // move them to tierWeightMult = 0 and restore root card's real cabinetWeights.
+    const cabIds = (data.meta.cabinets || []).map(cb => cb.id);
+    const migrateTierMult = (kind, arr) => {
+      for (const it of arr) {
+        if (typeof it.tierWeightMult === 'number' && Number.isFinite(it.tierWeightMult)) continue;
+        const allZero = Boolean(it.prevCardId) && cabIds.length > 0 && cabIds.every(cid => (it.cabinetWeights?.[cid] ?? 1) === 0);
+        if (allZero) {
+          it.tierWeightMult = 0;
+          const ch = getChainInfo(kind, it.id);
+          const root = ch.members[0];
+          if (root && root.id !== it.id && root.cabinetWeights) {
+            it.cabinetWeights = { ...root.cabinetWeights };
+          } else {
+            it.cabinetWeights = defaultWeights();
+          }
+        } else {
+          it.tierWeightMult = 1;
+        }
+      }
+    };
+    migrateTierMult('card', data.cards);
+    migrateTierMult('consumable', data.consumables);
+  }
+
+  // ==================== Evolution Chain & Reorder Helpers ====================
+  function getItemPool(kind) {
+    return kind === 'consumable' ? data.consumables : data.cards;
+  }
+  function findItemById(id) {
+    if (!id || !data) return null;
+    const c = data.cards.find(x => x.id === id);
+    if (c) return { kind: 'card', item: c };
+    const x = data.consumables.find(y => y.id === id);
+    if (x) return { kind: 'consumable', item: x };
+    return null;
+  }
+  function findItemInKind(kind, id) {
+    if (!id || !data) return null;
+    return getItemPool(kind).find(x => x.id === id) || null;
+  }
+  function getChainInfo(kind, id) {
+    const pool = getItemPool(kind);
+    const byId = new Map(pool.map(x => [x.id, x]));
+    const start = byId.get(id);
+    if (!start) return { members: [], index: 0, tier: 1, total: 1, isLinked: false };
+
+    // Walk backward to root with cycle guard
+    const backSeen = new Set([start.id]);
+    let root = start;
+    while (root.prevCardId && byId.has(root.prevCardId) && !backSeen.has(root.prevCardId)) {
+      root = byId.get(root.prevCardId);
+      backSeen.add(root.id);
+    }
+    // Walk forward from root
+    const members = [];
+    const fwdSeen = new Set();
+    let cur = root;
+    while (cur && !fwdSeen.has(cur.id)) {
+      members.push(cur);
+      fwdSeen.add(cur.id);
+      cur = (cur.nextCardId && byId.has(cur.nextCardId)) ? byId.get(cur.nextCardId) : null;
+    }
+    const idx = Math.max(0, members.findIndex(m => m.id === id));
+    return {
+      members,
+      index: idx,
+      tier: idx + 1,
+      total: members.length,
+      isLinked: members.length > 1
+    };
+  }
+  function wouldCreateCycle(kind, fromId, toId) {
+    if (!fromId || !toId) return false;
+    if (fromId === toId) return true;
+    const pool = getItemPool(kind);
+    const byId = new Map(pool.map(x => [x.id, x]));
+    const seen = new Set([fromId]);
+    let cur = byId.get(toId);
+    while (cur) {
+      if (seen.has(cur.id)) return true;
+      seen.add(cur.id);
+      cur = cur.nextCardId ? byId.get(cur.nextCardId) : null;
+    }
+    return false;
+  }
+  function placeDownstreamAfter(kind, anchorId, startId) {
+    const pool = getItemPool(kind);
+    const byId = new Map(pool.map(x => [x.id, x]));
+    // Collect startId and its forward chain
+    const moveIds = [];
+    const seen = new Set();
+    let cur = byId.get(startId);
+    while (cur && !seen.has(cur.id)) {
+      moveIds.push(cur.id);
+      seen.add(cur.id);
+      cur = cur.nextCardId ? byId.get(cur.nextCardId) : null;
+    }
+    if (!moveIds.length || seen.has(anchorId)) return;
+    const moved = moveIds.map(id => byId.get(id)).filter(Boolean);
+    const remaining = pool.filter(x => !seen.has(x.id));
+    const anchorIdx = remaining.findIndex(x => x.id === anchorId);
+    if (anchorIdx < 0) return;
+    remaining.splice(anchorIdx + 1, 0, ...moved);
+    pool.length = 0;
+    pool.push(...remaining);
+  }
+  function linkPrevCard(kind, item, newPrevId) {
+    const targetId = newPrevId || null;
+    if (targetId === item.prevCardId) return true;
+    if (targetId && wouldCreateCycle(kind, targetId, item.id)) {
+      toast('無法綁定：會形成循環階數鍊', true);
+      return false;
+    }
+    // Unlink old prev
+    if (item.prevCardId) {
+      const oldPrev = findItemInKind(kind, item.prevCardId);
+      if (oldPrev && oldPrev.nextCardId === item.id) oldPrev.nextCardId = null;
+    }
+    item.prevCardId = targetId;
+    if (targetId) {
+      const newPrev = findItemInKind(kind, targetId);
+      if (newPrev) {
+        if (newPrev.nextCardId && newPrev.nextCardId !== item.id) {
+          const prevOldNext = findItemInKind(kind, newPrev.nextCardId);
+          if (prevOldNext && prevOldNext.prevCardId === newPrev.id) prevOldNext.prevCardId = null;
+        }
+        newPrev.nextCardId = item.id;
+        newPrev.hasMultiTier = true;
+        item.hasMultiTier = true;
+        // Keep root/prev position intact; move this card right after newPrev
+        placeDownstreamAfter(kind, newPrev.id, item.id);
+      }
+    }
+    return true;
+  }
+  function linkNextCard(kind, item, newNextId) {
+    const targetId = newNextId || null;
+    if (targetId === item.nextCardId) return true;
+    if (targetId && wouldCreateCycle(kind, item.id, targetId)) {
+      toast('無法綁定：會形成循環階數鍊', true);
+      return false;
+    }
+    // Unlink old next
+    if (item.nextCardId) {
+      const oldNext = findItemInKind(kind, item.nextCardId);
+      if (oldNext && oldNext.prevCardId === item.id) oldNext.prevCardId = null;
+    }
+    item.nextCardId = targetId;
+    if (targetId) {
+      const newNext = findItemInKind(kind, targetId);
+      if (newNext) {
+        if (newNext.prevCardId && newNext.prevCardId !== item.id) {
+          const nextOldPrev = findItemInKind(kind, newNext.prevCardId);
+          if (nextOldPrev && nextOldPrev.nextCardId === newNext.id) nextOldPrev.nextCardId = null;
+        }
+        newNext.prevCardId = item.id;
+        newNext.hasMultiTier = true;
+        item.hasMultiTier = true;
+        // Keep current item position intact; move newNext right after item
+        placeDownstreamAfter(kind, item.id, newNext.id);
+      }
+    }
+    return true;
+  }
+  function unlinkAllTiers(kind, item) {
+    if (item.prevCardId) {
+      const p = findItemInKind(kind, item.prevCardId);
+      if (p && p.nextCardId === item.id) p.nextCardId = null;
+      item.prevCardId = null;
+    }
+    if (item.nextCardId) {
+      const n = findItemInKind(kind, item.nextCardId);
+      if (n && n.prevCardId === item.id) n.prevCardId = null;
+      item.nextCardId = null;
+    }
+  }
+  function renameTierReferences(kind, oldId, newId) {
+    for (const it of getItemPool(kind)) {
+      if (it.prevCardId === oldId) it.prevCardId = newId;
+      if (it.nextCardId === oldId) it.nextCardId = newId;
+    }
+  }
+  function getAutoRefinementRecipes() {
+    if (!data) return [];
+    const list = [];
+    const scan = (kind, arr) => {
+      const byId = new Map(arr.map(x => [x.id, x]));
+      for (const item of arr) {
+        if (!item.nextCardId) continue;
+        const next = byId.get(item.nextCardId);
+        if (!next) continue;
+        const ch = getChainInfo(kind, item.id);
+        list.push({
+          kind,
+          from: item,
+          to: next,
+          fromTier: ch.tier,
+          toTier: ch.tier + 1,
+          totalTiers: ch.total
+        });
+      }
+    };
+    scan('card', data.cards);
+    scan('consumable', data.consumables);
+    return list;
+  }
+  /**
+   * Groups items in a filtered list into display units (standalone items or multi-tier chain groups)
+   * ordered by earliest array index, with chain members strictly ordered Lv.1 -> Lv.2 -> Lv.3.
+   */
+  function buildDisplayUnits(kind, visibleItems, groupFn) {
+    const pool = getItemPool(kind);
+    const indexMap = new Map(pool.map((x, i) => [x.id, i]));
+    const visibleSet = new Set(visibleItems.map(x => x.id));
+    const visited = new Set();
+    const byGroup = new Map();
+
+    for (const it of visibleItems) {
+      if (visited.has(it.id)) continue;
+      const ch = getChainInfo(kind, it.id);
+      const visMembers = ch.members.filter(m => visibleSet.has(m.id));
+      for (const m of visMembers) visited.add(m.id);
+      const root = visMembers[0] || it;
+      const chainRoot = ch.members[0] || root;
+      const gKey = groupFn(chainRoot);
+      const rootOrder = indexMap.get(chainRoot.id) ?? Math.min(...visMembers.map(m => indexMap.get(m.id) ?? 99999));
+      const unit = {
+        key: visMembers.map(m => m.id).join('|'),
+        ids: visMembers.map(m => m.id),
+        members: visMembers,
+        isChain: ch.isLinked && visMembers.length > 1,
+        fullChainTotal: ch.total,
+        groupKey: gKey,
+        order: rootOrder
+      };
+      if (!byGroup.has(gKey)) byGroup.set(gKey, []);
+      byGroup.get(gKey).push(unit);
+    }
+    for (const units of byGroup.values()) {
+      units.sort((a, b) => a.order - b.order);
+    }
+    return byGroup;
+  }
+  /**
+   * Reorders `srcIds` (a single item or whole chain) before or after `dstIds` inside data.cards / data.consumables.
+   * Does NOT flag implemented cards as modified.
+   */
+  function reorderUnitsInPool(kind, srcIds, dstIds, placeAfter = false) {
+    const pool = getItemPool(kind);
+    const srcSet = new Set(srcIds);
+    const dstSet = new Set(dstIds);
+    if (srcIds.some(id => dstSet.has(id))) return false;
+
+    // Extract src items in their exact chain order
+    const byId = new Map(pool.map(x => [x.id, x]));
+    const extracted = srcIds.map(id => byId.get(id)).filter(Boolean);
+    if (!extracted.length) return false;
+
+    const remaining = pool.filter(x => !srcSet.has(x.id));
+    let insertIdx = -1;
+    if (placeAfter) {
+      for (let i = remaining.length - 1; i >= 0; i--) {
+        if (dstSet.has(remaining[i].id)) { insertIdx = i + 1; break; }
+      }
+    } else {
+      for (let i = 0; i < remaining.length; i++) {
+        if (dstSet.has(remaining[i].id)) { insertIdx = i; break; }
+      }
+    }
+    if (insertIdx < 0) return false;
+    remaining.splice(insertIdx, 0, ...extracted);
+    pool.length = 0;
+    pool.push(...remaining);
+    setDirty(true);
+    return true;
+  }
+  function bindUnitDragAndMove(container, kind, unitsByGroup, rerenderFn) {
+    const unitLookup = new Map();
+    for (const units of unitsByGroup.values()) {
+      units.forEach((u, idx) => unitLookup.set(u.key, { unit: u, idx, siblings: units }));
+    }
+
+    container.querySelectorAll('[data-move-unit]').forEach(btn => {
+      btn.onclick = e => {
+        e.stopPropagation();
+        const key = btn.dataset.moveUnit;
+        const dir = Number(btn.dataset.moveDir);
+        const info = unitLookup.get(key);
+        if (!info) return;
+        const target = info.siblings[info.idx + dir];
+        if (!target) return;
+        if (reorderUnitsInPool(kind, info.unit.ids, target.ids, dir > 0)) {
+          rerenderFn();
+        }
+      };
+    });
+
+    let dragKey = null;
+    const clearOver = () => {
+      container.querySelectorAll('.drag-over-before, .drag-over-after').forEach(el => {
+        el.classList.remove('drag-over-before', 'drag-over-after');
+      });
+    };
+
+    container.querySelectorAll('[data-unit-key]').forEach(el => {
+      const key = el.dataset.unitKey;
+      const gKey = el.dataset.unitGroup;
+      el.addEventListener('dragstart', e => {
+        dragKey = key;
+        el.classList.add('dragging');
+        e.dataTransfer.effectAllowed = 'move';
+        e.dataTransfer.setData('text/plain', key);
+      });
+      el.addEventListener('dragend', () => {
+        dragKey = null;
+        el.classList.remove('dragging');
+        clearOver();
+      });
+      el.addEventListener('dragover', e => {
+        if (!dragKey || dragKey === key) return;
+        const srcInfo = unitLookup.get(dragKey);
+        if (!srcInfo || srcInfo.unit.groupKey !== gKey) return;
+        e.preventDefault();
+        e.dataTransfer.dropEffect = 'move';
+        clearOver();
+        const rect = el.getBoundingClientRect();
+        const isAfter = el.tagName === 'TR'
+          ? (e.clientY - rect.top) > rect.height * 0.5
+          : (e.clientX - rect.left) > rect.width * 0.5;
+        el.classList.add(isAfter ? 'drag-over-after' : 'drag-over-before');
+      });
+      el.addEventListener('dragleave', () => {
+        el.classList.remove('drag-over-before', 'drag-over-after');
+      });
+      el.addEventListener('drop', e => {
+        e.preventDefault();
+        const srcKey = dragKey || e.dataTransfer.getData('text/plain');
+        const isAfter = el.classList.contains('drag-over-after');
+        clearOver();
+        if (!srcKey || srcKey === key) return;
+        const srcInfo = unitLookup.get(srcKey);
+        const dstInfo = unitLookup.get(key);
+        if (!srcInfo || !dstInfo || srcInfo.unit.groupKey !== dstInfo.unit.groupKey) return;
+        if (reorderUnitsInPool(kind, srcInfo.unit.ids, dstInfo.unit.ids, isAfter)) {
+          rerenderFn();
+          toast('已更新排列順序（記得 Ctrl+S 儲存）');
+        }
+      });
+    });
+  }
+  function createNextTierFrom(kind, sourceItem) {
+    if (!data || !sourceItem) return;
+    if (sourceItem.nextCardId) {
+      toast('此卡已綁定下一階卡牌', true);
+      return;
+    }
+    const ch = getChainInfo(kind, sourceItem.id);
+    const nextTierNum = ch.tier + 1;
+    let baseId = sourceItem.id.replace(/_t\d+$/, '');
+    let candidateId = `${baseId}_t${nextTierNum}`;
+    let seq = 2;
+    while (allAlchemyItems().some(x => x.id === candidateId)) {
+      candidateId = `${baseId}_t${nextTierNum}_${seq++}`;
+    }
+    const clone = JSON.parse(JSON.stringify(sourceItem));
+    const rarOrder = rarityKeys();
+    const curRarIdx = Math.max(0, rarOrder.indexOf(sourceItem.rarity || 'N'));
+    // Step up rarity by 1 (cap at UR; LR remains strictly opt-in)
+    const maxAutoIdx = Math.max(0, rarOrder.indexOf('UR'));
+    const nextRar = rarOrder[Math.min(maxAutoIdx, curRarIdx + 1)] || sourceItem.rarity || 'N';
+    clone.id = candidateId;
+    clone.name = sourceItem.name;
+    clone.rarity = nextRar;
+    clone.status = 'draft';
+    clone.cardText = '';
+    clone.hasMultiTier = true;
+    clone.prevCardId = sourceItem.id;
+    clone.nextCardId = null;
+    // Keep sourceItem's real cabinetWeights; use tierWeightMult = 0 (refined-only default) so tiles don't show all cabinets banned
+    clone.tierWeightMult = 0;
+
+    sourceItem.hasMultiTier = true;
+    sourceItem.nextCardId = clone.id;
+
+    const pool = getItemPool(kind);
+    const srcIdx = pool.findIndex(x => x.id === sourceItem.id);
+    pool.splice(srcIdx >= 0 ? srcIdx + 1 : pool.length, 0, clone);
+
+    selection = { kind, id: clone.id };
+    setDirty(true);
+    renderAll();
+    (kind === 'card' ? $('eName') : $('cName'))?.focus();
+    toast(`已建立並綁定第 ${nextTierNum} 階：[${nextRar}] ${clone.name}（${clone.id}）`);
   }
 
   const rarityKeys = () => data?.meta?.rarityOrder || ['N', 'R', 'SR', 'UR', 'LR'];
@@ -658,7 +1246,9 @@
       if (cat && c.category !== cat) return false;
       if (rarity && c.rarity !== rarity) return false;
       if (status && (c.status || 'draft') !== status) return false;
-      if (flag && !c[flag]) return false;
+      if (flag === 'hasDynamicStat') {
+        if (!c.dynamicStat?.enabled) return false;
+      } else if (flag && !c[flag]) return false;
       if (cab) {
         const w = c.cabinetWeights?.[cab] ?? 1;
         if (cabMode === 'enabled' && !(w > 0)) return false;
@@ -666,7 +1256,7 @@
         if (cabMode === 'disabled' && w !== 0) return false;
       }
       if (q) {
-        const hay = [c.id, c.name, c.description, c.refineNote, c.notes, ...(c.tags || [])].join(' ').toLowerCase();
+        const hay = [c.id, c.name, c.cardText, c.description, c.refineNote, c.notes, ...(c.tags || [])].join(' ').toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
@@ -675,9 +1265,10 @@
 
   function renderAll() {
     if (!data) return;
+    const autoRef = getAutoRefinementRecipes();
     $('countCards').textContent = data.cards.length;
     $('countConsumables').textContent = data.consumables.length;
-    $('countRecipes').textContent = data.recipes.length;
+    $('countRecipes').textContent = `${data.recipes.length}+${autoRef.length}`;
     $('countTags').textContent = data.meta.tagPool.reduce((s, g) => s + g.tags.length, 0);
     populateFilterOptions();
     renderCards();
@@ -689,22 +1280,68 @@
     renderPool();
   }
 
-  function cardTileHtml(c) {
+  function tilePreviewTextHtml(item) {
+    const hasCardText = Boolean(item.cardText && item.cardText.trim());
+    const txt = hasCardText ? item.cardText.trim() : (item.description || '（尚無文案）');
+    const tag = hasCardText
+      ? '<span class="badge text-tag">卡牌效果</span>'
+      : '<span class="badge desc-tag">效果描述</span>';
+    return { txt, tag };
+  }
+
+  function tileDynBadgeHtml(item) {
+    const ds = item.dynamicStat;
+    if (!ds || !ds.enabled) return '';
+    const fmt = (ds.format || '?').trim();
+    const isPos = ds.visibility !== 'always';
+    const title = `右上動態數值預覽｜大卡標籤：${ds.label || '（未填）'}｜${isPos ? '數值 > 0 才顯示' : '常駐顯示（含 0）'}`;
+    return `<span class="tile-dyn-badge ${isPos ? 'pos-only' : ''}" title="${esc(title)}">${esc(fmt)}</span>`;
+  }
+
+  function cardTileHtml(c, opts = {}) {
     const r = rarityInfo(c.rarity);
     const ci = catInfo(c.category);
     const price = tierPrice('card', c.rarity);
     const isSel = selection.kind === 'card' && selection.id === c.id;
     const disabledCabs = data.meta.cabinets.filter(cb => (c.cabinetWeights?.[cb.id] ?? 1) === 0).map(cb => cb.name);
+    const tierMult = typeof c.tierWeightMult === 'number' ? c.tierWeightMult : 1;
+    const tierMultBadge = tierMult === 0
+      ? '<span class="badge flag">精煉限定</span>'
+      : (tierMult !== 1 ? `<span class="badge tier">階倍×${tierMult}</span>` : '');
+    const ch = getChainInfo('card', c.id);
+    const preview = tilePreviewTextHtml(c);
+    const dynBadge = tileDynBadgeHtml(c);
+    const standaloneDrag = opts.standaloneUnit
+      ? `draggable="true" data-unit-key="${esc(opts.standaloneUnit.key)}" data-unit-group="${esc(opts.standaloneUnit.groupKey)}"`
+      : '';
+    const moveBar = opts.standaloneUnit
+      ? `<div class="tile-top-bar">
+           <span class="drag-grip" title="拖曳調整同分類順序">⋮⋮</span>
+           ${preview.tag}
+           ${dynBadge}
+           <div class="reorder-ctrls"${dynBadge ? ' style="margin-left:0"' : ''}>
+             <button type="button" class="move-btn" title="往前移" data-move-unit="${esc(opts.standaloneUnit.key)}" data-move-dir="-1" ${opts.isFirst ? 'disabled' : ''}>◀</button>
+             <button type="button" class="move-btn" title="往後移" data-move-unit="${esc(opts.standaloneUnit.key)}" data-move-dir="1" ${opts.isLast ? 'disabled' : ''}>▶</button>
+           </div>
+         </div>`
+      : `<div class="tile-top-bar">
+           ${ch.isLinked ? `<span class="badge tier">${ch.tier}階</span>` : ''}
+           ${preview.tag}
+           ${dynBadge}
+         </div>`;
     return `
-      <div class="card-tile rarity-${esc(c.rarity)} ${isSel ? 'selected' : ''}" data-card-id="${esc(c.id)}">
+      <div class="card-tile rarity-${esc(c.rarity)} ${isSel ? 'selected' : ''} ${opts.standaloneUnit ? 'draggable-unit' : ''}" data-card-id="${esc(c.id)}" ${standaloneDrag}>
+        ${moveBar}
         <div class="tile-head">
           <span class="tile-name">${esc(c.name)}</span>
           <span class="badge gold">${price} 金</span>
         </div>
         <div class="tile-id"><span style="color:${r.color};font-weight:700">${esc(c.rarity)}</span> · ${esc(c.id)} · ${esc(ci.label)}</div>
-        <div class="tile-desc">${esc(c.description || '（尚無敘述）')}</div>
+        <div class="tile-desc">${esc(preview.txt)}</div>
         <div class="badges">
           <span class="badge ${statusCls(c.status)}">${statusLabel(c.status)}</span>
+          ${(!opts.inChain && ch.isLinked) ? `<span class="badge tier">${ch.tier}/${ch.total}階</span>` : ''}
+          ${tierMultBadge}
           ${c.rarity === 'LR' ? '<span class="badge lr">嚴苛解鎖</span>' : ''}
           ${c.alchemyEncouraged ? '<span class="badge alc">鼓勵鍊成</span>' : ''}
           ${c.isBullet ? '<span class="badge flag">投料彈</span>' : ''}
@@ -723,40 +1360,138 @@
       wrap.innerHTML = '<div class="empty-state">沒有符合篩選條件的卡槽煉金卡。</div>';
       return;
     }
+    const unitsByCat = buildDisplayUnits('card', list, c => c.category);
     if (viewMode === 'grid') {
       let html = '';
       for (const cat of data.meta.categories) {
-        const items = list.filter(c => c.category === cat.id);
-        if (!items.length) continue;
-        html += `<div class="group-header"><span>${esc(cat.groupLabel)} — ${esc(cat.label)}</span><span style="font-weight:400;color:var(--muted)">${items.length} 張</span></div>`;
-        html += `<div class="card-grid">${items.map(cardTileHtml).join('')}</div>`;
+        const units = unitsByCat.get(cat.id) || [];
+        if (!units.length) continue;
+        const count = units.reduce((s, u) => s + u.members.length, 0);
+        html += `<div class="group-header"><span>${esc(cat.groupLabel)} — ${esc(cat.label)}</span><span style="font-weight:400;color:var(--muted)">${count} 張 · 可拖曳或點 ◀/▶ 排序</span></div>`;
+        html += `<div class="card-grid">${units.map((u, idx) => {
+          const isFirst = idx === 0;
+          const isLast = idx === units.length - 1;
+          if (!u.isChain) {
+            return cardTileHtml(u.members[0], { standaloneUnit: u, isFirst, isLast });
+          }
+          const chainNames = u.members.map(m => esc(m.name)).join(' ➜ ');
+          return `
+            <div class="chain-group draggable-unit" draggable="true" data-unit-key="${esc(u.key)}" data-unit-group="${esc(u.groupKey)}">
+              <div class="chain-group-hdr">
+                <span class="drag-grip" title="拖曳整組調整順序">⋮⋮</span>
+                <span class="badge tier">進階組 · ${u.fullChainTotal}階</span>
+                <span class="chain-title">${chainNames}</span>
+                <div class="reorder-ctrls">
+                  <button type="button" class="move-btn" title="整組往前移" data-move-unit="${esc(u.key)}" data-move-dir="-1" ${isFirst ? 'disabled' : ''}>▲</button>
+                  <button type="button" class="move-btn" title="整組往後移" data-move-unit="${esc(u.key)}" data-move-dir="1" ${isLast ? 'disabled' : ''}>▼</button>
+                </div>
+              </div>
+              <div class="chain-row">
+                ${u.members.map((m, mi) => (mi > 0 ? '<div class="chain-arrow">➜</div>' : '') + cardTileHtml(m, { inChain: true })).join('')}
+              </div>
+            </div>`;
+        }).join('')}</div>`;
       }
       wrap.innerHTML = html;
     } else {
+      const orderedRows = [];
+      for (const cat of data.meta.categories) {
+        const units = unitsByCat.get(cat.id) || [];
+        units.forEach((u, idx) => {
+          orderedRows.push({ unit: u, isFirst: idx === 0, isLast: idx === units.length - 1 });
+        });
+      }
       wrap.innerHTML = `
       <table class="data-table">
-        <thead><tr><th>名稱 / ID</th><th>分類</th><th>稀有度</th><th>固定售價</th><th>標籤</th><th>敘述</th><th>狀態</th></tr></thead>
+        <thead><tr><th style="width:66px">順序</th><th>名稱 / ID</th><th>分類</th><th>稀有度</th><th>固定售價</th><th>標籤</th><th>卡牌效果 / 效果描述</th><th>狀態</th></tr></thead>
         <tbody>
-          ${list.map(c => {
+          ${orderedRows.map(({ unit, isFirst, isLast }) => unit.members.map((c, mi) => {
             const r = rarityInfo(c.rarity);
             const ci = catInfo(c.category);
+            const ch = getChainInfo('card', c.id);
+            const preview = tilePreviewTextHtml(c);
             const isSel = selection.kind === 'card' && selection.id === c.id;
-            return `<tr class="${isSel ? 'selected' : ''}" data-card-id="${esc(c.id)}" style="cursor:pointer">
-              <td><strong>${esc(c.name)}</strong><div class="tile-id">${esc(c.id)}</div></td>
+            const isSub = unit.isChain && mi > 0;
+            const dragAttr = !isSub
+              ? `class="draggable-unit ${isSel ? 'selected' : ''}" draggable="true" data-unit-key="${esc(unit.key)}" data-unit-group="${esc(unit.groupKey)}"`
+              : `class="chain-subrow ${isSel ? 'selected' : ''}"`;
+            const ctrlCell = !isSub
+              ? `<div style="display:flex;align-items:center;gap:3px">
+                   <span class="drag-grip" title="拖曳排序">⋮⋮</span>
+                   <button type="button" class="move-btn" data-move-unit="${esc(unit.key)}" data-move-dir="-1" ${isFirst ? 'disabled' : ''}>▲</button>
+                   <button type="button" class="move-btn" data-move-unit="${esc(unit.key)}" data-move-dir="1" ${isLast ? 'disabled' : ''}>▼</button>
+                 </div>`
+              : `<span class="badge tier">${ch.tier}階</span>`;
+            return `<tr ${dragAttr} data-card-id="${esc(c.id)}" style="cursor:pointer">
+              <td>${ctrlCell}</td>
+              <td>${ch.isLinked && !isSub ? `<span class="badge tier" style="margin-right:4px">${ch.tier}階</span>` : ''}<strong>${esc(c.name)}</strong><div class="tile-id">${esc(c.id)}</div></td>
               <td><div style="font-size:11px;color:var(--muted)">${esc(ci.groupLabel)}</div>${esc(ci.label)}</td>
               <td style="color:${r.color};font-weight:700">${esc(r.label)}</td>
               <td style="color:var(--brass)">${tierPrice('card', c.rarity)} 金</td>
               <td><div class="badges">${(c.tags||[]).length ? c.tags.map(t=>`<span class="badge">#${esc(t)}</span>`).join('') : '<span style="color:#5c667a">未貼</span>'}</div></td>
-              <td style="max-width:300px;color:#cfd6e4">${esc(c.description)}</td>
+              <td style="max-width:300px;color:#cfd6e4">${preview.tag} ${esc(preview.txt)}</td>
               <td><span class="badge ${statusCls(c.status)}">${statusLabel(c.status)}</span></td>
             </tr>`;
-          }).join('')}
+          }).join('')).join('')}
         </tbody>
       </table>`;
     }
     wrap.querySelectorAll('[data-card-id]').forEach(el => {
       el.onclick = () => { selection = { kind: 'card', id: el.dataset.cardId }; renderCards(); renderConsumables(); renderInspector(); };
     });
+    bindUnitDragAndMove(wrap, 'card', unitsByCat, renderCards);
+  }
+
+  function consumableTileHtml(x, opts = {}) {
+    const rar = x.rarity || 'N';
+    const r = rarityInfo(rar);
+    const price = tierPrice(x.type, rar);
+    const isSel = selection.kind === 'consumable' && selection.id === x.id;
+    const isTemp = x.duration === 'temporary' || x.duration === 'stage';
+    const disabledCabs = data.meta.cabinets.filter(cb => (x.cabinetWeights?.[cb.id] ?? 1) === 0).map(cb => cb.name);
+    const tierMult = typeof x.tierWeightMult === 'number' ? x.tierWeightMult : 1;
+    const tierMultBadge = tierMult === 0
+      ? '<span class="badge flag">精煉限定</span>'
+      : (tierMult !== 1 ? `<span class="badge tier">階倍×${tierMult}</span>` : '');
+    const ch = getChainInfo('consumable', x.id);
+    const preview = tilePreviewTextHtml(x);
+    const dynBadge = tileDynBadgeHtml(x);
+    const standaloneDrag = opts.standaloneUnit
+      ? `draggable="true" data-unit-key="${esc(opts.standaloneUnit.key)}" data-unit-group="${esc(opts.standaloneUnit.groupKey)}"`
+      : '';
+    const moveBar = opts.standaloneUnit
+      ? `<div class="tile-top-bar">
+           <span class="drag-grip" title="拖曳調整順序">⋮⋮</span>
+           ${preview.tag}
+           ${dynBadge}
+           <div class="reorder-ctrls"${dynBadge ? ' style="margin-left:0"' : ''}>
+             <button type="button" class="move-btn" title="往前移" data-move-unit="${esc(opts.standaloneUnit.key)}" data-move-dir="-1" ${opts.isFirst ? 'disabled' : ''}>◀</button>
+             <button type="button" class="move-btn" title="往後移" data-move-unit="${esc(opts.standaloneUnit.key)}" data-move-dir="1" ${opts.isLast ? 'disabled' : ''}>▶</button>
+           </div>
+         </div>`
+      : `<div class="tile-top-bar">
+           ${ch.isLinked ? `<span class="badge tier">${ch.tier}階</span>` : ''}
+           ${preview.tag}
+           ${dynBadge}
+         </div>`;
+    return `
+      <div class="card-tile rarity-${esc(rar)} ${isSel ? 'selected' : ''} ${opts.standaloneUnit ? 'draggable-unit' : ''}" data-cons-id="${esc(x.id)}" ${standaloneDrag}>
+        ${moveBar}
+        <div class="tile-head">
+          <span class="tile-name">${esc(x.name)}</span>
+          <span class="badge gold">${price} 金</span>
+        </div>
+        <div class="tile-id"><span style="color:${r.color};font-weight:700">${esc(rar)}</span> · ${esc(x.id)} · ${isTemp ? '臨時' : '永久'}</div>
+        <div class="tile-desc">${esc(preview.txt)}</div>
+        <div class="badges">
+          <span class="badge ${statusCls(x.status)}">${statusLabel(x.status)}</span>
+          <span class="badge flag">${isTemp ? '臨時' : '永久'}</span>
+          ${tierMultBadge}
+          ${x.alchemyEncouraged ? '<span class="badge alc">鼓勵鍊成</span>' : ''}
+          ${disabledCabs.length ? `<span class="badge" style="color:#ff9c9c">禁:${esc(disabledCabs.join('/'))}</span>` : ''}
+          ${(x.tags || []).map(t => `<span class="badge">#${esc(t)}</span>`).join('')}
+        </div>
+      </div>`;
   }
 
   function renderConsumables() {
@@ -765,35 +1500,38 @@
     const fRar = $('fConsRarity').value;
     const list = data.consumables.filter(x => (!fType || x.type === fType) && (!fRar || (x.rarity || 'N') === fRar));
     const wrap = $('consumablesContainer');
+    const unitsByType = buildDisplayUnits('consumable', list, x => x.type);
     let html = '';
     for (const ct of data.meta.consumableTypes) {
       if (fType && fType !== ct.id) continue;
-      const items = list.filter(x => x.type === ct.id);
-      html += `<div class="group-header"><span>${esc(ct.label)}</span><span style="font-weight:400;color:var(--muted)">${items.length} 張</span></div>`;
-      if (!items.length) {
+      const units = unitsByType.get(ct.id) || [];
+      const count = units.reduce((s, u) => s + u.members.length, 0);
+      html += `<div class="group-header"><span>${esc(ct.label)}</span><span style="font-weight:400;color:var(--muted)">${count} 張 · 可拖曳或點 ◀/▶ 排序</span></div>`;
+      if (!units.length) {
         html += `<div style="color:var(--muted);font-size:12.5px;padding:10px 4px 16px">（無符合項目）</div>`;
       } else {
-        html += `<div class="card-grid">${items.map(x => {
-          const rar = x.rarity || 'N';
-          const r = rarityInfo(rar);
-          const price = tierPrice(x.type, rar);
-          const isSel = selection.kind === 'consumable' && selection.id === x.id;
-          const isTemp = x.duration === 'temporary' || x.duration === 'stage';
+        html += `<div class="card-grid">${units.map((u, idx) => {
+          const isFirst = idx === 0;
+          const isLast = idx === units.length - 1;
+          if (!u.isChain) {
+            return consumableTileHtml(u.members[0], { standaloneUnit: u, isFirst, isLast });
+          }
+          const chainNames = u.members.map(m => esc(m.name)).join(' ➜ ');
           return `
-          <div class="card-tile rarity-${esc(rar)} ${isSel ? 'selected' : ''}" data-cons-id="${esc(x.id)}">
-            <div class="tile-head">
-              <span class="tile-name">${esc(x.name)}</span>
-              <span class="badge gold">${price} 金</span>
-            </div>
-            <div class="tile-id"><span style="color:${r.color};font-weight:700">${esc(rar)}</span> · ${esc(x.id)} · ${isTemp ? '臨時' : '永久'}</div>
-            <div class="tile-desc">${esc(x.description || '（尚無敘述）')}</div>
-            <div class="badges">
-              <span class="badge ${statusCls(x.status)}">${statusLabel(x.status)}</span>
-              <span class="badge flag">${isTemp ? '臨時' : '永久'}</span>
-              ${x.alchemyEncouraged ? '<span class="badge alc">鼓勵鍊成</span>' : ''}
-              ${(x.tags || []).map(t => `<span class="badge">#${esc(t)}</span>`).join('')}
-            </div>
-          </div>`;
+            <div class="chain-group draggable-unit" draggable="true" data-unit-key="${esc(u.key)}" data-unit-group="${esc(u.groupKey)}">
+              <div class="chain-group-hdr">
+                <span class="drag-grip" title="拖曳整組調整順序">⋮⋮</span>
+                <span class="badge tier">進階組 · ${u.fullChainTotal}階</span>
+                <span class="chain-title">${chainNames}</span>
+                <div class="reorder-ctrls">
+                  <button type="button" class="move-btn" title="整組往前移" data-move-unit="${esc(u.key)}" data-move-dir="-1" ${isFirst ? 'disabled' : ''}>▲</button>
+                  <button type="button" class="move-btn" title="整組往後移" data-move-unit="${esc(u.key)}" data-move-dir="1" ${isLast ? 'disabled' : ''}>▼</button>
+                </div>
+              </div>
+              <div class="chain-row">
+                ${u.members.map((m, mi) => (mi > 0 ? '<div class="chain-arrow">➜</div>' : '') + consumableTileHtml(m, { inChain: true })).join('')}
+              </div>
+            </div>`;
         }).join('')}</div>`;
       }
     }
@@ -801,6 +1539,7 @@
     wrap.querySelectorAll('[data-cons-id]').forEach(el => {
       el.onclick = () => { selection = { kind: 'consumable', id: el.dataset.consId }; renderCards(); renderConsumables(); renderInspector(); };
     });
+    bindUnitDragAndMove(wrap, 'consumable', unitsByType, renderConsumables);
   }
 
   function raritySelectOptions(tierKey, current) {
@@ -824,14 +1563,18 @@
 
   function cabinetGridHtml(item) {
     const r = rarityInfo(item.rarity || 'N');
+    const tm = typeof item.tierWeightMult === 'number' ? item.tierWeightMult : 1;
     return data.meta.cabinets.map(cb => {
       const w = item.cabinetWeights?.[cb.id] ?? 1;
       const cls = w === 0 ? 'disabled' : w > 1 ? 'boosted' : '';
-      const effU = (r.baseWeight * w * (item.alchemyEncouraged ? 0.1 : 1)).toFixed(1);
-      const effD = (r.baseWeight * w * (item.alchemyEncouraged ? 0.5 : 1)).toFixed(1);
+      const effU = (r.baseWeight * w * tm * (item.alchemyEncouraged ? 0.1 : 1)).toFixed(1);
+      const effD = (r.baseWeight * w * tm * (item.alchemyEncouraged ? 0.5 : 1)).toFixed(1);
+      const subText = tm === 0
+        ? (w === 0 ? '禁用 (0)' : '精煉限定 (×0)')
+        : `權重 ${item.alchemyEncouraged ? `${effU}/${effD}` : effU}`;
       return `
       <div class="cab-box ${cls}">
-        <div class="cab-top"><strong>${esc(cb.name)}</strong><span class="cab-sub">權重 ${item.alchemyEncouraged ? `${effU}/${effD}` : effU}</span></div>
+        <div class="cab-top"><strong>${esc(cb.name)}</strong><span class="cab-sub">${subText}</span></div>
         <div class="cab-ctrl">
           <input type="number" step="0.1" min="0" max="5" data-cab="${cb.id}" value="${w}">
           <button class="quick-w" type="button" data-cab-set="${cb.id}" data-val="0">禁0</button>
@@ -878,10 +1621,210 @@
     $('btnResetWeights').onclick = () => { item.cabinetWeights = {}; for (const cb of data.meta.cabinets) item.cabinetWeights[cb.id] = 1; mark(); renderInspector(); };
   }
 
+  function multiTierBoxHtml(kind, item) {
+    const ch = getChainInfo(kind, item.id);
+    const enabled = Boolean(item.hasMultiTier || item.prevCardId || item.nextCardId);
+    const pool = getItemPool(kind);
+    const makeOpts = (selectedId, isPrev) => {
+      const opts = ['<option value="">（無）</option>'];
+      for (const other of pool) {
+        if (other.id === item.id) continue;
+        // Prevent cycles
+        if (isPrev && wouldCreateCycle(kind, other.id, item.id)) continue;
+        if (!isPrev && wouldCreateCycle(kind, item.id, other.id)) continue;
+        const rar = other.rarity || 'N';
+        opts.push(`<option value="${esc(other.id)}" ${other.id === selectedId ? 'selected' : ''}>[${rar}] ${esc(other.name)} (${esc(other.id)})</option>`);
+      }
+      return opts.join('');
+    };
+
+    const trailHtml = ch.isLinked
+      ? `<div class="chain-trail">
+           <span style="color:var(--muted);font-size:11.5px">進階鍊（共 ${ch.total} 階）：</span>
+           ${ch.members.map((m, idx) => `
+             ${idx > 0 ? '<span class="arrow">➜</span>' : ''}
+             <span class="chain-node ${m.id === item.id ? 'current' : ''}" data-chain-jump="${esc(m.id)}">${idx + 1}階 · ${esc(m.name)}</span>
+           `).join('')}
+         </div>`
+      : '';
+
+    const legacyRefine = (kind === 'card' && (item.refineNote || enabled))
+      ? `<label class="field">升階規劃備忘（refineNote，舊欄保留）<input id="eRefine" value="${esc(item.refineNote || '')}" placeholder="選填：記錄各階差異規劃..."></label>`
+      : '';
+
+    const tm = typeof item.tierWeightMult === 'number' ? item.tierWeightMult : 1;
+
+    return `
+      <div class="chain-box ${enabled ? 'active' : ''}">
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+          <label style="display:flex;align-items:center;gap:6px;font-size:12.5px;font-weight:700;cursor:pointer;color:${enabled ? 'var(--brass)' : 'var(--text)'}">
+            <input type="checkbox" id="eHasMultiTier" ${enabled ? 'checked' : ''}>
+            啟用多階進階綁定（自動帶入精煉配方表）
+          </label>
+          <div class="spacer"></div>
+          <button type="button" class="btn sm" id="btnCreateNextTier" ${item.nextCardId ? 'disabled title="已綁定下一階"' : 'title="沿用卡名、自動綁定下一階、ID 接 _t2/_t3、稀有度升一階、出沒倍率預設 0"'}>＋ 新增並綁定下一階</button>
+        </div>
+        ${enabled ? `
+          ${trailHtml}
+          <div class="form-row">
+            <label class="field">前一階卡牌（prevCardId）
+              <select id="ePrevCard">${makeOpts(item.prevCardId, true)}</select>
+            </label>
+            <label class="field">後一階卡牌（nextCardId · 雙卡精煉產出）
+              <select id="eNextCard">${makeOpts(item.nextCardId, false)}</select>
+            </label>
+          </div>
+          <div class="field" style="gap:5px">
+            <span>升階出沒倍率（tierWeightMult · 以乘法套用於六大機台權重）</span>
+            <div class="cab-ctrl" style="flex-wrap:wrap;gap:5px">
+              <input type="number" id="eTierWeightMult" step="0.05" min="0" max="5" value="${tm}" style="width:76px;padding:4px 7px;background:var(--panel);border:1px solid var(--border);border-radius:5px">
+              <button class="quick-w" type="button" data-tm-set="0">0（僅精煉）</button>
+              <button class="quick-w" type="button" data-tm-set="0.1">×0.1</button>
+              <button class="quick-w" type="button" data-tm-set="0.25">×0.25</button>
+              <button class="quick-w" type="button" data-tm-set="0.5">×0.5</button>
+              <button class="quick-w" type="button" data-tm-set="1">×1（正常）</button>
+            </div>
+            <div class="field-hint">最終機台權重 ＝ cabinet_weight × 升階出沒倍率。設為 0 即為精煉限定，不會污染下方六大機台權重或讓卡面顯示全部機台禁用。</div>
+          </div>
+        ` : ''}
+        ${legacyRefine}
+      </div>`;
+  }
+
+  function dynamicStatBoxHtml(item, price) {
+    const ds = item.dynamicStat || { enabled: false, label: '', visibility: 'positive', format: '' };
+    const enabled = Boolean(ds.enabled);
+    const previewLabel = (ds.label || '數值').trim();
+    const previewFmt = (ds.format || 'N').trim();
+    const visText = ds.visibility === 'always' ? '常駐顯示（含 0）' : '數值 > 0 才顯示';
+    return `
+      <div class="dyn-stat-box ${enabled ? 'active' : ''}">
+        <label style="display:flex;align-items:center;gap:6px;font-size:12.5px;font-weight:700;cursor:pointer;color:${enabled ? '#9ff0d3' : 'var(--text)'}">
+          <input type="checkbox" id="eDynEnabled" ${enabled ? 'checked' : ''}>
+          啟用右上動態數值（同步顯示於大卡售價前）
+        </label>
+        ${enabled ? `
+          <div class="form-row-3">
+            <label class="field">大卡標籤（label）
+              <input id="eDynLabel" value="${esc(ds.label || '')}" placeholder="如：復活庫存 / 目前倍率">
+            </label>
+            <label class="field">顯示時機
+              <select id="eDynVis">
+                <option value="always" ${ds.visibility === 'always' ? 'selected' : ''}>常駐（含 0）</option>
+                <option value="positive" ${ds.visibility !== 'always' ? 'selected' : ''}>大於 0 才顯示</option>
+              </select>
+            </label>
+            <label class="field">右上格式（format）
+              <input id="eDynFormat" value="${esc(ds.format || '')}" placeholder="如：+0.00 / N / ×N" style="font-family:Consolas,monospace">
+            </label>
+          </div>
+          <div class="dyn-preview-line" id="eDynPreview">
+            大卡預覽：<strong>${esc(previewLabel)} ${esc(previewFmt)}</strong> | 售價 ${price} 金幣　<span class="field-hint">（${visText}）</span>
+          </div>
+        ` : ''}
+      </div>`;
+  }
+
+  function bindDynamicStatControls(item, price, mark) {
+    const chk = $('eDynEnabled');
+    if (!chk) return;
+    item.dynamicStat = item.dynamicStat || { enabled: false, label: '', visibility: 'positive', format: '' };
+    const refreshPreview = () => {
+      const pEl = $('eDynPreview');
+      if (!pEl) return;
+      const ds = item.dynamicStat;
+      const previewLabel = (ds.label || '數值').trim();
+      const previewFmt = (ds.format || 'N').trim();
+      const visText = ds.visibility === 'always' ? '常駐顯示（含 0）' : '數值 > 0 才顯示';
+      pEl.innerHTML = `大卡預覽：<strong>${esc(previewLabel)} ${esc(previewFmt)}</strong> | 售價 ${price} 金幣　<span class="field-hint">（${visText}）</span>`;
+    };
+    chk.onchange = e => {
+      item.dynamicStat.enabled = e.target.checked;
+      mark();
+      renderInspector();
+    };
+    const lInp = $('eDynLabel');
+    if (lInp) lInp.oninput = e => { item.dynamicStat.label = e.target.value; refreshPreview(); mark(); };
+    const vSel = $('eDynVis');
+    if (vSel) vSel.onchange = e => { item.dynamicStat.visibility = e.target.value; refreshPreview(); mark(); };
+    const fInp = $('eDynFormat');
+    if (fInp) fInp.oninput = e => { item.dynamicStat.format = e.target.value; refreshPreview(); mark(); };
+  }
+
+  function bindMultiTierControls(kind, item, mark) {
+    const chk = $('eHasMultiTier');
+    if (chk) {
+      chk.onchange = e => {
+        const next = e.target.checked;
+        if (!next && (item.prevCardId || item.nextCardId)) {
+          if (!confirm('取消勾選會同時解除此卡的前／後階綁定，確定嗎？')) {
+            e.target.checked = true;
+            return;
+          }
+          unlinkAllTiers(kind, item);
+        }
+        item.hasMultiTier = next;
+        mark();
+        renderAll();
+      };
+    }
+    const selPrev = $('ePrevCard');
+    if (selPrev) {
+      selPrev.onchange = e => {
+        if (!linkPrevCard(kind, item, e.target.value)) {
+          e.target.value = item.prevCardId || '';
+          return;
+        }
+        mark();
+        renderAll();
+      };
+    }
+    const selNext = $('eNextCard');
+    if (selNext) {
+      selNext.onchange = e => {
+        if (!linkNextCard(kind, item, e.target.value)) {
+          e.target.value = item.nextCardId || '';
+          return;
+        }
+        mark();
+        renderAll();
+      };
+    }
+    const btnNewNext = $('btnCreateNextTier');
+    if (btnNewNext) {
+      btnNewNext.onclick = () => createNextTierFrom(kind, item);
+    }
+    const tmInp = $('eTierWeightMult');
+    if (tmInp) {
+      tmInp.oninput = e => {
+        item.tierWeightMult = Math.max(0, Number(e.target.value) || 0);
+        mark();
+      };
+    }
+    $('inspBody').querySelectorAll('[data-tm-set]').forEach(btn => {
+      btn.onclick = () => {
+        item.tierWeightMult = Number(btn.dataset.tmSet);
+        mark();
+        renderInspector();
+      };
+    });
+    const inpRefine = $('eRefine');
+    if (inpRefine) {
+      inpRefine.oninput = e => { item.refineNote = e.target.value; mark(false); };
+    }
+    $('inspBody').querySelectorAll('[data-chain-jump]').forEach(el => {
+      el.onclick = () => {
+        selection = { kind, id: el.dataset.chainJump };
+        renderCards(); renderConsumables(); renderInspector();
+      };
+    });
+  }
+
   function renderCardEditor(c, body) {
     $('btnDupItem').style.display = '';
     $('btnDelItem').style.display = '';
-    $('inspTitle').textContent = `編輯煉金卡：${c.name}`;
+    const ch = getChainInfo('card', c.id);
+    $('inspTitle').textContent = `編輯煉金卡：${c.name}${ch.isLinked ? `（${ch.tier}/${ch.total}階）` : ''}`;
     const price = tierPrice('card', c.rarity);
 
     body.innerHTML = `
@@ -906,6 +1849,10 @@
         </div>
       </div>
 
+      ${multiTierBoxHtml('card', c)}
+
+      ${dynamicStatBoxHtml(c, price)}
+
       <div class="section-title">機制旗標</div>
       <div class="check-group">
         <label><input type="checkbox" id="eAlc" ${c.alchemyEncouraged?'checked':''}> 鼓勵鍊成 (未開0.1 / 已開0.5)</label>
@@ -914,8 +1861,18 @@
         <label><input type="checkbox" id="eScaling" ${c.isScaling?'checked':''}> 成長型（卸下保值）</label>
       </div>
 
-      <label class="field">卡牌效果敘述<textarea id="eDesc">${esc(c.description || '')}</textarea></label>
-      <label class="field">升級／同卡精煉說明（refineNote）<textarea id="eRefine" style="min-height:52px">${esc(c.refineNote || '')}</textarea></label>
+      <label class="field">
+        <span>卡牌效果 <span class="field-hint">（遊戲內正式顯示文案｜定案實裝由 AI 生成，可微調；未填時自動顯示效果描述）</span></span>
+        <textarea id="eCardText" style="min-height:68px" placeholder="定案實裝後填入統一語氣之玩家正式文案...">${esc(c.cardText || '')}</textarea>
+      </label>
+      <label class="field">
+        <span>效果描述 <span class="field-hint">（企劃溝通描述｜主要描述想呈現的功能與手感）</span></span>
+        <textarea id="eDesc">${esc(c.description || '')}</textarea>
+      </label>
+      <label class="field">
+        <span>設計備註 <span class="field-hint">（特殊細項情境判定、與特定卡／機台／干擾的互動方式）</span></span>
+        <textarea id="eNotes" style="min-height:60px">${esc(c.notes || '')}</textarea>
+      </label>
 
       <div class="section-title">
         <span>隱藏標籤選擇（已選 ${(c.tags||[]).length} 個，不顯示於前端 UI）</span>
@@ -940,23 +1897,23 @@
         <textarea id="eParams" style="min-height:68px;font-family:Consolas,monospace;font-size:12px">${esc(JSON.stringify(c.params || {}, null, 2))}</textarea>
         <span id="eParamsStatus" class="ok-text">JSON 格式正確</span>
       </label>
-      <label class="field">設計備註（notes）<textarea id="eNotes" style="min-height:54px">${esc(c.notes || '')}</textarea></label>
     `;
 
     const mark = (list = true, fromStatusSelect = false) => {
       const flipped = !fromStatusSelect && flagModifiedIfImplemented(c, 'eStatus');
       setDirty(true); if (list || flipped) renderCards(); renderPool(); renderTagPool();
     };
-    $('eName').oninput = e => { c.name = e.target.value; $('inspTitle').textContent = `編輯煉金卡：${c.name}`; mark(); renderRecipes(); };
+    $('eName').oninput = e => { c.name = e.target.value; $('inspTitle').textContent = `編輯煉金卡：${c.name}${ch.isLinked ? `（${ch.tier}/${ch.total}階）` : ''}`; mark(); renderRecipes(); };
     $('eId').onchange = e => {
       const next = e.target.value.trim();
       if (!next) { e.target.value = c.id; return; }
       if (next !== c.id && allAlchemyItems().some(x => x.id === next)) { toast('ID 已存在', true); e.target.value = c.id; return; }
       const old = c.id; c.id = next; selection.id = next;
+      renameTierReferences('card', old, next);
       for (const rec of data.recipes) { rec.inputs = rec.inputs.map(id => id === old ? next : id); if (rec.output === old) rec.output = next; }
-      mark(); renderRecipes();
+      mark(); renderRecipes(); renderInspector();
     };
-    $('eRarity').onchange = e => { c.rarity = e.target.value; mark(); renderInspector(); };
+    $('eRarity').onchange = e => { c.rarity = e.target.value; mark(); renderInspector(); renderRecipes(); };
     $('eCategory').onchange = e => { c.category = e.target.value; mark(); };
     $('eStatus').onchange = e => {
       if (e.target.value === 'implemented' || e.target.value === 'implemented_modified') return;
@@ -966,8 +1923,8 @@
     $('eBullet').onchange = e => { c.isBullet = e.target.checked; mark(); };
     $('eFuse').onchange = e => { c.isFuse = e.target.checked; mark(); };
     $('eScaling').onchange = e => { c.isScaling = e.target.checked; mark(); };
+    $('eCardText').oninput = e => { c.cardText = e.target.value; mark(); };
     $('eDesc').oninput = e => { c.description = e.target.value; mark(); };
-    $('eRefine').oninput = e => { c.refineNote = e.target.value; mark(false); };
     $('eNotes').oninput = e => { c.notes = e.target.value; mark(false); };
     $('eHooks').querySelectorAll('input[type="checkbox"]').forEach(chk => {
       chk.onchange = () => { c.hooks = Array.from($('eHooks').querySelectorAll('input:checked')).map(x => x.value); mark(false); };
@@ -976,13 +1933,16 @@
       try { c.params = JSON.parse(e.target.value || '{}'); $('eParamsStatus').textContent = 'JSON 格式正確'; $('eParamsStatus').className = 'ok-text'; mark(false); }
       catch (err) { $('eParamsStatus').textContent = 'JSON 語法錯誤：' + err.message; $('eParamsStatus').className = 'error-text'; }
     };
+    bindMultiTierControls('card', c, mark);
+    bindDynamicStatControls(c, price, mark);
     bindCommonEditorControls(c, body, mark);
   }
 
   function renderConsumableEditor(x, body) {
     $('btnDupItem').style.display = '';
     $('btnDelItem').style.display = '';
-    $('inspTitle').textContent = `編輯消耗卡：${x.name}`;
+    const ch = getChainInfo('consumable', x.id);
+    $('inspTitle').textContent = `編輯消耗卡：${x.name}${ch.isLinked ? `（${ch.tier}/${ch.total}階）` : ''}`;
     const rar = x.rarity || 'N';
     const price = tierPrice(x.type, rar);
 
@@ -1014,11 +1974,26 @@
         </div>
       </div>
 
+      ${multiTierBoxHtml('consumable', x)}
+
+      ${dynamicStatBoxHtml(x, price)}
+
       <div class="check-group">
         <label><input type="checkbox" id="cAlc" ${x.alchemyEncouraged?'checked':''}> 鼓勵鍊成 (未開0.1 / 已開0.5)</label>
       </div>
 
-      <label class="field">效果敘述<textarea id="cDesc">${esc(x.description || '')}</textarea></label>
+      <label class="field">
+        <span>卡牌效果 <span class="field-hint">（遊戲內正式顯示文案｜定案實裝由 AI 生成，可微調；未填時自動顯示效果描述）</span></span>
+        <textarea id="cCardText" style="min-height:68px" placeholder="定案實裝後填入統一語氣之玩家正式文案...">${esc(x.cardText || '')}</textarea>
+      </label>
+      <label class="field">
+        <span>效果描述 <span class="field-hint">（企劃溝通描述｜主要描述想呈現的功能）</span></span>
+        <textarea id="cDesc">${esc(x.description || '')}</textarea>
+      </label>
+      <label class="field">
+        <span>設計備註 <span class="field-hint">（特殊細項情境判定、與特定卡／機台／干擾的互動方式）</span></span>
+        <textarea id="cNotes" style="min-height:60px">${esc(x.notes || '')}</textarea>
+      </label>
 
       <div class="section-title">
         <span>隱藏標籤選擇（已選 ${(x.tags||[]).length} 個，參與非配方鍊成關聯加權）</span>
@@ -1036,23 +2011,23 @@
         <textarea id="cParams" style="min-height:68px;font-family:Consolas,monospace;font-size:12px">${esc(JSON.stringify(x.params || {}, null, 2))}</textarea>
         <span id="cParamsStatus" class="ok-text">JSON 格式正確</span>
       </label>
-      <label class="field">設計備註（notes）<textarea id="cNotes" style="min-height:54px">${esc(x.notes || '')}</textarea></label>
     `;
 
     const mark = (list = true, fromStatusSelect = false) => {
       const flipped = !fromStatusSelect && flagModifiedIfImplemented(x, 'cStatus');
       setDirty(true); if (list || flipped) renderConsumables(); renderPool(); renderTagPool();
     };
-    $('cName').oninput = e => { x.name = e.target.value; $('inspTitle').textContent = `編輯消耗卡：${x.name}`; mark(); renderRecipes(); };
+    $('cName').oninput = e => { x.name = e.target.value; $('inspTitle').textContent = `編輯消耗卡：${x.name}${ch.isLinked ? `（${ch.tier}/${ch.total}階）` : ''}`; mark(); renderRecipes(); };
     $('cId').onchange = e => {
       const next = e.target.value.trim();
       if (!next) { e.target.value = x.id; return; }
       if (next !== x.id && allAlchemyItems().some(y => y.id === next)) { toast('ID 已存在', true); e.target.value = x.id; return; }
       const old = x.id; x.id = next; selection.id = next;
+      renameTierReferences('consumable', old, next);
       for (const rec of data.recipes) { rec.inputs = rec.inputs.map(id => id === old ? next : id); if (rec.output === old) rec.output = next; }
-      mark(); renderRecipes();
+      mark(); renderRecipes(); renderInspector();
     };
-    $('cRarity').onchange = e => { x.rarity = e.target.value; mark(); renderInspector(); };
+    $('cRarity').onchange = e => { x.rarity = e.target.value; mark(); renderInspector(); renderRecipes(); };
     $('cType').onchange = e => { x.type = e.target.value; mark(); renderInspector(); renderRecipes(); };
     $('cDur').onchange = e => { x.duration = e.target.value; mark(); };
     $('cStatus').onchange = e => {
@@ -1060,12 +2035,15 @@
       x.status = e.target.value; mark(true, true);
     };
     $('cAlc').onchange = e => { x.alchemyEncouraged = e.target.checked; mark(); renderInspector(); renderRecipes(); };
+    $('cCardText').oninput = e => { x.cardText = e.target.value; mark(); };
     $('cDesc').oninput = e => { x.description = e.target.value; mark(); };
     $('cNotes').oninput = e => { x.notes = e.target.value; mark(false); };
     $('cParams').oninput = e => {
       try { x.params = JSON.parse(e.target.value || '{}'); $('cParamsStatus').textContent = 'JSON 格式正確'; $('cParamsStatus').className = 'ok-text'; mark(false); }
       catch (err) { $('cParamsStatus').textContent = 'JSON 語法錯誤：' + err.message; $('cParamsStatus').className = 'error-text'; }
     };
+    bindMultiTierControls('consumable', x, mark);
+    bindDynamicStatControls(x, price, mark);
     bindCommonEditorControls(x, body, mark);
   }
 
@@ -1073,9 +2051,13 @@
     if (!data) return;
     const keys = rarityKeys();
     const tiers = Object.entries(data.meta.priceTiers);
+    const packEntries = Object.entries(data.meta.packPrices || {});
+    const tierRows = data.meta.rarityTierWeights || DEFAULT_TIER_WEIGHTS;
+    const catW = data.meta.singleCategoryWeights || { card: 50, part: 30, potion: 20 };
+
     $('pricingContainer').innerHTML = `
       <div class="pool-group-box">
-        <div class="section-title" style="margin:0"><span>一、品類獨立固定價格梯度（單位：金彈）</span></div>
+        <div class="section-title" style="margin:0"><span>一、品類獨立固定價格梯度（單位：金幣）</span></div>
         <table class="data-table">
           <thead>
             <tr>
@@ -1097,9 +2079,53 @@
       </div>
 
       <div class="pool-group-box">
-        <div class="section-title" style="margin:0"><span>二、五階稀有度基礎權重與 LR 解鎖規格</span></div>
+        <div class="section-title" style="margin:0"><span>二、卡包固定定價（單位：金幣）＆商店單品混抽比例</span></div>
         <table class="data-table">
-          <thead><tr><th>稀有度</th><th>基礎抽池權重 (base_weight)</th><th>解鎖門檻說明</th></tr></thead>
+          <thead><tr><th>卡包品類</th><th>固定售價（金幣）</th><th>單品混抽權重（%）</th></tr></thead>
+          <tbody>
+            ${packEntries.map(([pKey, pVal]) => `
+              <tr>
+                <td><strong>${esc(pVal.label)}</strong> <span class="tile-id">(${esc(pKey)})</span></td>
+                <td><input type="number" min="0" step="1" style="width:82px" data-pack-price="${esc(pKey)}" value="${pVal.price ?? 0}"></td>
+                <td><input type="number" min="0" step="1" style="width:82px" data-cat-weight="${esc(pKey)}" value="${catW[pKey] ?? 0}"></td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+        <div class="field-hint">註：目前遊戲本體仍暫讀 tuning.js，後續依 FB-115 統一改直接讀取 data/cards.json 單一資料源。</div>
+      </div>
+
+      <div class="pool-group-box">
+        <div class="section-title" style="margin:0"><span>三、關卡進度稀有度權重表（Tier 1～5｜兩段式抽取第 1 段）</span></div>
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>回饋階級</th>
+              ${keys.map(k => `<th style="color:${rarityInfo(k).color}">${k}</th>`).join('')}
+              <th>合計 / 佔比</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${tierRows.map((row, rIdx) => {
+              const sum = keys.reduce((s, k) => s + (Number(row.weights?.[k]) || 0), 0);
+              const pctStr = sum > 0 ? keys.map(k => `${Math.round(((Number(row.weights?.[k]) || 0) / sum) * 100)}`).join('/') : '—';
+              return `
+              <tr>
+                <td><strong>${esc(row.label || `Tier ${row.tier || (rIdx + 1)}`)}</strong></td>
+                ${keys.map(k => `
+                  <td><input type="number" min="0" step="1" style="width:66px" data-tier-row="${rIdx}" data-tier-rar="${k}" value="${row.weights?.[k] ?? 0}"></td>
+                `).join('')}
+                <td class="tier-sum-cell" data-tier-sum="${rIdx}">${sum}（${pctStr}%）</td>
+              </tr>`;
+            }).join('')}
+          </tbody>
+        </table>
+      </div>
+
+      <div class="pool-group-box">
+        <div class="section-title" style="margin:0"><span>四、五階稀有度說明與 LR 解鎖門檻</span></div>
+        <table class="data-table">
+          <thead><tr><th>稀有度</th><th>基礎參考權重 (base_weight)</th><th>解鎖門檻說明</th></tr></thead>
           <tbody>
             ${keys.map(k => {
               const r = rarityInfo(k);
@@ -1123,6 +2149,35 @@
         renderCards();
         renderConsumables();
         renderInspector();
+      };
+    });
+    $('pricingContainer').querySelectorAll('[data-pack-price]').forEach(inp => {
+      inp.oninput = () => {
+        data.meta.packPrices[inp.dataset.packPrice].price = Math.max(0, Number(inp.value) || 0);
+        setDirty(true);
+        renderPool();
+      };
+    });
+    $('pricingContainer').querySelectorAll('[data-cat-weight]').forEach(inp => {
+      inp.oninput = () => {
+        data.meta.singleCategoryWeights = data.meta.singleCategoryWeights || { card: 50, part: 30, potion: 20 };
+        data.meta.singleCategoryWeights[inp.dataset.catWeight] = Math.max(0, Number(inp.value) || 0);
+        setDirty(true);
+        renderPool();
+      };
+    });
+    $('pricingContainer').querySelectorAll('[data-tier-row]').forEach(inp => {
+      inp.oninput = () => {
+        const rIdx = Number(inp.dataset.tierRow);
+        const rar = inp.dataset.tierRar;
+        const row = data.meta.rarityTierWeights[rIdx];
+        row.weights[rar] = Math.max(0, Number(inp.value) || 0);
+        const sum = keys.reduce((s, k) => s + (Number(row.weights?.[k]) || 0), 0);
+        const pctStr = sum > 0 ? keys.map(k => `${Math.round(((Number(row.weights?.[k]) || 0) / sum) * 100)}`).join('/') : '—';
+        const sumEl = $('pricingContainer').querySelector(`[data-tier-sum="${rIdx}"]`);
+        if (sumEl) sumEl.textContent = `${sum}（${pctStr}%）`;
+        setDirty(true);
+        renderPool();
       };
     });
     $('pricingContainer').querySelectorAll('[data-rar-weight]').forEach(inp => {
@@ -1202,7 +2257,13 @@
     const wrap = $('recipesContainer');
     const items = allAlchemyItems();
     const itemMap = new Map(items.map(x => [x.id, x]));
-    const recipeOutputs = new Set(data.recipes.map(r => r.output));
+    const autoRefines = getAutoRefinementRecipes();
+    $('countRecipes').textContent = `${data.recipes.length}+${autoRefines.length}`;
+
+    const recipeOutputs = new Set([
+      ...data.recipes.map(r => r.output),
+      ...autoRefines.map(r => r.to.id)
+    ]);
     const missingAlc = items.filter(x => x.alchemyEncouraged && !recipeOutputs.has(x.id));
 
     const optGroup = (label, list, selected) =>
@@ -1214,10 +2275,43 @@
 
     let html = '';
     if (missingAlc.length) {
-      html += `<div class="alert-box">⚠️ 以下標記為「鼓勵鍊成」的卡牌尚未設定指定配方：<strong>${missingAlc.map(x => esc(x.name)).join('、')}</strong></div>`;
+      html += `<div class="alert-box">⚠️ 以下標記為「鼓勵鍊成」的卡牌尚未設定指定配方或精煉來源：<strong>${missingAlc.map(x => esc(x.name)).join('、')}</strong></div>`;
     }
+
+    // Section 1: Auto-populated refinement recipes from prevCardId / nextCardId
+    html += `<div class="group-header"><span>✨ 自動帶入：同卡精煉配方（由各卡前／後階綁定同步）</span><span style="font-weight:400;color:var(--muted)">${autoRefines.length} 條</span></div>`;
+    if (!autoRefines.length) {
+      html += `<div style="color:var(--muted);font-size:12.5px;padding:8px 4px 16px">尚無綁定多階進階鍊之卡牌。於左側編輯區勾選「啟用多階進階綁定」並設定前／後階卡牌，即會自動出現在此表（同階＋同階 ➜ 下一階）。</div>`;
+    } else {
+      html += autoRefines.map(ref => {
+        const rFrom = rarityInfo(ref.from.rarity || 'N');
+        const rTo = rarityInfo(ref.to.rarity || 'N');
+        return `
+        <div class="refine-recipe-card">
+          <span class="badge flag">精煉 ${ref.fromTier}→${ref.toTier}階</span>
+          <span class="refine-chip" data-jump-kind="${ref.kind}" data-jump-id="${esc(ref.from.id)}">
+            <strong style="color:${rFrom.color}">${esc(ref.from.rarity || 'N')}</strong>
+            <span>${esc(ref.from.name)}</span>
+          </span>
+          <span class="arrow">＋</span>
+          <span class="refine-chip" data-jump-kind="${ref.kind}" data-jump-id="${esc(ref.from.id)}">
+            <strong style="color:${rFrom.color}">${esc(ref.from.rarity || 'N')}</strong>
+            <span>${esc(ref.from.name)}</span>
+          </span>
+          <span class="arrow">➜</span>
+          <span class="refine-chip" data-jump-kind="${ref.kind}" data-jump-id="${esc(ref.to.id)}">
+            <strong style="color:${rTo.color}">${esc(ref.to.rarity || 'N')}</strong>
+            <span>${esc(ref.to.name)}</span>
+          </span>
+          <span class="tile-id" style="margin-left:auto">${esc(ref.from.id)} ×2 → ${esc(ref.to.id)}</span>
+        </div>`;
+      }).join('');
+    }
+
+    // Section 2: Manual specified recipes
+    html += `<div class="group-header"><span>📜 手動指定鍊成配方（data.recipes）</span><span style="font-weight:400;color:var(--muted)">${data.recipes.length} 條</span></div>`;
     if (!data.recipes.length) {
-      html += '<div class="empty-state">尚未建立任何指定配方。</div>';
+      html += '<div class="empty-state">尚未建立任何手動指定配方。</div>';
     } else {
       html += data.recipes.map((r, idx) => {
         const bad = !itemMap.has(r.inputs[0]) || !itemMap.has(r.inputs[1]) || !itemMap.has(r.output);
@@ -1234,12 +2328,18 @@
             <button class="btn sm danger" data-rdel="${idx}">刪除</button>
           </div>
           ${bad ? '<div class="error-text">⚠️ 包含不存在的卡牌 ID</div>' : ''}
-          ${sameIn ? '<div class="error-text">⚠️ 兩張素材相同屬同卡精煉，無須列於此表</div>' : ''}
+          ${sameIn ? '<div class="error-text">⚠️ 兩張素材相同屬同卡精煉，建議改由各卡「多階進階綁定」自動帶入</div>' : ''}
           <input data-rfield="notes" value="${esc(r.notes || '')}" placeholder="配方備註..." style="background:var(--bg);border:1px solid var(--border);border-radius:6px;padding:5px 8px;font-size:12.5px">
         </div>`;
       }).join('');
     }
     wrap.innerHTML = html;
+    wrap.querySelectorAll('[data-jump-id]').forEach(el => {
+      el.onclick = () => {
+        selection = { kind: el.dataset.jumpKind, id: el.dataset.jumpId };
+        renderCards(); renderConsumables(); renderInspector();
+      };
+    });
     wrap.querySelectorAll('.recipe-card').forEach(el => {
       const idx = Number(el.dataset.ridx);
       const r = data.recipes[idx];
@@ -1251,59 +2351,248 @@
     });
   }
 
+  function getSubPool(pKind, statusScope) {
+    const raw = pKind === 'card'
+      ? data.cards.map(c => ({ item: c, kind: 'card', pKind: 'card' }))
+      : data.consumables.filter(x => x.type === pKind).map(x => ({ item: x, kind: 'consumable', pKind }));
+    return statusScope === 'implemented'
+      ? raw.filter(x => x.item.status === 'implemented' || x.item.status === 'implemented_modified')
+      : raw;
+  }
+
+  /**
+   * Exact 2-step probability distribution matching src/run/shop.js:
+   * 1. Roll target rarity via Tier weights (respecting minRarity & LR unlock toggle).
+   * 2. Resolve empty rarity bucket downward (floor at minIdx, then below minIdx, then upward).
+   * 3. Distribute probability inside the resolved bucket by (cabinetWeight * discoveryMult).
+   */
+  function computeTwoStepPool(entries, { tier, minRarity, cabId, disc, includeLR }) {
+    const keys = rarityKeys();
+    const tierRows = data.meta.rarityTierWeights || DEFAULT_TIER_WEIGHTS;
+    const row = tierRows[Math.max(0, Math.min(tierRows.length - 1, tier - 1))] || tierRows[0];
+    const minIdx = minRarity ? Math.max(0, keys.indexOf(minRarity)) : 0;
+
+    const theoryW = keys.map((k, i) => {
+      if (i < minIdx) return 0;
+      if (k === 'LR' && !includeLR) return 0;
+      return Math.max(0, Number(row.weights?.[k]) || 0);
+    });
+    const theoryTotal = theoryW.reduce((s, w) => s + w, 0);
+    const theoryProb = theoryW.map(w => (theoryTotal > 0 ? w / theoryTotal : 0));
+
+    const eligible = [];
+    const excludedRefine = [];
+    const excludedBanned = [];
+
+    for (const e of entries) {
+      const rar = e.item.rarity || 'N';
+      const cw = e.item.cabinetWeights?.[cabId] ?? 1;
+      const tm = typeof e.item.tierWeightMult === 'number' ? e.item.tierWeightMult : 1;
+      const lockedLR = rar === 'LR' && !includeLR;
+      if (tm <= 0) {
+        excludedRefine.push(e);
+        continue;
+      }
+      if (cw === 0) {
+        excludedBanned.push(e);
+        continue;
+      }
+      if (lockedLR) continue;
+      const dm = e.item.alchemyEncouraged ? (disc ? 0.5 : 0.1) : 1;
+      const innerW = Math.max(0, cw * tm * dm);
+      if (innerW > 0) eligible.push({ ...e, rar, cw, tm, dm, innerW });
+    }
+
+    const bucketMap = new Map(keys.map(k => [k, []]));
+    for (const e of eligible) {
+      if (bucketMap.has(e.rar)) bucketMap.get(e.rar).push(e);
+    }
+
+    const actualRarProb = Object.fromEntries(keys.map(k => [k, 0]));
+    const theoryRarProb = Object.fromEntries(keys.map((k, i) => [k, theoryProb[i]]));
+    const fallbackNotes = [];
+    const cardProbMap = new Map();
+
+    const pickTargetBucketIdx = (tIdx) => {
+      for (let i = tIdx; i >= minIdx; i--) {
+        if ((bucketMap.get(keys[i]) || []).length > 0) return i;
+      }
+      for (let i = minIdx - 1; i >= 0; i--) {
+        if ((bucketMap.get(keys[i]) || []).length > 0) return i;
+      }
+      for (let i = tIdx + 1; i < keys.length; i++) {
+        if ((bucketMap.get(keys[i]) || []).length > 0) return i;
+      }
+      return -1;
+    };
+
+    if (eligible.length > 0) {
+      for (let tIdx = 0; tIdx < keys.length; tIdx++) {
+        const tp = theoryProb[tIdx];
+        if (tp <= 0) continue;
+        const destIdx = pickTargetBucketIdx(tIdx);
+        if (destIdx < 0) continue;
+        const destRar = keys[destIdx];
+        if (destIdx !== tIdx) {
+          fallbackNotes.push(`${keys[tIdx]} (${(tp * 100).toFixed(1)}%) → 順延至 ${destRar}`);
+        }
+        actualRarProb[destRar] += tp;
+        const bucket = bucketMap.get(destRar);
+        const innerSum = bucket.reduce((s, x) => s + x.innerW, 0);
+        if (innerSum > 0) {
+          for (const x of bucket) {
+            const p = tp * (x.innerW / innerSum);
+            cardProbMap.set(x.item.id, (cardProbMap.get(x.item.id) || 0) + p);
+          }
+        }
+      }
+    }
+
+    const rows = eligible.map(e => {
+      const bucket = bucketMap.get(e.rar) || [];
+      const innerSum = bucket.reduce((s, x) => s + x.innerW, 0);
+      return {
+        ...e,
+        inBucketPct: innerSum > 0 ? (e.innerW / innerSum) * 100 : 0,
+        finalProb: cardProbMap.get(e.item.id) || 0
+      };
+    });
+
+    return {
+      rows,
+      eligibleCount: eligible.length,
+      excludedRefine,
+      excludedBanned,
+      theoryRarProb,
+      actualRarProb,
+      fallbackNotes
+    };
+  }
+
   function renderPool() {
     if (!data) return;
-    const pKind = $('poolKind').value;
+    const scenario = $('poolScenario').value;
+    const anteSel = $('poolAnte');
+    const ante = Math.max(1, Math.min(5, Number(anteSel.value) || 1));
     const cabId = $('poolCabinet').value || data.meta.cabinets[0].id;
     const disc = $('poolDiscovery').value === 'discovered';
+    const statusScope = $('poolStatusScope').value;
     const includeLR = $('poolIncludeLR').checked;
+    const keys = rarityKeys();
 
-    const source = pKind === 'card'
-      ? data.cards.map(c => ({ item: c, kind: 'card' }))
-      : data.consumables.filter(x => x.type === pKind).map(x => ({ item: x, kind: 'consumable' }));
+    let tier = ante;
+    let minRarity = null;
+    let scenarioLabel = '';
+    if (scenario === 'settle_mid') {
+      tier = Math.min(5, ante + 1);
+      scenarioLabel = `中關結算 (Tier ${tier})`;
+    } else if (scenario === 'settle_boss') {
+      tier = 5;
+      minRarity = 'SR';
+      scenarioLabel = '尾關 Boss 結算 (Tier 5 保底 SR+)';
+    } else if (scenario === 'settle_small') {
+      scenarioLabel = `小關結算 (Tier ${tier})`;
+    } else if (scenario === 'shop_single') {
+      scenarioLabel = `商店單品混抽 (Tier ${tier})`;
+    } else {
+      const pkMap = { pack_card: '煉金卡包', pack_part: '零件卡包', pack_potion: '藥水卡包' };
+      const pkKey = scenario.replace('pack_', '');
+      const pkPrice = data.meta.packPrices?.[pkKey]?.price ?? 0;
+      scenarioLabel = `${pkMap[scenario]} ${pkPrice}金 (Tier ${tier})`;
+    }
+    anteSel.disabled = (scenario === 'settle_boss');
 
-    const rows = source.map(({ item, kind }) => {
-      const rar = item.rarity || 'N';
-      const base = rarityInfo(rar).baseWeight;
-      const cw = item.cabinetWeights?.[cabId] ?? 1;
-      const dm = item.alchemyEncouraged ? (disc ? 0.5 : 0.1) : 1;
-      const lockedLR = rar === 'LR' && !includeLR;
-      const finalW = lockedLR ? 0 : base * cw * dm;
-      return { item, kind, rar, base, cw, dm, lockedLR, finalW };
-    });
-    const totalW = rows.reduce((s, x) => s + x.finalW, 0);
-    const active = rows.filter(x => x.finalW > 0).sort((a, b) => b.finalW - a.finalW);
-    const banned = rows.filter(x => x.cw === 0);
-    const rTotals = {};
-    for (const x of active) rTotals[x.rar] = (rTotals[x.rar] || 0) + x.finalW;
+    let combinedRows = [];
+    const theoryRarProb = Object.fromEntries(keys.map(k => [k, 0]));
+    const actualRarProb = Object.fromEntries(keys.map(k => [k, 0]));
+    const fallbackNotes = [];
+    const refineMap = new Map();
+    const bannedMap = new Map();
+    let eligibleTotal = 0;
+
+    if (scenario === 'shop_single') {
+      const cw = data.meta.singleCategoryWeights || { card: 50, part: 30, potion: 20 };
+      const subKinds = ['card', 'part', 'potion'];
+      const wSum = subKinds.reduce((s, k) => s + Math.max(0, Number(cw[k]) || 0), 0) || 1;
+      for (const pk of subKinds) {
+        const share = Math.max(0, Number(cw[pk]) || 0) / wSum;
+        if (share <= 0) continue;
+        const subEntries = getSubPool(pk, statusScope);
+        const res = computeTwoStepPool(subEntries, { tier, minRarity, cabId, disc, includeLR });
+        eligibleTotal += res.eligibleCount;
+        for (const k of keys) {
+          theoryRarProb[k] += res.theoryRarProb[k] * share;
+          actualRarProb[k] += res.actualRarProb[k] * share;
+        }
+        const pkLabel = pk === 'card' ? '卡槽' : pk === 'part' ? '零件' : '藥水';
+        res.fallbackNotes.forEach(n => fallbackNotes.push(`[${pkLabel}] ${n}`));
+        res.excludedRefine.forEach(x => refineMap.set(x.item.id, x));
+        res.excludedBanned.forEach(x => bannedMap.set(x.item.id, x));
+        res.rows.forEach(r => combinedRows.push({ ...r, finalProb: r.finalProb * share }));
+      }
+    } else {
+      const pKind = scenario === 'pack_part' ? 'part' : scenario === 'pack_potion' ? 'potion' : 'card';
+      const res = computeTwoStepPool(getSubPool(pKind, statusScope), { tier, minRarity, cabId, disc, includeLR });
+      eligibleTotal = res.eligibleCount;
+      combinedRows = res.rows;
+      for (const k of keys) {
+        theoryRarProb[k] = res.theoryRarProb[k];
+        actualRarProb[k] = res.actualRarProb[k];
+      }
+      fallbackNotes.push(...res.fallbackNotes);
+      res.excludedRefine.forEach(x => refineMap.set(x.item.id, x));
+      res.excludedBanned.forEach(x => bannedMap.set(x.item.id, x));
+    }
+
+    combinedRows.sort((a, b) => b.finalProb - a.finalProb || a.item.name.localeCompare(b.item.name, 'zh-Hant'));
+    const refineList = Array.from(refineMap.values());
+    const bannedList = Array.from(bannedMap.values());
+    const kindLabel = pk => pk === 'card' ? '卡槽' : pk === 'part' ? '零件' : '藥水';
 
     $('poolContainer').innerHTML = `
       <div class="stats-strip">
-        <div class="stat-card"><div class="stat-label">有效卡數</div><div class="stat-val">${active.length} / ${rows.length}</div></div>
-        <div class="stat-card"><div class="stat-label">總權重</div><div class="stat-val">${totalW.toFixed(1)}</div></div>
-        ${rarityKeys().map(k => {
+        <div class="stat-card">
+          <div class="stat-label">生效場景 / 階級</div>
+          <div class="stat-val" style="font-size:14.5px;line-height:1.35">${esc(scenarioLabel)}</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">可抽出卡數</div>
+          <div class="stat-val">${eligibleTotal}</div>
+          <div class="stat-sub">精煉限定 ${refineList.length} ｜ 禁用 ${bannedList.length}</div>
+        </div>
+        ${keys.map(k => {
           const r = rarityInfo(k);
-          return `<div class="stat-card"><div class="stat-label" style="color:${r.color}">${k}</div><div class="stat-val" style="color:${r.color}">${totalW ? ((rTotals[k]||0)/totalW*100).toFixed(1) : '0.0'}%</div></div>`;
+          const tp = theoryRarProb[k] * 100;
+          const ap = actualRarProb[k] * 100;
+          const shifted = Math.abs(ap - tp) > 0.05;
+          return `<div class="stat-card">
+            <div class="stat-label" style="color:${r.color}">${k}</div>
+            <div class="stat-val" style="color:${r.color}">${ap.toFixed(1)}%</div>
+            <div class="stat-sub ${shifted ? 'shifted' : ''}">理論 ${tp.toFixed(1)}%${shifted ? ` → ${ap.toFixed(1)}%` : ''}</div>
+          </div>`;
         }).join('')}
       </div>
-      ${banned.length ? `<div class="alert-box">🚫 本機台已移出（cabinet_weight = 0）：<strong>${banned.map(x => esc(x.item.name)).join('、')}</strong></div>` : ''}
+      ${fallbackNotes.length ? `<div class="alert-box">↘️ 缺桶向下順延保底（與遊戲 shop.js 一致）：<br>${fallbackNotes.map(n => esc(n)).join('　｜　')}</div>` : ''}
+      ${refineList.length ? `<div class="alert-box" style="border-color:#4b6f9e;background:#162030;color:#c3dbff">✨ 精煉限定（升階出沒倍率 = 0）：<strong>${refineList.map(x => `${esc(x.item.name)}(${x.item.rarity})`).join('、')}</strong></div>` : ''}
+      ${bannedList.length ? `<div class="alert-box">🚫 本機台禁用（cabinet_weight = 0）：<strong>${bannedList.map(x => esc(x.item.name)).join('、')}</strong></div>` : ''}
       <table class="data-table">
-        <thead><tr><th>卡牌</th><th>稀有度</th><th>固定價</th><th>基礎</th><th>機台</th><th>圖鑑</th><th>最終權重</th><th>單抽機率</th></tr></thead>
+        <thead><tr><th>卡牌</th><th>品類</th><th>稀有度</th><th>固定價</th><th>機台 × 階倍</th><th>圖鑑</th><th>同稀有度佔比</th><th>真實單抽機率</th></tr></thead>
         <tbody>
-          ${active.map(x => {
-            const pct = totalW ? (x.finalW / totalW * 100) : 0;
+          ${combinedRows.length ? combinedRows.map(x => {
+            const pct = x.finalProb * 100;
             const r = rarityInfo(x.rar);
+            const tmTag = x.tm !== 1 ? ` <span class="badge tier">×${x.tm}</span>` : '';
             return `<tr style="cursor:pointer" data-jump-kind="${x.kind}" data-jump-id="${esc(x.item.id)}">
               <td><strong>${esc(x.item.name)}</strong> <span class="tile-id">${esc(x.item.id)}</span></td>
+              <td>${kindLabel(x.pKind)}</td>
               <td style="color:${r.color};font-weight:700">${x.rar}</td>
-              <td style="color:var(--brass)">${tierPrice(pKind, x.rar)}金</td>
-              <td>${x.base}</td>
-              <td style="color:${x.cw>1?'var(--ok)':'var(--text)'}">×${x.cw}</td>
+              <td style="color:var(--brass)">${tierPrice(x.pKind, x.rar)}金</td>
+              <td style="color:${x.cw>1?'var(--ok)':'var(--text)'}">×${x.cw}${tmTag}</td>
               <td style="color:${x.dm<1?'#e29cff':'var(--muted)'}">×${x.dm}</td>
-              <td><strong>${x.finalW.toFixed(1)}</strong></td>
-              <td><span class="bar-wrap"><span class="bar-fill" style="width:${Math.min(100, pct*4)}%"></span></span>${pct.toFixed(2)}%</td>
+              <td>${x.inBucketPct.toFixed(1)}%</td>
+              <td><span class="bar-wrap"><span class="bar-fill" style="width:${Math.min(100, pct*4)}%"></span></span><strong>${pct.toFixed(2)}%</strong></td>
             </tr>`;
-          }).join('')}
+          }).join('') : '<tr><td colspan="8" style="text-align:center;color:var(--muted);padding:24px">目前篩選條件下無可抽取卡牌。</td></tr>'}
         </tbody>
       </table>`;
     $('poolContainer').querySelectorAll('[data-jump-id]').forEach(el => {
@@ -1313,15 +2602,29 @@
 
   async function saveData() {
     if (!data) return;
+    clearTimeout(setDirty._autoTimer);
     data.meta.updatedAt = new Date().toISOString().slice(0, 10);
     const jsonText = JSON.stringify(data, null, 2) + '\n';
     if (serverMode) {
       try {
-        const res = await fetch('/api/cards', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: jsonText });
-        const j = await res.json();
-        if (!res.ok || !j.ok) throw new Error(j.error || 'HTTP ' + res.status);
-        setDirty(false); toast('已儲存至 data/cards.json');
-      } catch (e) { toast('儲存失敗：' + e.message, true); }
+        const res = await fetch('/api/cards', {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain; charset=utf-8' },
+          body: jsonText
+        });
+        const rawText = await res.text();
+        let j = null;
+        try { j = JSON.parse(rawText); } catch (_) { j = null; }
+        if (!res.ok || (j && j.ok === false)) {
+          throw new Error((j && j.error) ? j.error : `HTTP ${res.status} ${rawText.slice(0, 80)}`);
+        }
+        const savedAt = j?.savedAt || new Date().toTimeString().slice(0, 8);
+        setDirty(false);
+        setConn('ok', `已儲存 ${savedAt}（Alt+S 直接寫回）`);
+        toast(`已儲存至 data/cards.json（${savedAt}）`);
+      } catch (e) {
+        toast('儲存失敗：' + e.message + '（請確認已重啟新版 tools/啟動卡牌編輯器.bat）', true);
+      }
       return;
     }
     if (fileHandle) {
@@ -1381,10 +2684,30 @@
     const card = cloneFrom ? JSON.parse(JSON.stringify(cloneFrom)) : {
       id: 'new_card_' + n, name: '新煉金卡 ' + n, rarity: 'N', category: 'hardware',
       tags: [], alchemyEncouraged: false, isBullet: false, isFuse: false, isScaling: false,
-      hooks: ['onSlotScore'], description: '', refineNote: '', params: {}, cabinetWeights: defaultWeights(), status: 'draft', notes: ''
+      hooks: ['onSlotScore'], cardText: '', description: '', refineNote: '', params: {},
+      cabinetWeights: defaultWeights(), status: 'draft', notes: '',
+      hasMultiTier: false, prevCardId: null, nextCardId: null, tierWeightMult: 1
     };
-    if (cloneFrom) { card.id = cloneFrom.id + '_copy_' + n; card.name = cloneFrom.name + ' (複製)'; card.status = 'draft'; }
-    data.cards.unshift(card);
+    if (cloneFrom) {
+      card.id = cloneFrom.id + '_copy_' + n;
+      card.name = cloneFrom.name + ' (複製)';
+      card.status = 'draft';
+      card.hasMultiTier = false;
+      card.prevCardId = null;
+      card.nextCardId = null;
+      card.tierWeightMult = 1;
+      // Insert right after cloneFrom (or end of its chain) instead of jumping to index 0
+      const ch = getChainInfo('card', cloneFrom.id);
+      const anchorIds = new Set(ch.members.length ? ch.members.map(m => m.id) : [cloneFrom.id]);
+      let lastIdx = -1;
+      for (let i = 0; i < data.cards.length; i++) {
+        if (anchorIds.has(data.cards[i].id)) lastIdx = i;
+      }
+      if (lastIdx >= 0) data.cards.splice(lastIdx + 1, 0, card);
+      else data.cards.push(card);
+    } else {
+      data.cards.unshift(card);
+    }
     selection = { kind: 'card', id: card.id };
     setDirty(true); switchTab('cards'); renderAll(); $('eName')?.focus();
   }
@@ -1395,10 +2718,30 @@
     while (allAlchemyItems().some(c => c.id === 'new_item_' + n)) n++;
     const item = cloneFrom ? JSON.parse(JSON.stringify(cloneFrom)) : {
       id: 'new_item_' + n, name: '新消耗卡 ' + n, type: 'potion', rarity: 'N', duration: 'permanent',
-      tags: [], alchemyEncouraged: false, description: '', params: {}, cabinetWeights: defaultWeights(), status: 'draft', notes: ''
+      tags: [], alchemyEncouraged: false, cardText: '', description: '', params: {},
+      cabinetWeights: defaultWeights(), status: 'draft', notes: '',
+      hasMultiTier: false, prevCardId: null, nextCardId: null, tierWeightMult: 1
     };
-    if (cloneFrom) { item.id = cloneFrom.id + '_copy_' + n; item.name = cloneFrom.name + ' (複製)'; item.status = 'draft'; }
-    data.consumables.push(item);
+    if (cloneFrom) {
+      item.id = cloneFrom.id + '_copy_' + n;
+      item.name = cloneFrom.name + ' (複製)';
+      item.status = 'draft';
+      item.hasMultiTier = false;
+      item.prevCardId = null;
+      item.nextCardId = null;
+      item.tierWeightMult = 1;
+      // Insert right after cloneFrom (or end of its chain)
+      const ch = getChainInfo('consumable', cloneFrom.id);
+      const anchorIds = new Set(ch.members.length ? ch.members.map(m => m.id) : [cloneFrom.id]);
+      let lastIdx = -1;
+      for (let i = 0; i < data.consumables.length; i++) {
+        if (anchorIds.has(data.consumables[i].id)) lastIdx = i;
+      }
+      if (lastIdx >= 0) data.consumables.splice(lastIdx + 1, 0, item);
+      else data.consumables.push(item);
+    } else {
+      data.consumables.push(item);
+    }
     selection = { kind: 'consumable', id: item.id };
     setDirty(true); switchTab('consumables'); renderAll(); $('cName')?.focus();
   }
@@ -1436,11 +2779,13 @@
       if (selection.kind === 'card') {
         const i = data.cards.findIndex(x => x.id === selection.id);
         if (i < 0 || !confirm(`確定刪除煉金卡「${data.cards[i].name}」？`)) return;
+        unlinkAllTiers('card', data.cards[i]);
         data.cards.splice(i, 1);
         selection = data.cards.length ? { kind: 'card', id: data.cards[0].id } : { kind: null, id: null };
       } else if (selection.kind === 'consumable') {
         const i = data.consumables.findIndex(x => x.id === selection.id);
         if (i < 0 || !confirm(`確定刪除消耗卡「${data.consumables[i].name}」？`)) return;
+        unlinkAllTiers('consumable', data.consumables[i]);
         data.consumables.splice(i, 1);
         selection = data.consumables.length ? { kind: 'consumable', id: data.consumables[0].id } : { kind: null, id: null };
       }
@@ -1452,7 +2797,11 @@
       data.recipes.push({ id: 'recipe_' + Date.now(), inputs: [items[0].id, items[1].id], output: items[0].id, notes: '' });
       setDirty(true); renderAll();
     };
-    ['poolKind', 'poolCabinet', 'poolDiscovery', 'poolIncludeLR'].forEach(id => $(id).onchange = renderPool);
+    ['poolScenario', 'poolAnte', 'poolCabinet', 'poolDiscovery', 'poolStatusScope', 'poolIncludeLR'].forEach(id => $(id).onchange = renderPool);
+    $('chkAutoSave').onchange = e => {
+      localStorage.setItem('pachinchemy_editor_autosave', e.target.checked ? '1' : '0');
+      if (e.target.checked && dirty && serverMode) saveData();
+    };
 
     // Quick-reference modal
     const refData = {
@@ -1528,7 +2877,7 @@
     $('refModal').onclick = e => { if (e.target === $('refModal')) $('refModal').classList.remove('open'); };
 
     window.addEventListener('keydown', e => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); saveData(); }
+      if ((e.ctrlKey || e.metaKey || e.altKey) && e.key.toLowerCase() === 's') { e.preventDefault(); saveData(); }
       if (e.key === 'Escape') $('refModal').classList.remove('open');
     });
     window.addEventListener('beforeunload', e => { if (dirty) { e.preventDefault(); e.returnValue = ''; } });

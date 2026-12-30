@@ -84,6 +84,11 @@ const WUXING_POTION_META = Object.freeze({
 const CARD_ORB_MAP = Object.freeze({
   gold_bullet: 'orb-gold',
   heavy_lead: 'orb-heavy-lead',
+  flame_bullet: 'orb-flame',
+  ice_bullet: 'orb-ice',
+  flint_bullet: 'orb-flint',
+  steam_bullet: 'orb-steam',
+  forged_bullet: 'orb-forged',
   forbidden_stone: 'orb-forbidden',
   part_fire_stone: 'orb-el-fire',
   part_water_stone: 'orb-el-water',

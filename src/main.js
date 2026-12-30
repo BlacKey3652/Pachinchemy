@@ -5,7 +5,7 @@ import { createBoard } from './engine/board.js';
 import { World } from './engine/world.js';
 import { CLASSIC_CABINET } from './cabinets/classic.js';
 import { createHookBus } from './cards/hooks.js';
-import { loadCardCatalog, getValidPinsForPart, getCardDynamicStat } from './cards/catalog.js';
+import { loadCardCatalog, getValidPinsForPart, getValidSlotsForPart, isSlotTargetPart, getCardDynamicStat } from './cards/catalog.js';
 import { createStageController } from './rules/stage.js';
 import { getShownBallBase } from './rules/scoring.js';
 import { createRun } from './run/run.js';
@@ -338,6 +338,7 @@ const overlays = createOverlays({
     },
     addGold(n) {
       run.gold += n;
+      stage?.syncDynamicGoldMult?.();
       syncUI();
     },
     addStageStone(n) {
@@ -420,13 +421,62 @@ function regenerateShopShelf(tag = 'init') {
   run.shopGeneratedKey = `${run.currentStageIndex}-${run.shopGenerationId}`;
 }
 
+function hasValidPartTarget(partId) {
+  return isSlotTargetPart(partId)
+    ? getValidSlotsForPart(partId, board).length > 0
+    : getValidPinsForPart(partId, board.pins).length > 0;
+}
+
 function getPartTargetPinIds() {
-  if (!pendingPart) return null;
+  if (!pendingPart || isSlotTargetPart(pendingPart.card.id)) return null;
   const valid = getValidPinsForPart(pendingPart.card.id, board.pins);
   return new Set(valid.map((p) => p.id));
 }
 
+function getPartTargetSlots() {
+  if (!pendingPart || !isSlotTargetPart(pendingPart.card.id)) return null;
+  return getValidSlotsForPart(pendingPart.card.id, board);
+}
+
+function applyPartToSlot(partCard, slot) {
+  if (partCard.id === 'split_divider') {
+    run.permanentSlotSplits[slot.index] = true;
+    board.setSlotSplit(slot.index, true);
+    synth.elementLit('metal');
+    haptics.tap();
+    showToast(`已永久分流化合槽 #${slot.index + 1}`);
+    finishPendingPart();
+    return;
+  }
+  if (partCard.id === 'steam_jet') {
+    if (!Array.isArray(run.stageSteamJets)) run.stageSteamJets = Array(10).fill(false);
+    run.stageSteamJets[slot.index] = true;
+    board.setSteamJets(run.stageSteamJets);
+    synth.elementLit('air');
+    haptics.tap();
+    showToast(`已安裝蒸氣噴射（半槽 #${slot.index + 1}，本關有效）`);
+    finishPendingPart();
+  }
+}
+
 function startPendingPart(cardInst, returnTab = 'shop') {
+  if (isSlotTargetPart(cardInst.id)) {
+    const slots = getValidSlotsForPart(cardInst.id, board);
+    if (!slots.length) {
+      showToast(cardInst.id === 'split_divider' ? '所有化合槽皆已分流！' : '所有半槽皆已安裝蒸氣噴射！');
+      return false;
+    }
+    pendingPart = { card: cardInst, returnTab };
+    isBoardModifyMode = true;
+    drawerOpen = false;
+    bumpBoardRender(560);
+    const banner = document.getElementById('partTargetBanner');
+    const textEl = document.getElementById('partTargetText');
+    if (textEl) textEl.textContent = `使用《${cardInst.name}》｜請點選發亮化合槽安裝`;
+    banner?.classList.remove('hidden');
+    syncUI();
+    return true;
+  }
   const valid = getValidPinsForPart(cardInst.id, board.pins);
   if (!valid.length) {
     showToast('檯面上目前無合法目標釘！');
@@ -536,6 +586,15 @@ function useConsumableCard(cardInst, { fromTab = 'shop', consumeFromBackpack = f
     return true;
   }
   if (cardInst.kind === 'part') {
+    if (isSlotTargetPart(cardInst.id)) {
+      const slots = getValidSlotsForPart(cardInst.id, board);
+      if (!slots.length) {
+        showToast(cardInst.id === 'split_divider' ? '所有化合槽皆已分流！' : '所有半槽皆已安裝蒸氣噴射！');
+        return false;
+      }
+      if (consumeFromBackpack) run.removeCardFromBackpack(cardInst.uid);
+      return startPendingPart(cardInst, fromTab);
+    }
     const valid = getValidPinsForPart(cardInst.id, board.pins);
     if (!valid.length) {
       showToast('檯面上目前無合法目標釘！');
@@ -631,8 +690,10 @@ function buyOfferAndUse(offerIdx) {
   const offer = run.shopOffers[offerIdx];
   if (!offer || offer.sold || offer.card.kind === 'card') return;
   if (run.gold < offer.card.price) { showToast('金幣不足'); return; }
-  if (offer.card.kind === 'part' && !getValidPinsForPart(offer.card.id, board.pins).length) {
-    showToast('檯面上目前無合法目標釘！');
+  if (offer.card.kind === 'part' && !hasValidPartTarget(offer.card.id)) {
+    showToast(isSlotTargetPart(offer.card.id)
+      ? (offer.card.id === 'split_divider' ? '所有化合槽皆已分流！' : '所有半槽皆已安裝蒸氣噴射！')
+      : '檯面上目前無合法目標釘！');
     return;
   }
   run.gold -= offer.card.price;
@@ -723,8 +784,10 @@ function claimPackCard(choiceIdx, targetSlotIdx = -1) {
   const chosen = pk.cards[choiceIdx];
   if (!chosen) return;
   if (pk.packKind === 'part' || pk.packKind === 'potion') {
-    if (pk.packKind === 'part' && !getValidPinsForPart(chosen.id, board.pins).length) {
-      showToast('無合法目標釘，已安全取消消耗');
+    if (pk.packKind === 'part' && !hasValidPartTarget(chosen.id)) {
+      showToast(isSlotTargetPart(chosen.id)
+        ? '無合法目標化合槽，已安全取消消耗'
+        : '無合法目標釘，已安全取消消耗');
       run.openPack = null;
       shopView.render(run.getCurrentStage());
       syncUI();
@@ -919,8 +982,10 @@ const shopView = createShopView({
       showToast('測試專用展示卡，無實際消耗效果');
       return;
     }
-    if (card.kind === 'part' && !getValidPinsForPart(card.id, board.pins).length) {
-      showToast('檯面上目前無合法目標釘！');
+    if (card.kind === 'part' && !hasValidPartTarget(card.id)) {
+      showToast(isSlotTargetPart(card.id)
+        ? (card.id === 'split_divider' ? '所有化合槽皆已分流！' : '所有半槽皆已安裝蒸氣噴射！')
+        : '檯面上目前無合法目標釘！');
       return;
     }
     const taken = run.takeFromAlchemy(source, key);
@@ -952,15 +1017,20 @@ const shopView = createShopView({
     showToast(`鍊成產出《${out.name}》`);
   },
   onOpenRecipeBook: () => {
+    const recipes = catalog?.meta?.recipes || [];
+    const lines = recipes.length
+      ? recipes.map((r) => `・${r.notes || `${r.inputs.join(' + ')} → ${r.output}`}`).join('\n')
+      : '（尚無已知配方）';
     overlays.openInfoInspect({
-      badge: '鍊成配方書（原型示意）',
-      title: '卡牌鍊成配方',
-      sub: '兩張素材 | 產出成品',
-      desc: '將任意兩張素材拖入左側兩格素材槽並點擊「鍊成」，即可進行卡牌鍊成。\n\n※ 原型測試階段固定產出《強化齒輪》，正式多階精煉與專屬配方將於後續版本開放。',
+      badge: '鍊成配方書',
+      title: '卡牌鍊成與精煉',
+      sub: '同卡精煉 | 配方鍊成 | 自由鍊成',
+      desc: `・卡片精煉：投入 2 張同階多階卡，必升至下一階。\n・配方鍊成：投入特定組合，必產出指定成品。\n・自由鍊成：依素材平均稀有度抽取（25% 升 1 階，最高 UR）。\n\n【已知配方】\n${lines}`,
       artHtml: `<span class="inspect-svg" style="color:#f5c84c;">${UI_SVGS.book}</span>`,
       theme: 'info'
     });
-  }
+  },
+  getAlchemyPreview: () => run.evaluateAlchemyPreview(catalog)
 });
 
 const launchControl = createLaunchControl({
@@ -1079,7 +1149,17 @@ function handleVisualEvent(ev) {
       });
       break;
     case 'goldScored':
-      // Replaced by two-step ascending coin chime inside slotScore for gold balls
+      // Replaced by two-step ascending coin chime inside slotScore for gold balls; still sync gold_reserve live mult
+      if (stage) {
+        dock.syncMachineMult(stage.params.machineMult);
+        for (let i = 0; i < (run.equippedCards?.length || 0); i++) {
+          const c = run.equippedCards[i];
+          if (c && c.id === 'gold_reserve') {
+            dock.syncCardDynamicBadge(i, c, 0, { run, stage });
+          }
+        }
+        overlays.refreshLiveInspect();
+      }
       break;
     case 'stoneProduced':
       showToast(`賢者原石 +${ev.count}`);
@@ -1127,6 +1207,12 @@ function handleVisualEvent(ev) {
       dock.pulseGauge('mult', ev.delta ?? 0.01);
       overlays.refreshLiveInspect();
       break;
+    case 'luckyStoneTrigger':
+      if (run.macroMode === 'play') {
+        synth.resonance();
+        showToast(`${ev.cardName || '幸運之石'}發動！開局持有 ${ev.stones} 顆賢者原石`);
+      }
+      break;
     case 'splitArrayTrigger':
       synth.highFeverAwaken();
       haptics.heavy();
@@ -1137,6 +1223,29 @@ function handleVisualEvent(ev) {
         theme: 'fever',
         tier: 'major'
       });
+      break;
+    case 'goldenArrayTrigger':
+      synth.highFeverAwaken();
+      haptics.heavy();
+      dock.pulseCardSlot(ev.slotIndex);
+      overlays.enqueueBanner({
+        title: ev.highFever ? '高級黃金鍊成陣' : '黃金鍊成陣',
+        subtitle: '無爆爐口・固定 5 顆爐心彈・高分十半槽！',
+        theme: 'high_fever',
+        tier: 'major',
+        durationMs: 2600
+      });
+      break;
+    case 'steamJet':
+      synth.padHit();
+      effects.addSteamJetPuff(ev.x, ev.y);
+      break;
+    case 'iceSplit':
+      synth.ballHit(240);
+      effects.addIceSplitFx(ev.x, ev.y);
+      break;
+    case 'flintIgnite':
+      synth.elementLit('fire');
       break;
     case 'compoundChamberTrigger':
       synth.resonance();
@@ -1163,26 +1272,45 @@ function handleVisualEvent(ev) {
       });
       break;
     case 'deathAlchemyTrigger':
+      synth.elementLit('earth');
+      haptics.tap();
+      dock.pulseCardSlot(ev.slotIndex);
+      dock.syncCardDynamicBadge(ev.slotIndex, run.equippedCards[ev.slotIndex], ev.gained, { run, stage });
+      overlays.refreshLiveInspect();
+      showToast(`死亡鍊成：復活庫存 +${ev.gained}`);
+      break;
+    case 'fuseDamaged':
+      synth.burstHit();
+      haptics.heavy();
+      effects.addBurstEffect(ev.x, ev.y);
+      if (!ev.broken && ev.slotIndex >= 0 && run.equippedCards[ev.slotIndex]) {
+        dock.pulseCardSlot(ev.slotIndex);
+        dock.syncCardDynamicBadge(ev.slotIndex, run.equippedCards[ev.slotIndex], 0, { run, stage });
+      }
+      showToast(ev.broken ? `${ev.cardName || '保險絲'}燒毀！` : `${ev.cardName || '高級保險絲'}扛下爆爐！`);
+      syncUI();
+      break;
+    case 'waveRevived':
       synth.highFeverAwaken();
       haptics.heavy();
-      dock.pulseCardSlot(ev.slotIndex);
+      if (ev.slotIndex >= 0 && run.equippedCards[ev.slotIndex]) {
+        dock.pulseCardSlot(ev.slotIndex);
+        dock.syncCardDynamicBadge(ev.slotIndex, run.equippedCards[ev.slotIndex], 0, { run, stage });
+      }
       overlays.enqueueBanner({
-        title: '死亡鍊成',
-        subtitle: `獲得 +${ev.gained} 次復活庫存！`,
-        theme: 'high_fever',
+        title: `${ev.label || '復活'}・復活`,
+        subtitle: '成功攔截爆爐・本波平安度過！',
+        theme: ev.source === 'death_alchemy' ? 'high_fever' : 'burst',
         tier: 'major'
       });
+      overlays.refreshLiveInspect();
+      syncUI();
       break;
     case 'fuseBurned':
       synth.burstHit();
       haptics.heavy();
       effects.addBurstEffect(ev.x, ev.y);
-      overlays.enqueueBanner({
-        title: '保險絲燒毀復活',
-        subtitle: ev.revivedNow ? '已攔截爆爐・本波平安度過！' : '保險絲已額外損耗！',
-        theme: 'burst',
-        tier: 'major'
-      });
+      showToast(`${ev.cardName || '保險絲'}燒毀！`);
       syncUI();
       break;
     case 'burstHit':
@@ -1490,6 +1618,7 @@ function syncStageIconStrip() {
 }
 
 function syncUI() {
+  stage?.syncDynamicGoldMult?.();
   const buy = run.macroMode === 'buy';
   phoneScreen.classList.toggle('drawer-open', drawerOpen);
   phoneScreen.classList.toggle('phase-buy', buy);
@@ -1509,6 +1638,12 @@ function syncUI() {
     forbiddenCount: forbCount,
     lockCardDrag: Boolean(pendingPart || resumeFrozen)
   });
+  for (let i = 0; i < (run.equippedCards?.length || 0); i++) {
+    const c = run.equippedCards[i];
+    if (c && c.id === 'gold_reserve') {
+      dock.syncCardDynamicBadge(i, c, 0, { run, stage });
+    }
+  }
   dock.syncDrawerPosition();
   hud.update();
   statusBar.update({
@@ -1902,8 +2037,20 @@ function bindPlayfieldGestures() {
     if (drawerOpen || resumeFrozen || skipSettling) return;
     const lp = clientToBoardLogical(e.clientX, e.clientY);
 
-    // 0. Non-cancellable alchemy part pin selection mode
+    // 0. Non-cancellable alchemy part pin/slot selection mode
     if (pendingPart && lp) {
+      if (isSlotTargetPart(pendingPart.card.id)) {
+        const validSlots = getPartTargetSlots() || [];
+        const pTop = board.slots.dividerNormalTop;
+        const pBot = board.slots.pocketVisualBottom;
+        const hit = validSlots.find((s) => lp.x >= s.x0 && lp.x <= s.x1 && lp.y >= pTop - 16 && lp.y <= pBot + 10);
+        if (hit) {
+          applyPartToSlot(pendingPart.card, hit);
+        } else {
+          showToast('請點選發亮的合法目標化合槽');
+        }
+        return;
+      }
       const validIds = getPartTargetPinIds();
       let best = null;
       let bestD2 = 20 * 20;
@@ -2148,7 +2295,8 @@ function frame(ts) {
       plunger: launchControl.state,
       effects,
       isP0: run.macroMode === 'play' && stage?.state.phase === 'ready' && !drawerOpen,
-      partTargetPinIds: getPartTargetPinIds()
+      partTargetPinIds: getPartTargetPinIds(),
+      partTargetSlots: getPartTargetSlots()
     });
   }
 

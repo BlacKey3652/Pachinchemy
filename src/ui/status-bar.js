@@ -244,11 +244,16 @@ export function createStatusBarController({ getPhoneDims }) {
 
       const rem = stageState?.leadsRemaining ?? 20;
       const tot = stageState?.leadsTotal ?? 20;
-      const bulletIcoCls = stageState?.activeBulletKind === 'gold'
-        ? 'ico-gold sm'
-        : stageState?.activeBulletKind === 'heavy_lead'
-          ? 'ico-heavy-lead'
-          : 'ico-lead';
+      const bulletIcoMap = {
+        gold: 'ico-gold sm',
+        heavy_lead: 'ico-heavy-lead',
+        flame_bullet: 'ico-flame',
+        ice_bullet: 'ico-ice',
+        flint_bullet: 'ico-flint',
+        steam_bullet: 'ico-steam',
+        forged_bullet: 'ico-forged'
+      };
+      const bulletIcoCls = bulletIcoMap[stageState?.activeBulletKind] || 'ico-lead';
       const rightHtml = rem > 0
         ? `<div class="bsb-right-pill"><span class="${bulletIcoCls}"></span><span>${rem}</span><span class="bsb-dim">/${tot}</span></div>`
         : `<div class="bsb-right-pill is-gold" title="已產出金彈數"><span class="ico-gold sm"></span><span>${econ?.furnaceSpawns ?? 0}</span></div>`;

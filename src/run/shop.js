@@ -15,15 +15,16 @@ export function getHazardRerollCost(stageType, rerollCount = 0) {
   return m;
 }
 
-export function getTierWeights(tier = 1, minRarity = null) {
-  const idx = Math.max(0, Math.min(TUNING.RARITY_TIER_WEIGHTS.length - 1, (tier | 0) - 1));
-  const raw = TUNING.RARITY_TIER_WEIGHTS[idx];
+export function getTierWeights(tier = 1, minRarity = null, tierTable = null) {
+  const table = Array.isArray(tierTable) && tierTable.length ? tierTable : TUNING.RARITY_TIER_WEIGHTS;
+  const idx = Math.max(0, Math.min(table.length - 1, (tier | 0) - 1));
+  const raw = table[idx];
   const minIdx = minRarity ? TUNING.RARITY_ORDER.indexOf(minRarity) : -1;
   return raw.map((w, i) => (i < minIdx ? 0 : w));
 }
 
-export function rollRarityForTier(rng, tier = 1, minRarity = null) {
-  const weights = getTierWeights(tier, minRarity);
+export function rollRarityForTier(rng, tier = 1, minRarity = null, tierTable = null) {
+  const weights = getTierWeights(tier, minRarity, tierTable);
   const total = weights.reduce((s, w) => s + w, 0);
   if (total <= 0) {
     return minRarity || 'N';
@@ -44,8 +45,9 @@ function weightedPick(pool, rng, cabinetId) {
   if (!pool.length) return null;
   const weights = pool.map((c) => {
     const cw = c.cabinetWeights?.[cabinetId] ?? 1;
+    const tm = c.tierWeightMult ?? 1;
     const dm = 1.0; // Wave-1 discovery mult
-    return Math.max(0, cw * dm);
+    return Math.max(0, cw * tm * dm);
   });
   const total = weights.reduce((s, w) => s + w, 0);
   if (total <= 0) return pool[rng.int(pool.length)];
@@ -67,12 +69,18 @@ export function rollCardFromPool(pool, rng, {
   tier = 1,
   cabinetId = 'prima_materia',
   excludeIds = new Set(),
-  minRarity = null
+  minRarity = null,
+  tierTable = null
 } = {}) {
-  const eligible = pool.filter((c) => !excludeIds.has(c.id) && (c.cabinetWeights?.[cabinetId] ?? 1) > 0);
+  const eligible = pool.filter((c) => {
+    if (excludeIds.has(c.id)) return false;
+    const cw = c.cabinetWeights?.[cabinetId] ?? 1;
+    const tm = c.tierWeightMult ?? 1;
+    return cw > 0 && tm > 0;
+  });
   if (!eligible.length) return null;
 
-  const targetRarity = rollRarityForTier(rng, tier, minRarity);
+  const targetRarity = rollRarityForTier(rng, tier, minRarity, tierTable);
   const targetIdx = Math.max(0, TUNING.RARITY_ORDER.indexOf(targetRarity));
   const minIdx = minRarity ? Math.max(0, TUNING.RARITY_ORDER.indexOf(minRarity)) : 0;
 
@@ -103,13 +111,16 @@ export function rollCardFromPool(pool, rng, {
   return weightedPick(candidates, rng, cabinetId);
 }
 
-function rollSingleCategory(rng) {
-  const w = TUNING.SHOP_SINGLE_CATEGORY_WEIGHTS;
-  const total = (w.card || 0) + (w.part || 0) + (w.potion || 0);
+function rollSingleCategory(rng, categoryWeights = null) {
+  const w = categoryWeights || TUNING.SHOP_SINGLE_CATEGORY_WEIGHTS;
+  const c = Number(w.card ?? 50);
+  const p = Number(w.part ?? 30);
+  const po = Number(w.potion ?? 20);
+  const total = c + p + po;
   let roll = rng.next() * total;
-  if (roll < w.card) return 'card';
-  roll -= w.card;
-  if (roll < w.part) return 'part';
+  if (roll < c) return 'card';
+  roll -= c;
+  if (roll < p) return 'part';
   return 'potion';
 }
 
@@ -118,20 +129,26 @@ export function generateShopOffers(catalog, rng, {
   cabinetId = 'prima_materia',
   makeUid = () => `s-${Math.random().toString(36).slice(2, 8)}`
 } = {}) {
+  const meta = catalog?.meta || {};
+  const tierTable = meta.rarityTierWeights || null;
+  const catWeights = meta.singleCategoryWeights || null;
+  const packPrices = meta.packPrices || {};
   const excludeIds = new Set();
   const offers = [];
   for (let i = 0; i < 4; i++) {
-    const cat = rollSingleCategory(rng);
+    const cat = rollSingleCategory(rng, catWeights);
     let def = rollCardFromPool(catalog.byKind[cat] || [], rng, {
       tier: ante,
       cabinetId,
-      excludeIds
+      excludeIds,
+      tierTable
     });
     if (!def) {
       def = rollCardFromPool(catalog.all || [], rng, {
         tier: ante,
         cabinetId,
-        excludeIds
+        excludeIds,
+        tierTable
       });
     }
     if (!def) continue;
@@ -144,9 +161,9 @@ export function generateShopOffers(catalog, rng, {
   }
 
   const packs = [
-    { key: 'pack_card', kind: 'card', name: '煉金卡包', price: TUNING.SHOP_PACK_PRICES.card, sold: false },
-    { key: 'pack_part', kind: 'part', name: '零件卡包', price: TUNING.SHOP_PACK_PRICES.part, sold: false },
-    { key: 'pack_potion', kind: 'potion', name: '藥水卡包', price: TUNING.SHOP_PACK_PRICES.potion, sold: false }
+    { key: 'pack_card', kind: 'card', name: '煉金卡包', price: packPrices.card ?? TUNING.SHOP_PACK_PRICES.card, sold: false },
+    { key: 'pack_part', kind: 'part', name: '零件卡包', price: packPrices.part ?? TUNING.SHOP_PACK_PRICES.part, sold: false },
+    { key: 'pack_potion', kind: 'potion', name: '藥水卡包', price: packPrices.potion ?? TUNING.SHOP_PACK_PRICES.potion, sold: false }
   ];
 
   return { offers, packs };
@@ -158,6 +175,7 @@ export function generatePackChoices(catalog, rng, {
   cabinetId = 'prima_materia',
   makeUid = () => `p-${Math.random().toString(36).slice(2, 8)}`
 } = {}) {
+  const tierTable = catalog?.meta?.rarityTierWeights || null;
   const pool = catalog.byKind[packKind] || catalog.all;
   const excludeIds = new Set();
   const choices = [];
@@ -165,7 +183,8 @@ export function generatePackChoices(catalog, rng, {
     const def = rollCardFromPool(pool, rng, {
       tier: ante,
       cabinetId,
-      excludeIds
+      excludeIds,
+      tierTable
     });
     if (!def) break;
     excludeIds.add(def.id);
@@ -179,6 +198,7 @@ export function generateSettlementRewards(catalog, rng, {
   cabinetId = 'prima_materia',
   makeUid = () => `r-${Math.random().toString(36).slice(2, 8)}`
 } = {}) {
+  const tierTable = catalog?.meta?.rarityTierWeights || null;
   const baseAnte = stageDef?.ante ?? 1;
   const isBoss = stageDef?.type === 'boss';
   const isMid = stageDef?.type === 'mid';
@@ -193,7 +213,8 @@ export function generateSettlementRewards(catalog, rng, {
       tier,
       cabinetId,
       excludeIds,
-      minRarity
+      minRarity,
+      tierTable
     });
     if (!def) break;
     excludeIds.add(def.id);

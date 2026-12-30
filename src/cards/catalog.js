@@ -32,12 +32,30 @@ export const WAVE1_CARD_IDS = Object.freeze([
 
 export const CARD_EMOJI_MAP = Object.freeze({
   red_stone_pocket: '👛',
+  red_stone_pocket_t2: '👛',
+  red_stone_pocket_t3: '👛',
+  valve_artisan: '🔩',
+  valve_artisan_t2: '🔩',
+  valve_artisan_t3: '🔩',
+  gold_reserve: '💰',
   forbidden_stone: '🟣',
   fuse: '🧨',
+  advanced_fuse: '🔋',
   gold_bullet: '🟡',
   heavy_lead: '⚫',
+  ice_bullet: '🧊',
+  flame_bullet: '🔥',
+  flint_bullet: '🪨',
+  steam_bullet: '💨',
+  forged_bullet: '🔨',
+  lucky_stone: '🍀',
+  lucky_stone_t2: '🍀',
+  lucky_stone_t3: '🍀',
   split_array: '🔱',
+  advanced_split_array: '👑',
   compound_chamber: '🔷',
+  compound_chamber_t2: '🔷',
+  compound_chamber_t3: '🔷',
   element_array: '✨',
   death_alchemy: '💀',
   part_fire_stone: '🔥',
@@ -46,6 +64,8 @@ export const CARD_EMOJI_MAP = Object.freeze({
   part_earth_stone: '⛰',
   reinforced_gear: '⚙️',
   pin_puller: '🔧',
+  split_divider: '🧱',
+  steam_jet: '♨️',
   potion_earth: '🟤',
   potion_metal: '⚪',
   potion_water: '🔵',
@@ -92,14 +112,13 @@ export const FOIL_TEST_CARDS = Object.freeze(
   })()
 );
 
-const WAVE1_SET = new Set(WAVE1_CARD_IDS);
+const IMPLEMENTED_STATUSES = new Set(['implemented', 'implemented_modified']);
 
 const MODIFY_CATS = new Set(['hardware', 'fuse', 'bullet']);
 
 /**
- * Shared dynamic-stat accessor for numeric/scaling cards (FB-059 / FB-060).
- * Always returns a live stat descriptor (including 0 values like `+0.00`) so small card badges
- * and large inspection segmented sub-bars stay consistent across all scaling/numeric cards.
+ * Shared dynamic-stat accessor for numeric/scaling cards (FB-059 / FB-060 / FB-114).
+ * Returns null when a card has no visible dynamic stat (e.g. death_alchemy with 0 savedRevives).
  */
 export function getCardDynamicStat(card, ctx = null) {
   if (!card) return null;
@@ -114,8 +133,70 @@ export function getCardDynamicStat(card, ctx = null) {
       subText: `目前倍率 ${formatted}`
     };
   }
-  void ctx;
+  if (card.id === 'gold_reserve') {
+    const step = Number(card.params?.goldStep || 10);
+    const per = Number(card.params?.multPerStep || 0.02);
+    const gold = Number(ctx?.run?.gold ?? card.state?.lastGold ?? 0);
+    const val = Math.floor(Math.max(0, gold) / step) * per;
+    const formatted = `+${val.toFixed(2)}`;
+    return {
+      key: 'goldReserveMult',
+      label: '目前倍率',
+      value: val,
+      badgeText: formatted,
+      subText: `目前倍率 ${formatted}`
+    };
+  }
+  if (card.id === 'death_alchemy') {
+    const saved = Math.max(0, Math.floor(Number(card.state?.savedRevives || 0)));
+    if (saved <= 0) return null;
+    return {
+      key: 'savedRevives',
+      label: '復活庫存',
+      value: saved,
+      badgeText: `${saved}`,
+      subText: `復活庫存 ${saved}`
+    };
+  }
+  if (card.id === 'advanced_fuse') {
+    const chances = Array.isArray(card.params?.breakChances) && card.params.breakChances.length
+      ? card.params.breakChances
+      : [0.2, 0.4, 0.6, 0.8, 1];
+    const uses = Math.max(0, Math.floor(Number(card.state?.uses || 0)));
+    const nextChance = chances[Math.min(uses, chances.length - 1)];
+    const pct = `${Math.round(nextChance * 100)}%`;
+    return {
+      key: 'breakChance',
+      label: '損壞機率',
+      value: nextChance,
+      badgeText: pct,
+      subText: `損壞機率 ${pct}`
+    };
+  }
   return null;
+}
+
+export function isSlotTargetPart(partId) {
+  return partId === 'split_divider' || partId === 'steam_jet';
+}
+
+export function getValidSlotsForPart(partId, board) {
+  if (!board || !board.slots) return [];
+  if (partId === 'split_divider') {
+    const bounds = board.slots.groupBounds || [];
+    const isSplit = board.slots.isSplit || [];
+    return bounds
+      .filter((g) => !isSplit[g.group])
+      .map((g) => ({ type: 'mainGroup', index: g.group, x0: g.left, x1: g.right, cx: g.cx }));
+  }
+  if (partId === 'steam_jet') {
+    const bounds = board.slots.halfBounds || [];
+    const jets = board.slots.steamJets || [];
+    return bounds
+      .filter((h) => !jets[h.halfIndex])
+      .map((h) => ({ type: 'halfSlot', index: h.halfIndex, x0: h.left, x1: h.right, cx: h.cx }));
+  }
+  return [];
 }
 
 export function getActiveFeedBulletCard(equippedCards, sealedSlotIndex = -1) {
@@ -155,6 +236,7 @@ export function getValidPinsForPart(partId, pins) {
 function normalizeSlotCard(raw, priceTiers) {
   const isModify = MODIFY_CATS.has(raw.category);
   const price = priceTiers?.card?.prices?.[raw.rarity] ?? 8;
+  const rawDescription = raw.description || '';
   return {
     id: raw.id,
     kind: 'card',
@@ -169,9 +251,15 @@ function normalizeSlotCard(raw, priceTiers) {
     isBullet: Boolean(raw.isBullet),
     isFuse: Boolean(raw.isFuse),
     isScaling: Boolean(raw.isScaling),
+    hasMultiTier: Boolean(raw.hasMultiTier),
+    prevCardId: raw.prevCardId || null,
+    nextCardId: raw.nextCardId || null,
+    tierWeightMult: raw.tierWeightMult !== undefined && raw.tierWeightMult !== null ? Number(raw.tierWeightMult) : 1,
+    dynamicStat: raw.dynamicStat ? structuredClone(raw.dynamicStat) : null,
     params: raw.params ? structuredClone(raw.params) : {},
     cabinetWeights: raw.cabinetWeights ? { ...raw.cabinetWeights } : {},
-    description: raw.description || '',
+    description: raw.cardText || rawDescription,
+    rawDescription,
     notes: raw.notes || '',
     alchemyEncouraged: Boolean(raw.alchemyEncouraged)
   };
@@ -180,6 +268,7 @@ function normalizeSlotCard(raw, priceTiers) {
 function normalizeConsumable(raw, priceTiers) {
   const kind = raw.type === 'potion' ? 'potion' : 'part';
   const price = priceTiers?.[kind]?.prices?.[raw.rarity] ?? (kind === 'potion' ? 4 : 5);
+  const rawDescription = raw.description || '';
   return {
     id: raw.id,
     kind,
@@ -194,9 +283,15 @@ function normalizeConsumable(raw, priceTiers) {
     isBullet: false,
     isFuse: false,
     isScaling: false,
+    hasMultiTier: Boolean(raw.hasMultiTier),
+    prevCardId: raw.prevCardId || null,
+    nextCardId: raw.nextCardId || null,
+    tierWeightMult: raw.tierWeightMult !== undefined && raw.tierWeightMult !== null ? Number(raw.tierWeightMult) : 1,
+    dynamicStat: raw.dynamicStat ? structuredClone(raw.dynamicStat) : null,
     params: raw.params ? structuredClone(raw.params) : {},
     cabinetWeights: raw.cabinetWeights ? { ...raw.cabinetWeights } : {},
-    description: raw.description || '',
+    description: raw.cardText || rawDescription,
+    rawDescription,
     notes: raw.notes || '',
     alchemyEncouraged: Boolean(raw.alchemyEncouraged)
   };
@@ -212,17 +307,55 @@ export async function loadCardCatalog(jsonUrl = null) {
   const priceTiers = data?.meta?.priceTiers ?? {};
 
   const byId = new Map();
+  const all = [];
   for (const raw of data.cards || []) {
-    if (!WAVE1_SET.has(raw.id)) continue;
-    byId.set(raw.id, normalizeSlotCard(raw, priceTiers));
+    if (!IMPLEMENTED_STATUSES.has(raw.status)) continue;
+    const def = normalizeSlotCard(raw, priceTiers);
+    byId.set(def.id, def);
+    all.push(def);
   }
   for (const raw of data.consumables || []) {
-    if (!WAVE1_SET.has(raw.id)) continue;
-    byId.set(raw.id, normalizeConsumable(raw, priceTiers));
+    if (!IMPLEMENTED_STATUSES.has(raw.status)) continue;
+    const def = normalizeConsumable(raw, priceTiers);
+    byId.set(def.id, def);
+    all.push(def);
   }
 
-  // Keep deterministic WAVE1_CARD_IDS order (excludes showcase test cards from shop/packs/rewards)
-  const all = WAVE1_CARD_IDS.map((id) => byId.get(id)).filter(Boolean);
+  // Build refinementMap: cardId -> nextCardId (only when both are implemented)
+  const refinementMap = {};
+  for (const def of all) {
+    if (def.nextCardId && byId.has(def.nextCardId)) {
+      refinementMap[def.id] = def.nextCardId;
+    }
+  }
+
+  // Build meta object for shop & alchemy bench
+  const packPrices = {};
+  if (data?.meta?.packPrices) {
+    for (const [k, v] of Object.entries(data.meta.packPrices)) {
+      packPrices[k] = typeof v === 'number' ? v : Number(v?.price ?? 12);
+    }
+  }
+  const rarityTierWeights = Array.isArray(data?.meta?.rarityTierWeights)
+    ? data.meta.rarityTierWeights.map((row) => {
+        if (Array.isArray(row)) return row.slice();
+        const w = row?.weights || {};
+        return ['N', 'R', 'SR', 'UR', 'LR'].map((r) => Number(w[r] ?? 0));
+      })
+    : null;
+  const singleCategoryWeights = data?.meta?.singleCategoryWeights
+    ? { ...data.meta.singleCategoryWeights }
+    : null;
+  const recipes = Array.isArray(data?.recipes)
+    ? data.recipes.filter((r) => r && Array.isArray(r.inputs) && r.inputs.length === 2 && byId.has(r.output))
+    : [];
+  const meta = {
+    packPrices,
+    rarityTierWeights,
+    singleCategoryWeights,
+    recipes,
+    refinementMap
+  };
 
   // Register FB-099 showcase test cards in byId only so createInstance/deserializeInstance work
   for (const tdef of FOIL_TEST_CARDS) {
@@ -248,7 +381,11 @@ export async function loadCardCatalog(jsonUrl = null) {
   ) {
     const def = byId.get(id);
     if (!def) return null;
-    const defaultState = id === 'element_array' ? { multBonus: 0 } : {};
+    const defaultState =
+      id === 'element_array' ? { multBonus: 0 }
+      : id === 'death_alchemy' ? { savedRevives: 0 }
+      : id === 'advanced_fuse' ? { uses: 0 }
+      : {};
     return {
       uid,
       id: def.id,
@@ -265,8 +402,14 @@ export async function loadCardCatalog(jsonUrl = null) {
       isFuse: def.isFuse,
       isScaling: def.isScaling,
       isTestCard: Boolean(def.isTestCard),
+      hasMultiTier: Boolean(def.hasMultiTier),
+      prevCardId: def.prevCardId || null,
+      nextCardId: def.nextCardId || null,
+      tierWeightMult: def.tierWeightMult ?? 1,
+      dynamicStat: def.dynamicStat ? structuredClone(def.dynamicStat) : null,
       params: def.params ? structuredClone(def.params) : {},
       description: def.description,
+      rawDescription: def.rawDescription || def.description,
       state: savedState ? { ...defaultState, ...savedState } : { ...defaultState },
       acquiredSeq: Number.isFinite(acquiredSeq) ? acquiredSeq : 0
     };
@@ -291,6 +434,7 @@ export async function loadCardCatalog(jsonUrl = null) {
     all,
     byId,
     byKind,
+    meta,
     testShowcaseCards: FOIL_TEST_CARDS,
     createInstance,
     serializeInstance,

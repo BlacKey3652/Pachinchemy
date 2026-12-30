@@ -97,6 +97,34 @@ function pickBurstHalves(rng, isSplit, jackpotGroup, jackpotHalf, burstCount, cr
  * Each half-slot entry describes its group (0..4), base value, jackpot flag, burst flag, and null-alchemy flag.
  */
 export function generateStageSlots(phase, wave, isSplit, rng, opts = {}) {
+  if (phase === 'fever' && Array.isArray(opts.goldenWaveTable) && opts.goldenWaveTable.length === 10) {
+    const nullGroups = opts.nullAlchemy ? new Set([0, 4]) : new Set();
+    const halves = opts.goldenWaveTable.map((val, h) => {
+      const g = Math.floor(h / 2);
+      return {
+        halfIndex: h,
+        group: g,
+        baseValue: Number(val),
+        isJackpot: Number(val) >= 50,
+        isBurst: false,
+        isNullAlchemy: nullGroups.has(g)
+      };
+    });
+    const maxVal = Math.max(...opts.goldenWaveTable.map(Number));
+    const jHalf = halves.findIndex((x) => x.baseValue === maxVal);
+    return {
+      phase,
+      wave,
+      isSplit: [true, true, true, true, true],
+      groupValues: [0, 1, 2, 3, 4].map((g) => Math.max(halves[g * 2].baseValue, halves[g * 2 + 1].baseValue)),
+      jackpotGroup: jHalf >= 0 ? Math.floor(jHalf / 2) : -1,
+      jackpotHalf: jHalf,
+      jackpotValue: maxVal,
+      burstHalves: [],
+      halves,
+      isGoldenWave: true
+    };
+  }
   const splitArr = Array.isArray(isSplit) ? isSplit : [false, false, false, false, false];
   const nullGroups = opts.nullAlchemy ? new Set([0, 4]) : new Set();
 
