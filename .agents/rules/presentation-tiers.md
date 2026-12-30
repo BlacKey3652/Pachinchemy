@@ -7,16 +7,16 @@ description: Pachinchemy 演出動態三層級規範（大動態 major / 小橫�
 本專案所有檯面與階段文字／過場演出採**三層級系統**（完整動態演出、落槽三波跳乘、字級曲線與音效／震動規範見唯一資料源 [docs/motion_and_feedback.md](../../docs/motion_and_feedback.md) v1.0；過場橫幅實作於 `src/ui/overlays.js` `enqueueBanner()`，微型提示實作於 `src/main.js` `showToast()` 與 `src/ui/status-bar.js` `triggerBossExtraFlash()`）：
 
 ## 1. 第一層級：大動態（`tier: 'major'`）
-- **行為**：附微暗背板（scrim），播放期間**短暫暫停背景物理模擬**（連動 `pausedByCutIn = true`），`--banner-ms` 掛載於外層 `.stage-banner-wrap` 讓背板與橫幅 100% 同頻，採佇列依序播放並於 `84%` 退場淡出起點解除暫停；預設時長 **`2200ms`**（高級狂熱 **`2500ms`**），並支援**按住檯面 `3×` 加速**（Web Animations `playbackRate` 同步加速）。
+- **行為**：附微暗背板（scrim），播放期間**立即暫停背景物理模擬**（連動 `pausedByCutIn = true`；若當下正播放 `small` 橫幅則直接搶佔讓位），`--banner-ms` 掛載於外層 `.stage-banner-wrap` 讓背板與橫幅 100% 同頻，採佇列依序播放。**波尾關鍵演出（`deathAlchemyTrigger`、`waveRevived`）採 `holdFull: true`，必須播完才切換下一波槽表與發射**；一般過場預設於 `84%` 退場淡出起點解除暫停。**所有大／小動態橫幅一律僅顯示單行大字標題（不顯示下方小字）**。預設時長 **`2200ms`**（高級狂熱 **`2500ms`**），並支援**按住檯面 `3×` 加速**（Web Animations `playbackRate` 同步加速）。
 - **現有歸類**：
   - 進入催化階段（`P2`）
   - 進入鍊成狂熱（`P3`）
   - 高級鍊成狂熱覺醒（`high_fever`）
   - Boss 破甲／鎖血解除（`boss_break`）
-  - 卡牌與復活觸發：**波次結束復活揭曉**（統一於整波落定後播 1 次：`保險絲復活`、`死亡鍊成・復活`、未來機率復活卡等；保險絲於波次中途即時耗損改歸第三層級 `toast`）、**分流鍊成陣**全盤分流（`splitArrayTrigger`）、**大化合槽**生成（`compoundChamberTrigger`）、**死亡鍊成**獲得復活庫存（`deathAlchemyTrigger`）
+  - 卡牌與復活觸發：**波次結束復活揭曉**（統一於整波落定後播 1 次：`保險絲復活`、`死亡鍊成・復活`、未來機率復活卡等；保險絲於波次中途即時耗損改歸第三層級 `toast`）、**分流鍊成陣**全盤分流（`splitArrayTrigger`）、**黃金鍊成陣**（`goldenArrayTrigger`）、**大化合槽**生成（`compoundChamberTrigger`）、**死亡鍊成**獲得復活庫存（`deathAlchemyTrigger`）
 
 ## 2. 第二層級：小橫幅（`tier: 'small'`）
-- **行為**：精簡條狀橫幅，**僅跳顯示、不暫停背景物理模擬**，採佇列依序播放，不中斷物理推演節奏；預設時長 `1200ms`，並同樣支援**按住檯面 `3×` 加速**。
+- **行為**：精簡條狀橫幅，**僅顯示單行大字標題（無下方小字）**、**不暫停背景物理模擬**，採佇列依序播放，不中斷物理推演節奏（若遇 `major` 進隊立即讓位）；預設時長 `1200ms`，並同樣支援**按住檯面 `3×` 加速**。
 - **現有歸類**：
   - 元素共鳴觸發（`resonance`）
   - 命中爆爐口（`burst`）

@@ -34,6 +34,11 @@ export function createEffects({
   const beams = [];
   const bossSeqs = [];
   const cascades = [];
+  const smokePuffs = [];
+  const sparks = [];
+  const jackpotPillars = [];
+  const MAX_SMOKE_PUFFS = 120;
+  let ambientSmokeAccum = 0;
 
   const EL_COLORS = {
     fire: '#ff6a45',
@@ -149,23 +154,245 @@ export function createEffects({
     burstFlash = 0.45;
   }
 
+  function addSmokePuff({
+    x, y,
+    vx = 0, vy = -18,
+    r0 = 4.2, r1 = 10.5,
+    duration = 0.55,
+    palette = 'steam',
+    alpha = 0.62,
+    gravity = -18,
+    drag = 2.0
+  } = {}) {
+    if (smokePuffs.length >= MAX_SMOKE_PUFFS) smokePuffs.shift();
+    // Option B: composite cloud particle with 2-3 slightly offset lobes
+    const lobeCount = 2 + (Math.random() < 0.55 ? 1 : 0);
+    const lobes = [];
+    for (let i = 0; i < lobeCount; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const dist = 0.35 + Math.random() * 0.45;
+      lobes.push({
+        ox: Math.cos(a) * dist,
+        oy: Math.sin(a) * dist * 0.8,
+        sr: 0.62 + Math.random() * 0.35
+      });
+    }
+    smokePuffs.push({
+      x, y, vx, vy, r0, r1, duration, palette, alpha, gravity, drag,
+      age: 0,
+      rot: (Math.random() - 0.5) * 1.4,
+      lobes
+    });
+  }
+
+  function addSpark({ x, y, vx, vy, size = 2.4, color = '#ffd87a', duration = 0.28, shape = 'dot', gravity = 180 } = {}) {
+    if (sparks.length >= 90) sparks.shift();
+    sparks.push({ x, y, vx, vy, size, color, duration, shape, gravity, age: 0 });
+  }
+
   function addSteamJetPuff(x, y) {
+    // Option B upward steam blast cloud when steam_jet launches a ball
+    for (let i = 0; i < 6; i++) {
+      const spread = (Math.random() - 0.5) * 24;
+      addSmokePuff({
+        x: x + spread * 0.35,
+        y: y - 4,
+        vx: (Math.random() - 0.5) * 52,
+        vy: -(55 + Math.random() * 75),
+        r0: 4.5 + Math.random() * 2.5,
+        r1: 12 + Math.random() * 6,
+        duration: 0.42 + Math.random() * 0.22,
+        palette: 'steam',
+        alpha: 0.72,
+        gravity: -40,
+        drag: 3.2
+      });
+    }
     ripples.push({ x, y: y - 4, r: 5, maxR: 34, color: '#d6f5ff', age: 0, duration: 0.3 });
-    ripples.push({ x, y: y - 10, r: 3, maxR: 22, color: '#ffffff', age: 0, duration: 0.24 });
   }
 
   function addIceSplitFx(x, y) {
-    ripples.push({ x, y, r: 4, maxR: 28, color: '#9ee8ff', age: 0, duration: 0.26 });
-    ripples.push({ x, y, r: 2, maxR: 16, color: '#ffffff', age: 0, duration: 0.2 });
+    // Option B crisp icy mist burst + diamond crystal shards
+    for (let i = 0; i < 5; i++) {
+      const a = (Math.PI * 2 * i) / 5 + (Math.random() - 0.5) * 0.4;
+      const spd = 24 + Math.random() * 34;
+      addSmokePuff({
+        x: x + Math.cos(a) * 3,
+        y: y + Math.sin(a) * 3,
+        vx: Math.cos(a) * spd,
+        vy: Math.sin(a) * spd,
+        r0: 3.6,
+        r1: 9.5 + Math.random() * 3,
+        duration: 0.32 + Math.random() * 0.14,
+        palette: 'ice',
+        alpha: 0.68,
+        gravity: 0,
+        drag: 4.5
+      });
+    }
+    for (let i = 0; i < 4; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const spd = 55 + Math.random() * 55;
+      addSpark({
+        x, y,
+        vx: Math.cos(a) * spd,
+        vy: Math.sin(a) * spd,
+        size: 3.2,
+        color: '#e6fbff',
+        duration: 0.26 + Math.random() * 0.12,
+        shape: 'diamond',
+        gravity: 90
+      });
+    }
+    ripples.push({ x, y, r: 4, maxR: 26, color: '#9ee8ff', age: 0, duration: 0.24 });
   }
 
-  function addJackpotEffect(x, y, isHighJackpot = false) {
+  function addForgedSpark(x, y, impact = 160) {
+    // FB-122: Orange-gold anvil spark rays + hot flash
+    const v = Math.min(1, Math.max(0.3, impact / 340));
+    const count = 4 + Math.round(v * 3);
+    for (let i = 0; i < count; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const spd = 65 + Math.random() * (85 + v * 65);
+      addSpark({
+        x, y,
+        vx: Math.cos(a) * spd,
+        vy: Math.sin(a) * spd,
+        size: 2.0 + Math.random() * 1.4,
+        color: i % 2 === 0 ? '#fff0b3' : '#ff9838',
+        duration: 0.20 + Math.random() * 0.14,
+        shape: 'ray',
+        gravity: 220
+      });
+    }
+    ripples.push({ x, y, r: 3, maxR: 16 + v * 8, color: '#ffbe55', age: 0, duration: 0.18 });
+  }
+
+  function emitAmbientSmoke(world, dt) {
+    if (!world) return;
+    ambientSmokeAccum += Math.max(0, dt);
+    const interval = 0.048;
+    if (ambientSmokeAccum < interval) return;
+    ambientSmokeAccum -= interval;
+    if (ambientSmokeAccum > interval) ambientSmokeAccum = 0;
+
+    // 1. Burning balls (flame_bullet & lit flint_bullet) emit black smoke + occasional tiny ember
+    for (let i = 0; i < (world.balls?.length || 0); i++) {
+      const b = world.balls[i];
+      if (!b || b.phase === 'waiting') continue;
+      const bid = b.meta?.bulletId;
+      const isBurning = bid === 'flame_bullet' || (bid === 'flint_bullet' && b.meta?.flintState === 'lit');
+      if (isBurning) {
+        addSmokePuff({
+          x: b.x + (Math.random() - 0.5) * 4,
+          y: b.y - 2 + (Math.random() - 0.5) * 3,
+          vx: (Math.random() - 0.5) * 16 - b.vx * 0.04,
+          vy: -(24 + Math.random() * 18),
+          r0: 3.4,
+          r1: 8.6 + Math.random() * 3.2,
+          duration: 0.48 + Math.random() * 0.2,
+          palette: 'black',
+          alpha: 0.56,
+          gravity: -28,
+          drag: 1.8
+        });
+        if (Math.random() < 0.28) {
+          addSpark({
+            x: b.x + (Math.random() - 0.5) * 4,
+            y: b.y + (Math.random() - 0.5) * 4,
+            vx: (Math.random() - 0.5) * 28,
+            vy: -(28 + Math.random() * 30),
+            size: 1.6,
+            color: '#ff9638',
+            duration: 0.22 + Math.random() * 0.14,
+            shape: 'dot',
+            gravity: -20
+          });
+        }
+      }
+      // 2. Active jetting steam_bullet emits dense directional white smoke trail opposite b.angle
+      if (bid === 'steam_bullet' && b.jet?.activeNow) {
+        const ang = b.angle || 0;
+        const ox = -Math.cos(ang);
+        const oy = -Math.sin(ang);
+        addSmokePuff({
+          x: b.x + ox * (b.r + 3) + (Math.random() - 0.5) * 2,
+          y: b.y + oy * (b.r + 3) + (Math.random() - 0.5) * 2,
+          vx: ox * (48 + Math.random() * 28) + (Math.random() - 0.5) * 18,
+          vy: oy * (48 + Math.random() * 28) + (Math.random() - 0.5) * 18,
+          r0: 3.8,
+          r1: 11.0 + Math.random() * 3.5,
+          duration: 0.36 + Math.random() * 0.16,
+          palette: 'steam',
+          alpha: 0.72,
+          gravity: -24,
+          drag: 3.4
+        });
+      }
+    }
+
+    // 3. Installed steam_jet bottom half-slots emit subtle ambient upward steam puffs
+    const jets = world.board?.slots?.steamJets;
+    const halfBounds = world.board?.slots?.halfBounds;
+    const pTop = world.board?.slots?.pocketVisualTop ?? 503;
+    if (Array.isArray(jets) && Array.isArray(halfBounds)) {
+      for (let h = 0; h < jets.length; h++) {
+        if (!jets[h] || Math.random() > 0.34) continue;
+        const hb = halfBounds[h];
+        if (!hb) continue;
+        addSmokePuff({
+          x: hb.cx + (Math.random() - 0.5) * Math.max(8, (hb.right - hb.left) * 0.55),
+          y: pTop + 1,
+          vx: (Math.random() - 0.5) * 14,
+          vy: -(32 + Math.random() * 26),
+          r0: 3.2,
+          r1: 8.8 + Math.random() * 2.5,
+          duration: 0.52 + Math.random() * 0.2,
+          palette: 'steam',
+          alpha: 0.44,
+          gravity: -22,
+          drag: 1.5
+        });
+      }
+    }
+  }
+
+  function addJackpotEffect(x, y, isHighJackpot = false, opts = {}) {
     const px = Math.max(24, Math.min(346, x ?? 184));
     const py = Math.min(502, y ?? 496);
     if (isHighJackpot) {
-      ripples.push({ x: px, y: py, r: 10, maxR: 74, color: '#ffe582', age: 0, duration: 0.48 });
-      ripples.push({ x: px, y: py, r: 6, maxR: 48, color: '#fff8de', age: 0, duration: 0.34 });
-      triggerShake(0.26, 4.0);
+      const val = Number(opts.baseSlotValue || 50);
+      const isTop100 = val >= 100;
+      const halfW = isTop100 ? 18 : 17;
+      const left = Number.isFinite(opts.slotLeft) ? opts.slotLeft : (px - halfW);
+      const right = Number.isFinite(opts.slotRight) ? opts.slotRight : (px + halfW);
+      jackpotPillars.push({
+        left,
+        right,
+        bottomY: 556,
+        maxH: isTop100 ? 235 : 155,
+        isTop100,
+        age: 0,
+        duration: isTop100 ? 0.78 : 0.62
+      });
+      // Rising golden glitter sparks inside the pillar
+      const spCount = isTop100 ? 12 : 7;
+      for (let i = 0; i < spCount; i++) {
+        addSpark({
+          x: left + Math.random() * Math.max(8, right - left),
+          y: 536 - Math.random() * 18,
+          vx: (Math.random() - 0.5) * 26,
+          vy: -(110 + Math.random() * (isTop100 ? 165 : 105)),
+          size: isTop100 ? 2.8 : 2.2,
+          color: i % 2 === 0 ? '#fff9d6' : '#f6c453',
+          duration: 0.45 + Math.random() * 0.28,
+          shape: 'diamond',
+          gravity: 35
+        });
+      }
+      ripples.push({ x: px, y: py, r: 10, maxR: isTop100 ? 92 : 74, color: '#ffe582', age: 0, duration: 0.48 });
+      ripples.push({ x: px, y: py, r: 6, maxR: isTop100 ? 58 : 48, color: '#fff8de', age: 0, duration: 0.34 });
+      triggerShake(isTop100 ? 0.42 : 0.32, isTop100 ? 6.2 : 4.8);
     } else {
       ripples.push({ x: px, y: py, r: 8, maxR: 46, color: '#f5c84c', age: 0, duration: 0.36 });
       triggerShake(0.16, 2.2);
@@ -490,6 +717,37 @@ export function createEffects({
       if (pinBursts[i].age >= pinBursts[i].duration) pinBursts.splice(i, 1);
     }
 
+    for (let i = smokePuffs.length - 1; i >= 0; i--) {
+      const sp = smokePuffs[i];
+      sp.age += dt;
+      if (sp.age >= sp.duration) {
+        smokePuffs.splice(i, 1);
+        continue;
+      }
+      const damp = Math.exp(-sp.drag * dt);
+      sp.vx *= damp;
+      sp.vy = sp.vy * damp + sp.gravity * dt;
+      sp.x += sp.vx * dt;
+      sp.y += sp.vy * dt;
+    }
+
+    for (let i = sparks.length - 1; i >= 0; i--) {
+      const sk = sparks[i];
+      sk.age += dt;
+      if (sk.age >= sk.duration) {
+        sparks.splice(i, 1);
+        continue;
+      }
+      sk.vy += sk.gravity * dt;
+      sk.x += sk.vx * dt;
+      sk.y += sk.vy * dt;
+    }
+
+    for (let i = jackpotPillars.length - 1; i >= 0; i--) {
+      jackpotPillars[i].age += dt;
+      if (jackpotPillars[i].age >= jackpotPillars[i].duration) jackpotPillars.splice(i, 1);
+    }
+
     for (let i = beams.length - 1; i >= 0; i--) {
       const bm = beams[i];
       if (bm.delay > 0) {
@@ -663,6 +921,98 @@ export function createEffects({
       c.save();
       c.fillStyle = `rgba(227, 74, 95, ${(burstFlash * 0.35).toFixed(3)})`;
       c.fillRect(0, 0, 400, 560);
+      c.restore();
+    }
+
+    // FB-121: Slot-width upward golden light pillars for 50 / 100 jackpots
+    for (const jp of jackpotPillars) {
+      const u = Math.min(1, jp.age / jp.duration);
+      const easeOut = 1 - Math.pow(1 - u, 3);
+      const h = jp.maxH * (0.28 + 0.72 * easeOut);
+      const topY = jp.bottomY - h;
+      const w = Math.max(8, jp.right - jp.left);
+      const alpha = u < 0.2 ? (u / 0.2) : Math.max(0, 1 - (u - 0.2) / 0.8);
+      c.save();
+      c.globalAlpha = alpha;
+      const pg = c.createLinearGradient(0, jp.bottomY, 0, topY);
+      if (jp.isTop100) {
+        pg.addColorStop(0, 'rgba(255, 248, 198, 0.92)');
+        pg.addColorStop(0.32, 'rgba(246, 196, 83, 0.65)');
+        pg.addColorStop(0.75, 'rgba(255, 190, 60, 0.24)');
+        pg.addColorStop(1, 'rgba(255, 235, 150, 0)');
+      } else {
+        pg.addColorStop(0, 'rgba(255, 242, 178, 0.76)');
+        pg.addColorStop(0.4, 'rgba(246, 196, 83, 0.44)');
+        pg.addColorStop(1, 'rgba(246, 196, 83, 0)');
+      }
+      c.fillStyle = pg;
+      c.fillRect(jp.left + 1, topY, w - 2, h);
+
+      // Bright side edge beams
+      const eg = c.createLinearGradient(0, jp.bottomY, 0, topY);
+      eg.addColorStop(0, jp.isTop100 ? 'rgba(255, 255, 235, 0.95)' : 'rgba(255, 244, 188, 0.78)');
+      eg.addColorStop(1, 'rgba(255, 244, 188, 0)');
+      c.fillStyle = eg;
+      c.fillRect(jp.left + 1, topY, 2.2, h);
+      c.fillRect(jp.right - 3.2, topY, 2.2, h);
+      c.restore();
+    }
+
+    // Option B: Unified composite cloud smoke puffs
+    const SMOKE_PALETTES = {
+      black: { core: '24, 20, 18', rim: '74, 62, 56' },
+      steam: { core: '240, 250, 255', rim: '156, 200, 220' },
+      ice: { core: '216, 247, 255', rim: '128, 220, 255' }
+    };
+    for (const sp of smokePuffs) {
+      const u = Math.min(1, sp.age / sp.duration);
+      const easeOut = 1 - Math.pow(1 - u, 2);
+      const r = sp.r0 + (sp.r1 - sp.r0) * easeOut;
+      const a = sp.alpha * Math.max(0, 1 - u * u);
+      const pal = SMOKE_PALETTES[sp.palette] || SMOKE_PALETTES.steam;
+      c.save();
+      c.translate(sp.x, sp.y);
+      c.rotate(sp.rot);
+      for (let i = 0; i < sp.lobes.length; i++) {
+        const lb = sp.lobes[i];
+        const lr = r * lb.sr;
+        c.fillStyle = `rgba(${pal.rim}, ${(a * 0.55).toFixed(3)})`;
+        c.beginPath();
+        c.arc(lb.ox * r, lb.oy * r, lr * 1.12, 0, Math.PI * 2);
+        c.fill();
+        c.fillStyle = `rgba(${pal.core}, ${(a * 0.78).toFixed(3)})`;
+        c.beginPath();
+        c.arc(lb.ox * r, lb.oy * r, lr * 0.85, 0, Math.PI * 2);
+        c.fill();
+      }
+      c.restore();
+    }
+
+    // Sparks, diamond ice shards, anvil rays & jackpot glitters
+    for (const sk of sparks) {
+      const u = Math.min(1, sk.age / sk.duration);
+      const a = Math.max(0, 1 - u);
+      c.save();
+      c.globalAlpha = a;
+      c.fillStyle = sk.color;
+      c.strokeStyle = sk.color;
+      if (sk.shape === 'diamond') {
+        const s = sk.size * (1 - u * 0.35);
+        c.translate(sk.x, sk.y);
+        c.rotate(Math.PI * 0.25);
+        c.fillRect(-s * 0.5, -s * 0.5, s, s);
+      } else if (sk.shape === 'ray') {
+        c.lineWidth = Math.max(1, sk.size * 0.7 * (1 - u * 0.4));
+        c.lineCap = 'round';
+        c.beginPath();
+        c.moveTo(sk.x, sk.y);
+        c.lineTo(sk.x - sk.vx * 0.045, sk.y - sk.vy * 0.045);
+        c.stroke();
+      } else {
+        c.beginPath();
+        c.arc(sk.x, sk.y, sk.size * (1 - u * 0.4), 0, Math.PI * 2);
+        c.fill();
+      }
       c.restore();
     }
 
@@ -893,6 +1243,10 @@ export function createEffects({
     beams.length = 0;
     bossSeqs.length = 0;
     cascades.length = 0;
+    smokePuffs.length = 0;
+    sparks.length = 0;
+    jackpotPillars.length = 0;
+    ambientSmokeAccum = 0;
     furnacePulse = 0;
     heavyFurnaceHold = 0;
     shakeTime = 0;
@@ -909,6 +1263,9 @@ export function createEffects({
     addBurstEffect,
     addSteamJetPuff,
     addIceSplitFx,
+    addSmokePuff,
+    addForgedSpark,
+    emitAmbientSmoke,
     addJackpotEffect,
     addIndependentBonus,
     addBossDamageSequence,

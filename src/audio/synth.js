@@ -13,6 +13,8 @@ export function createSynth() {
   let lastSnapAt = 0;
   let lastCreakAt = 0;
   let lastHopAt = 0;
+  let lastSteamAt = 0;
+  let lastForgedAt = 0;
 
   function ensureContext() {
     if (muted) return null;
@@ -471,6 +473,39 @@ export function createSynth() {
       notes.forEach((f, i) => {
         tone({ type: 'triangle', freq: f, duration: 0.22, gain: 0.13, delay: i * 0.08 });
       });
+    },
+    iceShatter() {
+      // FB-122: Crisp crystalline chime shards + tight high-Q crackle
+      bandpassNoise({ startFreq: 3800, endFreq: 2100, duration: 0.11, gain: 0.09, q: 3.4 });
+      [2637, 3520, 4186].forEach((f, i) => {
+        tone({ type: 'sine', freq: f, endFreq: f * 0.92, duration: 0.075, gain: 0.06, delay: i * 0.018, attack: 0.0015 });
+      });
+      tone({ type: 'triangle', freq: 1980, endFreq: 1320, duration: 0.085, gain: 0.045, delay: 0.01, attack: 0.002 });
+    },
+    steamJetWhoosh(isSlotBlast = false) {
+      // FB-122: Pressurized steam hiss/whoosh (throttled 70ms)
+      const now = performance.now();
+      if (now - lastSteamAt < 70) return;
+      lastSteamAt = now;
+      if (isSlotBlast) {
+        bandpassNoise({ startFreq: 2100, endFreq: 780, duration: 0.22, gain: 0.13, q: 2.2 });
+        bandpassNoise({ startFreq: 950, endFreq: 420, duration: 0.18, gain: 0.09, q: 1.8, delay: 0.02 });
+      } else {
+        bandpassNoise({ startFreq: 1900, endFreq: 850, duration: 0.18, gain: 0.1, q: 2.6 });
+        tone({ type: 'sine', freq: 520, endFreq: 340, duration: 0.11, gain: 0.035 });
+      }
+    },
+    forgedClang(impact = 160) {
+      // FB-122: Metallic anvil hammer strike (throttled 55ms)
+      const now = performance.now();
+      if (now - lastForgedAt < 55) return;
+      lastForgedAt = now;
+      const v = Math.min(1, Math.max(0.3, impact / 340));
+      const g = 0.055 + v * 0.055;
+      tone({ type: 'triangle', freq: 1380 + v * 140, endFreq: 1320, duration: 0.13, gain: g, attack: 0.0015 });
+      tone({ type: 'sine', freq: 2420 + v * 220, endFreq: 2350, duration: 0.11, gain: g * 0.65, attack: 0.0015 });
+      tone({ type: 'sine', freq: 3580, endFreq: 3400, duration: 0.075, gain: g * 0.4, attack: 0.0015 });
+      bandpassNoise({ startFreq: 2900, endFreq: 1600, duration: 0.045, gain: g * 0.75, q: 4.0 });
     }
   };
 }

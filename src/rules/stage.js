@@ -248,6 +248,8 @@ export function createStageController({ world, run, stageDef, hookBus, rng, onVi
     waveBurstTriggered: false,
     waveFuseRevived: false,
     waveReviveReason: '',
+    pendingNextWave: false,
+    luckyStoneSlotIndex: -1,
     fuseBurned: false,
     enteredFever: false,
 
@@ -414,6 +416,7 @@ export function createStageController({ world, run, stageDef, hookBus, rng, onVi
         if (economy.state.stageRedStone < capped) {
           economy.state.stageRedStone = capped;
         }
+        state.luckyStoneSlotIndex = i;
         emitVisual('luckyStoneTrigger', { slotIndex: i, stones: economy.state.stageRedStone, cardName: c.name });
         break;
       }
@@ -790,6 +793,7 @@ export function createStageController({ world, run, stageDef, hookBus, rng, onVi
   function finishWave() {
     // 《死亡鍊成》 (death_alchemy): wave completely avoided burst + balls hit both left & right neighbors
     // Each equipped unsealed death_alchemy card stores its own independent `card.state.savedRevives`.
+    let emittedWaveEndMajor = false;
     if (!state.waveBurstTriggered && state.slots?.burstHalves?.length) {
       const intervals = computeBurstIntervals(state.slots.burstHalves, state.slots.isSplit);
       for (let i = 0; i < (run.equippedCards?.length || 0); i++) {
@@ -809,6 +813,7 @@ export function createStageController({ world, run, stageDef, hookBus, rng, onVi
           const gained = hitCount * perHit * mult;
           c.state = c.state || {};
           c.state.savedRevives = Math.max(0, Math.floor(Number(c.state.savedRevives || 0))) + gained;
+          emittedWaveEndMajor = true;
           emitVisual('deathAlchemyTrigger', {
             slotIndex: i,
             gained,
@@ -875,6 +880,7 @@ export function createStageController({ world, run, stageDef, hookBus, rng, onVi
     }
 
     if (continues && state.waveBurstTriggered) {
+      emittedWaveEndMajor = true;
       emitVisual('waveRevived', {
         source: reviveSource,
         label: reviveLabel,
@@ -884,7 +890,12 @@ export function createStageController({ world, run, stageDef, hookBus, rng, onVi
     }
 
     if (continues) {
-      startNextWave();
+      // FB-119: Hold next wave slot rebuild & drop until wave-end major banner finishes
+      if (emittedWaveEndMajor && !state.isFastForwarding && typeof onVisualEvent === 'function' && typeof canAdvancePhase === 'function') {
+        state.pendingNextWave = true;
+      } else {
+        startNextWave();
+      }
     } else {
       enterSettle();
     }
@@ -984,6 +995,13 @@ export function createStageController({ world, run, stageDef, hookBus, rng, onVi
             const hitMult = 1 + Math.min(maxMult - 1, (ev.impact - minImp) / scale);
             hitBall.baseRaw = Number(hitBall.baseRaw ?? hitBall.base ?? 1) * hitMult;
             hitBall.base = hitBall.baseRaw;
+            emitVisual('forgedBoost', {
+              x: ev.x,
+              y: ev.y,
+              impact: ev.impact,
+              mult: hitMult,
+              totalBase: hitBall.baseRaw
+            });
           }
         }
         // 《打火石》: pin/pad hits increment ignite counter; ball-to-ball ignition rules
@@ -1440,6 +1458,14 @@ export function createStageController({ world, run, stageDef, hookBus, rng, onVi
     for (let i = 0; i < events.length; i++) {
       handleEngineEvent(events[i]);
     }
+    // Emit one-shot SFX when a steam_bullet begins jetting (FB-122)
+    for (let i = 0; i < world.balls.length; i++) {
+      const b = world.balls[i];
+      if (b.meta?.bulletId === 'steam_bullet' && b.jet?.activeNow && !b.jet.soundEmitted) {
+        b.jet.soundEmitted = true;
+        emitVisual('steamBulletJet', { x: b.x, y: b.y });
+      }
+    }
 
     // Check phase end conditions once board, queues, and optional visual cascade gate settle
     const readyToAdvance = state.isFastForwarding || !canAdvancePhase || canAdvancePhase();
@@ -1460,6 +1486,13 @@ export function createStageController({ world, run, stageDef, hookBus, rng, onVi
         state.idleTimer = 0;
       }
     } else if (state.phase === 'fever') {
+      if (state.pendingNextWave) {
+        if (readyToAdvance) {
+          state.pendingNextWave = false;
+          startNextWave();
+        }
+        return;
+      }
       const done = state.waveBallsRemaining === 0 && !world.hasActiveBalls();
       if (done) {
         state.idleTimer += STEP;

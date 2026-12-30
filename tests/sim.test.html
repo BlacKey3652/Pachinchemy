@@ -740,9 +740,9 @@
 
     const catalog = await loadCardCatalog();
 
-    // Test 19: Expanded 40-card catalog & APP_VERSION (v0.1.6.0)
+    // Test 19: Expanded 40-card catalog & APP_VERSION (v0.1.6.1)
     test('v0.1.6 / FB-110/115：40 張實裝卡牌載入、定價/回收價與四碼版本號', () => {
-      assert(TUNING.APP_VERSION === 'v0.1.6.0' && /^v0\.1\.6\.\d+$/.test(TUNING.APP_VERSION), `APP_VERSION 應為 v0.1.6.0，實得 ${TUNING.APP_VERSION}`);
+      assert(TUNING.APP_VERSION === 'v0.1.6.1' && /^v0\.1\.6\.\d+$/.test(TUNING.APP_VERSION), `APP_VERSION 應為 v0.1.6.1，實得 ${TUNING.APP_VERSION}`);
       assert(WAVE1_CARD_IDS.length === 20, `預期保留 20 張第一波常數，實得 ${WAVE1_CARD_IDS.length}`);
       assert(catalog.all.length === 40, `catalog.all 應載入 40 張，實得 ${catalog.all.length}`);
       assert(catalog.byKind.card.length === 27, `卡槽煉金卡應有 27 張，實得 ${catalog.byKind.card.length}`);
@@ -1130,7 +1130,7 @@
 
     // Test 31: v0.1.5.6 pin visual spec, painter auto-rebuild on gear/element change, proportional drawerSlideBurst (FB-084/085/086)
     test('v0.1.5.6 / FB-084～092：方案 C 貼釘刻弧／厚環齒輪參數、動態簽章重繪與棘輪比例補播', () => {
-      assert(TUNING.APP_VERSION === 'v0.1.6.0', `版本常數應為 v0.1.6.0，實得 ${TUNING.APP_VERSION}`);
+      assert(TUNING.APP_VERSION === 'v0.1.6.1', `版本常數應為 v0.1.6.1，實得 ${TUNING.APP_VERSION}`);
       assert(PIN_VISUAL_SPEC.arcR === 7.2 && PIN_VISUAL_SPEC.arcWidth === 1.3, 'arcR/arcWidth 應為 7.2/1.3');
       assert(PIN_VISUAL_SPEC.arcSpanDeg === 36 && PIN_VISUAL_SPEC.arcPitchDeg === 55, 'arcSpan/arcPitch 應為 36/55');
       assert(PIN_VISUAL_SPEC.gearRootR === 8.6 && PIN_VISUAL_SPEC.gearToothH === 1.5 && PIN_VISUAL_SPEC.gearHoleR === 3.0, 'gear 幾何應為 8.6/1.5/3.0');
@@ -1567,6 +1567,114 @@
       st.debugJumpPhase('settle');
       assert(run.stageSteamJets.every((x) => !x), '過關結算應清除臨時蒸氣噴射');
       return `splitSnap=OK, steamJetBounces=3→score, settleCleared=OK`;
+    });
+
+    // Test 41: FB-118 / FB-119 pendingNextWave hold & luckyStoneSlotIndex tracking
+    test('v0.1.6.1 / FB-118/119：復活大動態阻斷下一波偷跑（pendingNextWave）與幸運之石觸發槽位記錄', () => {
+      const board = createBoard(CLASSIC_CABINET);
+      const run = createRun({ seed: 4101 });
+      const da = catalog.createInstance('death_alchemy', 'da-hold');
+      run.equippedCards[1] = da;
+      const events = [];
+      let allowNext = false;
+      const st = createStageController({
+        world: new World(board, { seed: 4101 }),
+        run,
+        stageDef: run.stages[0],
+        hookBus: createHookBus(() => run.equippedCards, () => false),
+        rng: createRng(4101),
+        onVisualEvent: (ev) => events.push(ev),
+        canAdvancePhase: () => allowNext
+      });
+      st.debugJumpPhase('fever');
+      da.state.savedRevives = 1;
+      st.state.waveBurstTriggered = true;
+      st.state.waveFuseRevived = false;
+      st.state.waveBallsRemaining = 0;
+      st.world.clearBalls();
+      allowNext = true;
+      for (let i = 0; i < 60 && !events.some((e) => e.type === 'waveRevived'); i++) st.tick(1 / 60);
+      assert(events.some((e) => e.type === 'waveRevived'), '波末應發出 waveRevived');
+      // Immediately lock canAdvancePhase to simulate major banner playing
+      allowNext = false;
+      assert(st.state.pendingNextWave === true, 'waveRevived 期間應掛起 pendingNextWave 不偷跑');
+      assert(st.state.wave === 1, '波次不應在復活動畫結束前跳至 W2');
+      for (let i = 0; i < 20; i++) st.tick(1 / 60);
+      assert(st.state.wave === 1 && st.state.pendingNextWave === true, '阻斷期間波次應維持 W1');
+      allowNext = true;
+      st.tick(1 / 60);
+      assert(st.state.wave === 2 && st.state.pendingNextWave === false, '解除阻斷後應立即推進至 W2');
+
+      // Lucky stone slot index captured when triggered
+      const rL = createRun({ seed: 4102 });
+      const ls = catalog.createInstance('lucky_stone_t3', 'ls-41');
+      ls.params.triggerChance = 1;
+      rL.equippedCards[3] = ls;
+      const stL = createStageController({
+        world: new World(createBoard(CLASSIC_CABINET), { seed: 4102 }),
+        run: rL,
+        stageDef: rL.stages[0],
+        hookBus: createHookBus(() => rL.equippedCards, () => false),
+        rng: createRng(4102)
+      });
+      assert(stL.state.luckyStoneSlotIndex === 3 && stL.economy.state.stageRedStone === 3, '幸運之石發動應記錄 slotIndex=3 且原石為 3');
+      return `pendingNextWave=OK, luckyIdx=3`;
+    });
+
+    // Test 42: FB-121 / FB-122 Option B smoke, jackpot pillar, bullet SFX & forgedBoost event
+    test('v0.1.6.1 / FB-121/122：複合雲團煙霧、高額獎格金光柱、特殊彈音效與鍛造彈敲擊事件', () => {
+      const synth = createSynth();
+      synth.setMuted(true);
+      for (const name of ['iceShatter', 'steamJetWhoosh', 'forgedClang']) {
+        assert(typeof synth[name] === 'function', `synth 缺少 ${name}`);
+      }
+      synth.iceShatter();
+      synth.steamJetWhoosh(true);
+      synth.steamJetWhoosh(false);
+      synth.forgedClang(220);
+
+      const board = createBoard(CLASSIC_CABINET);
+      const w = new World(board, { seed: 4201 });
+      board.setSteamJets([true, false, false, false, false, false, false, false, false, false]);
+      w.createBall('lead', 150, 200, 10, 40, { base: 1, phase: 'field', meta: { bulletId: 'flame_bullet' } });
+      w.createBall('lead', 180, 200, 10, 40, { base: 1, phase: 'field', meta: { bulletId: 'flint_bullet', flintState: 'lit' } });
+      w.createBall('lead', 210, 200, 10, 40, { base: 1, phase: 'field', jet: { active: true, activeNow: true, delay: 0, duration: 2, accel: 1350, followSpin: true }, meta: { bulletId: 'steam_bullet' } });
+
+      const fx = createEffects();
+      fx.addJackpotEffect(184, 520, true, { slotLeft: 148, slotRight: 220, baseSlotValue: 100 });
+      fx.addIceSplitFx(180, 240);
+      fx.addSteamJetPuff(60, 500);
+      fx.addForgedSpark(200, 260, 240);
+      fx.addSmokePuff({ x: 120, y: 120, palette: 'black' });
+      fx.emitAmbientSmoke(w, 0.06);
+      const c = document.createElement('canvas');
+      c.width = 400; c.height = 560;
+      const ctx = c.getContext('2d');
+      fx.update(0.05);
+      fx.draw(ctx);
+
+      // Verify forged_bullet emits forgedBoost on high-impact pin hit (not pad)
+      const rFg = createRun({ seed: 4202 });
+      rFg.equippedCards[0] = catalog.createInstance('forged_bullet', 'fg-42');
+      const wFg = new World(createBoard(CLASSIC_CABINET), { seed: 4202 });
+      const fgEvents = [];
+      const stFg = createStageController({
+        world: wFg,
+        run: rFg,
+        stageDef: rFg.stages[0],
+        hookBus: createHookBus(() => rFg.equippedCards, () => false),
+        rng: createRng(4202),
+        onVisualEvent: (ev) => fgEvents.push(ev)
+      });
+      const pin = wFg.board.pins[2];
+      stFg.state.phase = 'launch';
+      wFg.createBall('lead', pin.x, pin.y - pin.r - 4.8, 0, 260, {
+        base: 1, baseRaw: 1, phase: 'field',
+        meta: { bulletId: 'forged_bullet', minImpact: 120, impactScale: 1400, maxHitMult: 1.2 }
+      });
+      for (let i = 0; i < 6; i++) stFg.tick(1 / 60);
+      assert(fgEvents.some((e) => e.type === 'forgedBoost'), '鍛造彈高力道撞釘應發出 forgedBoost 事件');
+      return `sfx=3/3, smokePillarDraw=OK, forgedBoost=OK`;
     });
 
     // Render report

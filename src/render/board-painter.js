@@ -845,6 +845,9 @@ export function createBoardPainter(canvas, board) {
     const isFlint = kind === 'lead' && bulletId === 'flint_bullet';
     const isSteam = kind === 'lead' && bulletId === 'steam_bullet';
     const isForged = kind === 'lead' && bulletId === 'forged_bullet';
+    // FB-122: Stroke inside r (drawR = r - lw * 0.5) so ALL unsplit special bullets match lead ball perceived size
+    let drawR = r;
+    let lw = 0.85;
     c.save();
     if (kind === 'gold') {
       const g = c.createRadialGradient(x - r * 0.35, y - r * 0.35, r * 0.12, x, y, r);
@@ -853,7 +856,7 @@ export function createBoardPainter(canvas, board) {
       g.addColorStop(1, '#8c6008');
       c.fillStyle = g;
       c.strokeStyle = '#5c3f04';
-      c.lineWidth = 0.9;
+      lw = 0.85;
     } else if (kind === 'forbidden_stone') {
       // FB-053: Purple-red forbidden philosopher's stone ball
       const g = c.createRadialGradient(x - r * 0.3, y - r * 0.35, r * 0.1, x, y, r);
@@ -861,16 +864,16 @@ export function createBoardPainter(canvas, board) {
       g.addColorStop(0.45, '#c8379e');
       g.addColorStop(1, '#3a0b38');
       c.fillStyle = g;
-      c.strokeStyle = '#f28ae6';
-      c.lineWidth = 1.1;
+      c.strokeStyle = '#b958ad';
+      lw = 0.9;
     } else if (kind === 'red_stone') {
       const g = c.createRadialGradient(x - r * 0.3, y - r * 0.35, r * 0.1, x, y, r);
       g.addColorStop(0, '#ffc4cf');
       g.addColorStop(0.45, '#e34a5f');
       g.addColorStop(1, '#611020');
       c.fillStyle = g;
-      c.strokeStyle = '#ffb8c4';
-      c.lineWidth = 1.0;
+      c.strokeStyle = '#a84457';
+      lw = 0.85;
     } else if (kind === 'core') {
       const g = c.createRadialGradient(x - r * 0.25, y - r * 0.25, r * 0.1, x, y, r);
       g.addColorStop(0, '#ffae5c');
@@ -878,80 +881,97 @@ export function createBoardPainter(canvas, board) {
       g.addColorStop(0.78, '#240709');
       g.addColorStop(1, '#0d0405');
       c.fillStyle = g;
-      c.strokeStyle = '#ff8542';
-      c.lineWidth = 1.1;
+      c.strokeStyle = '#b84f26';
+      lw = 0.9;
     } else if (isFlame) {
       const g = c.createRadialGradient(x - r * 0.3, y - r * 0.3, r * 0.1, x, y, r);
       g.addColorStop(0, '#fff2b2');
       g.addColorStop(0.45, '#ff7338');
-      g.addColorStop(1, '#8c1a0a');
+      g.addColorStop(1, '#6e1406');
       c.fillStyle = g;
-      c.strokeStyle = '#ffb875';
-      c.lineWidth = 1.0;
+      c.strokeStyle = '#8c2b0e';
+      lw = 0.85;
     } else if (isIce) {
       const stage = Number(b.meta?.iceStage || 0);
-      const drawR = stage >= 2 ? r * 0.72 : stage === 1 ? r * 0.86 : r;
+      drawR = stage >= 2 ? r * 0.72 : stage === 1 ? r * 0.86 : r;
       const g = c.createRadialGradient(x - drawR * 0.3, y - drawR * 0.3, drawR * 0.1, x, y, drawR);
       g.addColorStop(0, '#ffffff');
       g.addColorStop(0.5, '#8ee6ff');
-      g.addColorStop(1, '#1e78a8');
+      g.addColorStop(1, '#1a6894');
       c.fillStyle = g;
-      c.strokeStyle = '#d4f7ff';
-      c.lineWidth = 0.9;
-      c.beginPath();
-      c.arc(x, y, drawR, 0, Math.PI * 2);
-      c.fill();
-      c.stroke();
-      c.restore();
-      return;
+      c.strokeStyle = '#4ba0c8';
+      lw = 0.8;
     } else if (isFlint) {
       const fState = b.meta?.flintState || 'unlit';
       const g = c.createRadialGradient(x - r * 0.3, y - r * 0.3, r * 0.1, x, y, r);
       if (fState === 'lit') {
-        g.addColorStop(0, '#fff9c4');
-        g.addColorStop(0.45, '#ff9100');
-        g.addColorStop(1, '#a82208');
-        c.strokeStyle = '#ffe082';
-        c.shadowColor = '#ff7b00';
-        c.shadowBlur = 7;
+        // Subtle ember glow drawn behind fill
+        c.save();
+        c.shadowColor = 'rgba(255, 110, 0, 0.75)';
+        c.shadowBlur = 4;
+        c.fillStyle = '#ff6a00';
+        c.beginPath();
+        c.arc(x, y, r - 0.6, 0, Math.PI * 2);
+        c.fill();
+        c.restore();
+        g.addColorStop(0, '#fff3b0');
+        g.addColorStop(0.45, '#ff7a00');
+        g.addColorStop(1, '#7a1804');
+        c.strokeStyle = '#a83c10';
+        lw = 0.85;
       } else if (fState === 'extinguished') {
-        g.addColorStop(0, '#969696');
-        g.addColorStop(0.6, '#484848');
-        g.addColorStop(1, '#1e1e1e');
-        c.strokeStyle = '#333333';
+        g.addColorStop(0, '#6e7278');
+        g.addColorStop(0.55, '#34373c');
+        g.addColorStop(1, '#14161a');
+        c.strokeStyle = '#1e2024';
+        lw = 0.85;
       } else {
-        g.addColorStop(0, '#c2c9d4');
-        g.addColorStop(0.55, '#6b707a');
-        g.addColorStop(1, '#2b2f36');
-        c.strokeStyle = '#9aa0ab';
+        // Darker charcoal default flint bullet
+        g.addColorStop(0, '#646b76');
+        g.addColorStop(0.52, '#262a31');
+        g.addColorStop(1, '#0e1014');
+        c.strokeStyle = '#424852';
+        lw = 0.85;
       }
       c.fillStyle = g;
-      c.lineWidth = 1.0;
     } else if (isSteam) {
+      if (b.jet?.activeNow) {
+        // Enhanced pressurized exhaust cone behind steam bullet
+        const ang = b.angle || 0;
+        const bx = x - Math.cos(ang) * (r + 13);
+        const by = y - Math.sin(ang) * (r + 13);
+        const px = -Math.sin(ang);
+        const py = Math.cos(ang);
+        c.save();
+        const jg = c.createLinearGradient(x - Math.cos(ang) * (r - 1), y - Math.sin(ang) * (r - 1), bx, by);
+        jg.addColorStop(0, 'rgba(255, 255, 255, 0.96)');
+        jg.addColorStop(0.45, 'rgba(182, 236, 255, 0.72)');
+        jg.addColorStop(1, 'rgba(182, 236, 255, 0)');
+        c.fillStyle = jg;
+        c.beginPath();
+        c.moveTo(x - Math.cos(ang) * (r - 1) + px * 2.2, y - Math.sin(ang) * (r - 1) + py * 2.2);
+        c.lineTo(bx + px * 5.2, by + py * 5.2);
+        c.lineTo(bx - px * 5.2, by - py * 5.2);
+        c.lineTo(x - Math.cos(ang) * (r - 1) - px * 2.2, y - Math.sin(ang) * (r - 1) - py * 2.2);
+        c.closePath();
+        c.fill();
+        c.restore();
+      }
       const g = c.createRadialGradient(x - r * 0.3, y - r * 0.3, r * 0.1, x, y, r);
       g.addColorStop(0, '#ffffff');
       g.addColorStop(0.55, '#cde8f5');
-      g.addColorStop(1, '#58788a');
+      g.addColorStop(1, '#4c6b7c');
       c.fillStyle = g;
-      c.strokeStyle = '#e8f8ff';
-      c.lineWidth = 1.0;
-      if (b.jet?.activeNow) {
-        const ang = b.angle || 0;
-        c.strokeStyle = 'rgba(220, 248, 255, 0.78)';
-        c.lineWidth = 2.6;
-        c.beginPath();
-        c.moveTo(x - Math.cos(ang) * r, y - Math.sin(ang) * r);
-        c.lineTo(x - Math.cos(ang) * (r + 9), y - Math.sin(ang) * (r + 9));
-        c.stroke();
-      }
+      c.strokeStyle = '#6c92a6';
+      lw = 0.85;
     } else if (isForged) {
       const g = c.createRadialGradient(x - r * 0.3, y - r * 0.3, r * 0.1, x, y, r);
       g.addColorStop(0, '#ffe8b8');
       g.addColorStop(0.45, '#b8864a');
       g.addColorStop(1, '#3b2412');
       c.fillStyle = g;
-      c.strokeStyle = '#f2c177';
-      c.lineWidth = 1.1;
+      c.strokeStyle = '#8c6230';
+      lw = 0.85;
     } else if (isHeavyLead) {
       const g = c.createRadialGradient(x - r * 0.35, y - r * 0.35, r * 0.12, x, y, r);
       g.addColorStop(0, '#dce3ec');
@@ -959,7 +979,7 @@ export function createBoardPainter(canvas, board) {
       g.addColorStop(1, '#1d2129');
       c.fillStyle = g;
       c.strokeStyle = '#111419';
-      c.lineWidth = 1.3;
+      lw = 0.95;
     } else {
       // Lead ball (bright silver metallic marble)
       const g = c.createRadialGradient(x - r * 0.35, y - r * 0.35, r * 0.12, x, y, r);
@@ -968,11 +988,13 @@ export function createBoardPainter(canvas, board) {
       g.addColorStop(1, '#586170');
       c.fillStyle = g;
       c.strokeStyle = '#2d323a';
-      c.lineWidth = 0.9;
+      lw = 0.85;
     }
 
+    const strokeR = Math.max(1, drawR - lw * 0.5);
+    c.lineWidth = lw;
     c.beginPath();
-    c.arc(x, y, r, 0, Math.PI * 2);
+    c.arc(x, y, strokeR, 0, Math.PI * 2);
     c.fill();
     c.stroke();
     c.restore();

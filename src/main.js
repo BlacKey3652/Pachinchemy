@@ -8,7 +8,7 @@ import { createHookBus } from './cards/hooks.js';
 import { loadCardCatalog, getValidPinsForPart, getValidSlotsForPart, isSlotTargetPart, getCardDynamicStat } from './cards/catalog.js';
 import { createStageController } from './rules/stage.js';
 import { getShownBallBase } from './rules/scoring.js';
-import { createRun } from './run/run.js';
+import { createRun, sortBackpackCards } from './run/run.js';
 import {
   getShopRerollCost,
   getHazardRerollCost,
@@ -606,32 +606,27 @@ function useConsumableCard(cardInst, { fromTab = 'shop', consumeFromBackpack = f
   return false;
 }
 
-function handleOpenCardInspect(meta) {
-  if (!meta) return;
-  if (meta.isPack) {
-    const pk = meta.pack;
-    overlays.openInfoInspect({
-      badge: '卡包・三選一',
-      title: pk.name,
-      sub: `售價 ${pk.price} 金幣`,
-      desc: pk.kind === 'card'
-        ? '隨機抽出 3 張卡槽煉金卡，擇 1 張收錄進背包或裝備（未選前可跳過）。'
-        : '隨機抽出 3 張消耗卡，選定即強制立即消耗使用（未選前可跳過）。',
-      artHtml: `<span class="inspect-svg">${pk.key === 'pack_part' ? '🧰' : pk.key === 'pack_potion' ? '⚗' : '🃏'}</span>`,
-      theme: 'info'
-    });
-    return;
-  }
+function buildPackInspectSlide(pk) {
+  return {
+    badge: '卡包・三選一',
+    title: pk.name,
+    sub: `售價 ${pk.price} 金幣`,
+    desc: pk.kind === 'card'
+      ? '隨機抽出 3 張卡槽煉金卡，擇 1 張收錄進背包或裝備（未選前可跳過）。'
+      : '隨機抽出 3 張消耗卡，選定即強制立即消耗使用（未選前可跳過）。',
+    artHtml: `<span class="inspect-svg">${UI_SVGS[pk.key] || UI_SVGS.pack_card}</span>`,
+    theme: 'info'
+  };
+}
 
-  const c = meta.card;
-  if (!c) return;
+function buildCardInspectSlide(c, source) {
   const durLabel = c.duration ? (c.duration === 'temporary' ? '臨時' : '永久') : null;
   const buildCardSub = () => {
     const stat = getCardDynamicStat(c, { run, stage });
-    if (meta.source === 'shop_offer') {
+    if (source === 'shop_offer') {
       return [stat?.subText, `售價 ${c.price} 金幣`, durLabel].filter(Boolean).join('|');
     }
-    if (meta.source === 'buy_backpack' || meta.source === 'equipped_slot' || meta.source === 'alchemy_input' || meta.source === 'alchemy_output') {
+    if (source === 'buy_backpack' || source === 'equipped_slot' || source === 'alchemy_input' || source === 'alchemy_output') {
       return [stat?.subText, `售價 ${c.sellValue} 金幣`, durLabel].filter(Boolean).join('|');
     }
     if (stat) {
@@ -641,19 +636,74 @@ function handleOpenCardInspect(meta) {
     return [fallback, durLabel].filter(Boolean).join('|');
   };
   const hasLiveStat = Boolean(getCardDynamicStat(c, { run, stage }));
-  const sub = buildCardSub();
-
-  overlays.openInfoInspect({
+  return {
     badge: `${c.rarity}・${c.catLabel}`,
     title: c.name,
-    sub,
+    sub: buildCardSub(),
     liveSubBuilder: hasLiveStat ? buildCardSub : null,
     desc: c.description,
     artHtml: renderCardArtHtml(c, 'large'),
     rarity: c.rarity,
     patCat: getCardPatternCat(c),
     theme: 'info'
-  });
+  };
+}
+
+function handleOpenCardInspect(meta) {
+  if (!meta) return;
+  // FB-117: Grouped peek-edge horizontal carousels (skipping empty / sold slots)
+  if (meta.isPack || meta.source === 'shop_pack') {
+    const unsold = (run.shopPacks || []).map((pk, idx) => ({ pk, idx })).filter((x) => !x.pk.sold);
+    if (unsold.length > 0) {
+      const startIdx = Math.max(0, unsold.findIndex((x) => x.idx === meta.packIdx || x.pk.key === meta.pack?.key));
+      overlays.openInspectCarousel(unsold.map((x) => buildPackInspectSlide(x.pk)), startIdx);
+    } else if (meta.pack) {
+      overlays.openInfoInspect(buildPackInspectSlide(meta.pack));
+    }
+    return;
+  }
+
+  const c = meta.card;
+  if (!c) return;
+
+  if (meta.source === 'equipped_slot') {
+    const filled = (run.equippedCards || []).map((card, idx) => ({ card, idx })).filter((x) => Boolean(x.card));
+    if (filled.length > 0) {
+      const startIdx = Math.max(0, filled.findIndex((x) => x.idx === meta.slotIdx));
+      overlays.openInspectCarousel(filled.map((x) => buildCardInspectSlide(x.card, 'equipped_slot')), startIdx);
+      return;
+    }
+  } else if (meta.source === 'shop_offer') {
+    const unsold = (run.shopOffers || []).map((o, idx) => ({ o, idx })).filter((x) => !x.o.sold && x.o.card);
+    if (unsold.length > 0) {
+      const startIdx = Math.max(0, unsold.findIndex((x) => x.idx === meta.offerIdx));
+      overlays.openInspectCarousel(unsold.map((x) => buildCardInspectSlide(x.o.card, 'shop_offer')), startIdx);
+      return;
+    }
+  } else if (meta.source === 'buy_backpack' || meta.source === 'play_backpack') {
+    const sorted = sortBackpackCards(run.backpack || [], run.backpackSortMode || 'kind');
+    if (sorted.length > 0) {
+      const startIdx = Math.max(0, sorted.findIndex((x) => x.uid === c.uid));
+      overlays.openInspectCarousel(sorted.map((x) => buildCardInspectSlide(x, meta.source)), startIdx);
+      return;
+    }
+  } else if (meta.source === 'alchemy_input') {
+    const filled = (run.alchemyInputs || []).map((card, idx) => ({ card, idx })).filter((x) => Boolean(x.card));
+    if (filled.length > 0) {
+      const startIdx = Math.max(0, filled.findIndex((x) => x.idx === meta.alchIdx));
+      overlays.openInspectCarousel(filled.map((x) => buildCardInspectSlide(x.card, 'alchemy_input')), startIdx);
+      return;
+    }
+  } else if (meta.source === 'pack_choice') {
+    const cards = run.openPack?.cards || [];
+    if (cards.length > 0) {
+      const startIdx = Math.max(0, cards.findIndex((x, idx) => idx === meta.choiceIdx || x.uid === c.uid));
+      overlays.openInspectCarousel(cards.map((x) => buildCardInspectSlide(x, 'pack_choice')), startIdx);
+      return;
+    }
+  }
+
+  overlays.openInfoInspect(buildCardInspectSlide(c, meta.source));
 }
 
 function buyOfferToBackpack(offerIdx) {
@@ -1143,7 +1193,6 @@ function handleVisualEvent(ev) {
       synth.resonance();
       overlays.enqueueBanner({
         title: '元素共鳴',
-        subtitle: ev.furnaceOpen ? '轉化熔爐捕獲半徑擴大！' : '四元素共鳴觸發！',
         theme: 'resonance',
         tier: 'small'
       });
@@ -1171,8 +1220,7 @@ function handleVisualEvent(ev) {
       synth.armorBreak();
       haptics.heavy();
       overlays.enqueueBanner({
-        title: ev.armor === 0 ? 'Boss 破甲・鎖血解除' : 'Boss 破甲',
-        subtitle: ev.armor === 0 ? '裝甲完全擊碎，可造成致命傷害！' : `剩餘 ${ev.armor} 層裝甲`,
+        title: ev.armor === 0 ? 'Boss 破甲・鎖血解除' : `Boss 破甲（剩 ${ev.armor}）`,
         theme: 'boss_break',
         tier: 'major'
       });
@@ -1182,7 +1230,6 @@ function handleVisualEvent(ev) {
       if (ev.reason !== 'armor_depleted' && ev.reason !== 'phase_fever') {
         overlays.enqueueBanner({
           title: '鎖血解除',
-          subtitle: 'Boss 防護瓦解，可造成致命傷害！',
           theme: 'boss_break',
           tier: 'major'
         });
@@ -1194,7 +1241,6 @@ function handleVisualEvent(ev) {
       haptics.heavy();
       overlays.enqueueBanner({
         title: '高級鍊成狂熱',
-        subtitle: '底部化合槽槽分 ×2',
         theme: 'high_fever',
         tier: 'major',
         durationMs: 2500
@@ -1208,10 +1254,7 @@ function handleVisualEvent(ev) {
       overlays.refreshLiveInspect();
       break;
     case 'luckyStoneTrigger':
-      if (run.macroMode === 'play') {
-        synth.resonance();
-        showToast(`${ev.cardName || '幸運之石'}發動！開局持有 ${ev.stones} 顆賢者原石`);
-      }
+      // FB-118: Played with delay after Buy->Play drawer finishes sliding open (see enterPlayMode)
       break;
     case 'splitArrayTrigger':
       synth.highFeverAwaken();
@@ -1219,7 +1262,6 @@ function handleVisualEvent(ev) {
       dock.pulseCardSlot(ev.slotIndex);
       overlays.enqueueBanner({
         title: '分流鍊成陣',
-        subtitle: '底部化合槽全盤分流為 10 半槽！',
         theme: 'fever',
         tier: 'major'
       });
@@ -1230,18 +1272,24 @@ function handleVisualEvent(ev) {
       dock.pulseCardSlot(ev.slotIndex);
       overlays.enqueueBanner({
         title: ev.highFever ? '高級黃金鍊成陣' : '黃金鍊成陣',
-        subtitle: '無爆爐口・固定 5 顆爐心彈・高分十半槽！',
         theme: 'high_fever',
         tier: 'major',
         durationMs: 2600
       });
       break;
     case 'steamJet':
-      synth.padHit();
+      synth.steamJetWhoosh(true);
       effects.addSteamJetPuff(ev.x, ev.y);
       break;
+    case 'steamBulletJet':
+      synth.steamJetWhoosh(false);
+      break;
+    case 'forgedBoost':
+      synth.forgedClang(ev.impact);
+      effects.addForgedSpark(ev.x, ev.y, ev.impact);
+      break;
     case 'iceSplit':
-      synth.ballHit(240);
+      synth.iceShatter();
       effects.addIceSplitFx(ev.x, ev.y);
       break;
     case 'flintIgnite':
@@ -1253,7 +1301,6 @@ function handleVisualEvent(ev) {
       dock.pulseCardSlot(ev.slotIndex);
       overlays.enqueueBanner({
         title: '大化合槽',
-        subtitle: '區間共用 Combo・第 3 顆起額外加分！',
         theme: 'catalyst',
         tier: 'major'
       });
@@ -1272,12 +1319,18 @@ function handleVisualEvent(ev) {
       });
       break;
     case 'deathAlchemyTrigger':
-      synth.elementLit('earth');
-      haptics.tap();
+      synth.highFeverAwaken();
+      haptics.heavy();
       dock.pulseCardSlot(ev.slotIndex);
       dock.syncCardDynamicBadge(ev.slotIndex, run.equippedCards[ev.slotIndex], ev.gained, { run, stage });
       overlays.refreshLiveInspect();
-      showToast(`死亡鍊成：復活庫存 +${ev.gained}`);
+      overlays.enqueueBanner({
+        title: `死亡鍊成・復活 +${ev.gained}`,
+        theme: 'high_fever',
+        tier: 'major',
+        durationMs: 1850,
+        holdFull: true
+      });
       break;
     case 'fuseDamaged':
       synth.burstHit();
@@ -1299,9 +1352,10 @@ function handleVisualEvent(ev) {
       }
       overlays.enqueueBanner({
         title: `${ev.label || '復活'}・復活`,
-        subtitle: '成功攔截爆爐・本波平安度過！',
         theme: ev.source === 'death_alchemy' ? 'high_fever' : 'burst',
-        tier: 'major'
+        tier: 'major',
+        durationMs: 2200,
+        holdFull: true
       });
       overlays.refreshLiveInspect();
       syncUI();
@@ -1319,7 +1373,6 @@ function handleVisualEvent(ev) {
       effects.addBurstEffect(ev.x, ev.y);
       overlays.enqueueBanner({
         title: '命中爆爐口',
-        subtitle: '波次結算爆爐觸發！',
         theme: 'burst',
         tier: 'small'
       });
@@ -1353,25 +1406,33 @@ function handleVisualEvent(ev) {
       } else {
         synth.slotScore(ev.score, ev.combo, ev.highFever);
       }
-      // FB-049: P2/P3 non-null jackpot slot triggers extra haptics & screen shake
+      // FB-049 / FB-121: P2/P3 non-null jackpot slot triggers slot-width golden light pillar, haptics & shake
       if (isJackpotTrigger) {
-        const isHighJackpot = (ev.baseSlotValue || 0) >= 50;
-        effects.addJackpotEffect(ev.x, ev.y, isHighJackpot);
-        if (isHighJackpot) haptics.heavy();
-        else haptics.tap();
+        const baseVal = Number(ev.baseSlotValue || 15);
+        const isHighJackpot = baseVal >= 50;
+        const slotBound = board.slots.isSplit[ev.group]
+          ? board.slots.halfBounds[ev.halfIndex]
+          : board.slots.groupBounds[ev.group];
+        effects.addJackpotEffect(ev.x, ev.y, isHighJackpot, {
+          slotLeft: slotBound?.left,
+          slotRight: slotBound?.right,
+          baseSlotValue: baseVal
+        });
+        if (baseVal >= 100) {
+          haptics.heavy();
+          setTimeout(() => haptics.heavy(), 90);
+        } else if (isHighJackpot) {
+          haptics.heavy();
+        } else {
+          haptics.tap();
+        }
       }
       break;
     }
     case 'phaseChange':
       if (ev.phase === 'catalyst') {
-        const catSub = ev.forbiddenCount > 0
-          ? '禁忌賢者石投入熔爐開啟狂熱'
-          : ev.extra > 0
-            ? `額外投入 ${ev.extra} 顆賢者之石`
-            : '賢者原石投入熔爐開啟狂熱';
         overlays.enqueueBanner({
           title: '催化階段',
-          subtitle: catSub,
           theme: 'catalyst',
           tier: 'major'
         });
@@ -1379,9 +1440,6 @@ function handleVisualEvent(ev) {
       } else if (ev.phase === 'fever') {
         overlays.enqueueBanner({
           title: '鍊成狂熱',
-          subtitle: stage.state.isBoss && stage.state.boss && !stage.state.boss.hpLocked
-            ? '爐心彈波次解放・鎖血解除！'
-            : '爐心彈波次解放',
           theme: 'fever',
           tier: 'major'
         });
@@ -1442,7 +1500,7 @@ function buildStageInstance() {
     hookBus,
     rng: run.getStageRng(stageDef.index).fork('rules'),
     onVisualEvent: handleVisualEvent,
-    canAdvancePhase: () => !effects.hasPendingScoreSettlement()
+    canAdvancePhase: () => !effects.hasPendingScoreSettlement() && !overlays.hasBlockingBanner()
   });
   if (stage.state.boss) {
     hud.syncBossVisualHp(stage.state.boss.hp, stage.state.boss.maxHp);
@@ -1533,6 +1591,19 @@ function enterPlayStage() {
   shopView.renderGameplayBackpack();
   hud.setMapOpen(false);
   syncUI();
+  // FB-118: Replay Lucky Stone slot bounce & stone pouch pulse after drawer slides open
+  const luckyIdx = stage?.state?.luckyStoneSlotIndex ?? -1;
+  if (luckyIdx >= 0) {
+    const luckyCard = run.equippedCards[luckyIdx];
+    const luckyStones = stage?.economy?.state?.stageRedStone ?? 3;
+    setTimeout(() => {
+      if (run.macroMode !== 'play' || !stage || stage.state.luckyStoneSlotIndex !== luckyIdx) return;
+      dock.pulseCardSlot(luckyIdx);
+      statusBar.pulseStonePouch();
+      synth.resonance();
+      showToast(`${luckyCard?.name || '幸運之石'}發動！開局持有 ${luckyStones} 顆賢者原石`);
+    }, 320);
+  }
 }
 
 function tryRestoreP1Lock() {
@@ -2265,6 +2336,7 @@ function frame(ts) {
     for (let i = 0; i < simMult; i++) {
       stage.tick(rawDt);
     }
+    effects.emitAmbientSmoke(world, rawDt * simMult);
     effects.update(rawDt * simMult);
     hud.update();
     hud.tick(rawDt, simMult);
@@ -2276,6 +2348,9 @@ function frame(ts) {
     syncStageIconStrip();
     dock.syncWallet(true);
   } else {
+    if (run.macroMode === 'play' && !drawerOpen && board.slots.steamJets.some(Boolean)) {
+      effects.emitAmbientSmoke(world, rawDt);
+    }
     effects.update(rawDt);
     hud.tick(rawDt, 1);
   }

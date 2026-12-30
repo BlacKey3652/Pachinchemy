@@ -2258,6 +2258,7 @@ html.is-standalone {
 .inspect-slide {
   flex: 0 0 100cqw;
   height: 100cqh;
+  padding-bottom: 44px;
   display: flex;
   align-items: center;
   justify-content: center;

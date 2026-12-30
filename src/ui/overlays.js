@@ -48,6 +48,7 @@ export function createOverlays({
   let bannerTotalMs = 0;
   let bannerRemainingMs = 0;
   let bannerIsMajor = false;
+  let bannerHoldFull = false;
   let bannerCutInReleased = false;
   let bannerSpeedMult = 1;
 
@@ -65,6 +66,7 @@ export function createOverlays({
     bannerTotalMs = 0;
     bannerRemainingMs = 0;
     bannerIsMajor = false;
+    bannerHoldFull = false;
     bannerCutInReleased = false;
     if (stageBannerLayer) stageBannerLayer.innerHTML = '';
     onCutInPauseChange?.(false);
@@ -79,16 +81,17 @@ export function createOverlays({
     const ms = item.durationMs ?? (isMajor ? 2200 : 1200);
 
     bannerIsMajor = isMajor;
+    bannerHoldFull = Boolean(isMajor && item.holdFull);
     bannerCutInReleased = !isMajor;
     onCutInPauseChange?.(isMajor);
 
+    // FB-120: Single crisp title only (no subtitle text)
     const wrap = document.createElement('div');
     wrap.className = `stage-banner-wrap is-${tier}`;
     wrap.style.setProperty('--banner-ms', `${ms}ms`);
     wrap.innerHTML = `
       <div class="stage-banner tier-${tier} theme-${item.theme || 'default'}" style="--banner-ms: ${ms}ms;">
         <div class="stage-banner-title">${item.title}</div>
-        ${item.subtitle ? `<div class="stage-banner-sub">${item.subtitle}</div>` : ''}
       </div>
     `;
     stageBannerLayer.innerHTML = '';
@@ -113,8 +116,9 @@ export function createOverlays({
       bannerRemainingMs -= dtSec * 1000 * speedMult;
     }
 
-    // Release cut-in physics pause smoothly right as the exit fade begins (84%) -> zero perceptible stall!
-    if (bannerIsMajor && !bannerCutInReleased && bannerRemainingMs <= bannerTotalMs * 0.16 && bannerQueue.length === 0) {
+    // Release cut-in physics pause smoothly right as the exit fade begins (84%) unless holdFull (FB-119)
+    const hasMoreMajor = bannerQueue.some((b) => b.tier === 'major');
+    if (bannerIsMajor && !bannerHoldFull && !bannerCutInReleased && bannerRemainingMs <= bannerTotalMs * 0.16 && !hasMoreMajor) {
       bannerCutInReleased = true;
       onCutInPauseChange?.(false);
     }
@@ -126,6 +130,7 @@ export function createOverlays({
       bannerTotalMs = 0;
       if (stageBannerLayer && stageBannerLayer.contains(finished)) finished.remove();
       bannerPlaying = false;
+      bannerHoldFull = false;
       if (bannerQueue.length > 0) {
         playNextBanner();
       } else {
@@ -136,9 +141,25 @@ export function createOverlays({
     }
   }
 
-  function enqueueBanner({ title, subtitle = '', theme = 'default', tier = 'small', durationMs }) {
-    bannerQueue.push({ title, subtitle, theme, tier, durationMs });
+  function enqueueBanner({ title, theme = 'default', tier = 'small', durationMs, holdFull = false }) {
+    const isMajor = tier === 'major';
+    // FB-119: Major banners immediately lock physics pause & preempt any active small banner
+    if (isMajor) {
+      onCutInPauseChange?.(true);
+      if (bannerPlaying && !bannerIsMajor) {
+        if (stageBannerLayer) stageBannerLayer.innerHTML = '';
+        bannerActiveWrap = null;
+        bannerPlaying = false;
+        bannerHoldFull = false;
+        bannerRemainingMs = 0;
+      }
+    }
+    bannerQueue.push({ title, theme, tier: isMajor ? 'major' : 'small', durationMs, holdFull: Boolean(isMajor && holdFull) });
     playNextBanner();
+  }
+
+  function hasBlockingBanner() {
+    return bannerIsMajor || bannerQueue.some((b) => b.tier === 'major');
   }
 
   // Peek-edge non-looping horizontal swipe carousel state
@@ -352,9 +373,12 @@ export function createOverlays({
     inspectBackdrop.classList.toggle('is-carousel', isCarousel);
     inspectBackdrop.classList.toggle('is-single', !isCarousel);
     inspectTrack.innerHTML = slides.map((s, i) => renderSlideHtml(s, i, isCarousel)).join('');
-    // FB-097: 3D tilt on large inspect cards (single = free drag-tilt + desktop hover; carousel = conflict-free hover tilt)
-    inspectTrack.querySelectorAll('.inspect-card').forEach((card) => {
-      if (card.classList.contains('type-hazard')) return;
+    // FB-117: Unified gesture on ALL inspect cards (including rules info & hazard cards):
+    // Touch/drag active card face -> free 3D tilt (never closes or swipes carousel).
+    // Touch/drag outside active card face -> horizontal carousel swipe / tap dark backdrop to close.
+    inspectTrack.querySelectorAll('.inspect-slide').forEach((slideEl) => {
+      const card = slideEl.querySelector('.inspect-card');
+      if (!card) return;
       const tiltFromEvent = (e, maxDeg) => {
         const r = card.getBoundingClientRect();
         if (!r.width || !r.height) return;
@@ -362,65 +386,51 @@ export function createOverlays({
         const ny = (e.clientY - (r.top + r.height / 2)) / (r.height * 0.55);
         applyCard3DTilt(card, nx, ny, maxDeg, 960);
       };
-      if (!isCarousel) {
-        let tilting = false;
-        let dragged = false;
-        let sx = 0;
-        let sy = 0;
-        const releaseTilt = () => {
-          if (!tilting) return;
-          tilting = false;
-          if (dragged) inspectSuppressCloseUntil = performance.now() + 260;
-          dragged = false;
-          card.classList.remove('is-tilting');
-          card.classList.add('tilt-spring');
-          resetCard3DTilt(card);
-        };
-        card.addEventListener('pointerdown', (e) => {
-          if (e.button !== 0 && e.pointerType === 'mouse') return;
-          e.stopPropagation();
-          tilting = true;
-          dragged = false;
-          sx = e.clientX;
-          sy = e.clientY;
-          card.classList.remove('tilt-spring');
-          card.classList.add('is-tilting');
-          try { card.setPointerCapture(e.pointerId); } catch {}
+      let tilting = false;
+      let sx = 0;
+      let sy = 0;
+      const releaseTilt = () => {
+        if (!tilting) return;
+        tilting = false;
+        inspectSuppressCloseUntil = performance.now() + 280;
+        card.classList.remove('is-tilting');
+        card.classList.add('tilt-spring');
+        resetCard3DTilt(card);
+      };
+      card.addEventListener('pointerdown', (e) => {
+        if (e.button !== 0 && e.pointerType === 'mouse') return;
+        // Non-active side peek slides let pointer bubble to viewport for swipe / tap-to-focus
+        if (isCarousel && !slideEl.classList.contains('is-active')) return;
+        e.stopPropagation();
+        tilting = true;
+        sx = e.clientX;
+        sy = e.clientY;
+        card.classList.remove('tilt-spring');
+        card.classList.add('is-tilting');
+        try { card.setPointerCapture(e.pointerId); } catch {}
+        tiltFromEvent(e, 18);
+      });
+      card.addEventListener('pointermove', (e) => {
+        if (tilting) {
+          void sx; void sy;
           tiltFromEvent(e, 18);
-        });
-        card.addEventListener('pointermove', (e) => {
-          if (tilting) {
-            if (Math.hypot(e.clientX - sx, e.clientY - sy) > 5) dragged = true;
-            tiltFromEvent(e, 18);
-          } else if (e.pointerType === 'mouse' && window.matchMedia?.('(hover: hover)').matches) {
-            card.classList.remove('tilt-spring');
-            card.classList.add('is-hover-card');
-            tiltFromEvent(e, 9);
-          }
-        });
-        card.addEventListener('pointerup', releaseTilt);
-        card.addEventListener('pointercancel', releaseTilt);
-        card.addEventListener('lostpointercapture', releaseTilt);
-        card.addEventListener('pointerleave', () => {
-          if (!tilting) {
-            card.classList.remove('is-hover-card');
-            card.classList.add('tilt-spring');
-            resetCard3DTilt(card);
-          }
-        });
-      } else {
-        card.addEventListener('pointermove', (e) => {
-          if (cDragActive || e.pointerType !== 'mouse' || !window.matchMedia?.('(hover: hover)').matches) return;
+        } else if (!cDragActive && e.pointerType === 'mouse' && window.matchMedia?.('(hover: hover)').matches) {
+          if (isCarousel && !slideEl.classList.contains('is-active')) return;
           card.classList.remove('tilt-spring');
           card.classList.add('is-hover-card');
-          tiltFromEvent(e, 8);
-        });
-        card.addEventListener('pointerleave', () => {
+          tiltFromEvent(e, 9);
+        }
+      });
+      card.addEventListener('pointerup', releaseTilt);
+      card.addEventListener('pointercancel', releaseTilt);
+      card.addEventListener('lostpointercapture', releaseTilt);
+      card.addEventListener('pointerleave', () => {
+        if (!tilting) {
           card.classList.remove('is-hover-card');
           card.classList.add('tilt-spring');
           resetCard3DTilt(card);
-        });
-      }
+        }
+      });
     });
     applyCarouselTransform(0, false);
     inspectBackdrop.classList.add('show');
@@ -457,20 +467,31 @@ export function createOverlays({
     openInspectCarousel([card], 0);
   }
 
+  function buildStageHazardSlide(st) {
+    const isBoss = st.type === 'boss';
+    const kindLbl = isBoss ? 'Boss 干擾' : '中關干擾';
+    return {
+      badge: `${st.code}・${kindLbl}`,
+      title: st.modifier?.name || (isBoss ? st.bossName : `${st.code} 中關`),
+      sub: isBoss
+        ? `Boss 血量 ${st.target.toLocaleString()}`
+        : `目標 ${st.target.toLocaleString()}`,
+      desc: st.modifier?.desc || '無額外干擾規則，以分數達標為主。',
+      artHtml: st.modifier?.icon || (isBoss ? '👑' : '⚪'),
+      theme: 'hazard'
+    };
+  }
+
   function openStageInspect(stageDef) {
     if (!stageDef || stageDef.type === 'small') return;
-    const isHazard = stageDef.type === 'mid' || stageDef.type === 'boss';
-    const kindLbl = stageDef.type === 'boss' ? 'Boss 干擾' : '中關干擾';
-    openInspectCarousel([{
-      badge: `${stageDef.code}・${kindLbl}`,
-      title: stageDef.modifier?.name || (stageDef.type === 'boss' ? stageDef.bossName : `${stageDef.code} 中關`),
-      sub: stageDef.type === 'boss'
-        ? `Boss 血量 ${stageDef.target.toLocaleString()}`
-        : `目標 ${stageDef.target.toLocaleString()}`,
-      desc: stageDef.modifier?.desc || '無額外干擾規則，以分數達標為主。',
-      artHtml: stageDef.modifier?.icon || (stageDef.type === 'boss' ? '👑' : '⚪'),
-      theme: isHazard ? 'hazard' : 'info'
-    }], 0);
+    // FB-117: Group all mid + boss stage restrictions (5 slides: 1-3, 2-3, 3-3, 4-3, 5-3)
+    const restrictedStages = (run.stages || []).filter((s) => s.type === 'mid' || s.type === 'boss');
+    if (restrictedStages.length > 0) {
+      const startIdx = Math.max(0, restrictedStages.findIndex((s) => s.index === stageDef.index));
+      openInspectCarousel(restrictedStages.map(buildStageHazardSlide), startIdx);
+    } else {
+      openInspectCarousel([buildStageHazardSlide(stageDef)], 0);
+    }
   }
 
   function showSettlement(settlement, isFinalStage, rewardChoices = []) {
@@ -1041,6 +1062,7 @@ export function createOverlays({
     enqueueBanner,
     updateBanners,
     clearBanners,
+    hasBlockingBanner,
     playRewindAnim,
     openMenu,
     closeMenu,

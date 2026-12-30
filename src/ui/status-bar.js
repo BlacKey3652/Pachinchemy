@@ -342,10 +342,18 @@ export function createStatusBarController({ getPhoneDims }) {
     });
   }
 
+  function pulseStonePouch() {
+    if (!pouchEl) return;
+    pouchEl.classList.remove('wallet-pop');
+    void pouchEl.offsetWidth;
+    pouchEl.classList.add('wallet-pop');
+  }
+
   return {
     update,
     setSpeedMult,
     triggerBossExtraFlash,
+    pulseStonePouch,
     applyDragVisual,
     clearDragVisual
   };
