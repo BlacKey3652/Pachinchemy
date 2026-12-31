@@ -3,7 +3,7 @@
  */
 export const TUNING = Object.freeze({
   // App version (4-digit: vX.Y.Z.N where .N increments per GitHub upload)
-  APP_VERSION: 'v0.1.6.2',
+  APP_VERSION: 'v0.1.6.3',
 
   // Run starting resources
   INITIAL_GOLD: 20,
@@ -58,10 +58,14 @@ export const TUNING = Object.freeze({
   STAGE_RED_STONE_BASE: 1,
   STAGE_RED_STONE_CAP: 3,
 
-  // Economy & safety limits
+  // Heavy lead ball physics tuning (v0.1.6.3 / FB-133)
+  HEAVY_LEAD_RADIUS: 6.4,
+  HEAVY_LEAD_BOUNCE_MULT: 0.72,
+
+  // Economy & safety limits (v0.1.6.3 / FB-136 raised MAX_FURNACE_SPAWNS to 500)
   GOLD_PER_RED_STONE: 10,
   MAX_ACTIVE_BALLS: 60,
-  MAX_FURNACE_SPAWNS: 120,
+  MAX_FURNACE_SPAWNS: 500,
   FURNACE_GOLD_OUT: 3,
   FURNACE_SPAWN_INTERVAL: 0.14,
   FURNACE_FIRST_DELAY: 0.12,
@@ -84,15 +88,15 @@ export const TUNING = Object.freeze({
     forbidden_stone: 5
   }),
 
-  // Multipliers & combo
+  // Multipliers & combo (v0.1.6.3 / FB-134: P1 unlimited, P3 resets per wave)
   COMBO_BASE: 1.1,
-  COMBO_TIMEOUT: 1.0,
+  COMBO_TIMEOUT: null,
   WAVE_BASE: 1.1,
   MACHINE_MULT: 1.0,
   HIGH_FEVER_SLOT_MULT: 2.0,
   HIGH_FEVER_QUAD_COEFF: 0.005,
   HIGH_FEVER_PROB_MULT_STEP: 0.5,
-  RESET_COMBO_EACH_WAVE: false,
+  RESET_COMBO_EACH_WAVE: true,
 
   // Stage clear flat gold reward
   STAGE_CLEAR_GOLD: Object.freeze({

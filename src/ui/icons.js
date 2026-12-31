@@ -98,6 +98,23 @@ const CARD_ORB_MAP = Object.freeze({
 
 const SVG_REINFORCED_GEAR = `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="${REWIND_GEAR_OUTER_D} M12 7.5a4.5 4.5 0 1 0 0 9 4.5 4.5 0 1 0 0-9Z"/><circle cx="12" cy="12" r="2.1" fill="currentColor" opacity="0.65"/></svg>`;
 
+// FB-006: Red 6-lobe handwheel + brass gate valve SVG inspired by industrial brass valve
+const SVG_VALVE_ART = `<svg viewBox="0 0 36 36" aria-hidden="true">
+  <rect x="3.5" y="19.5" width="7" height="11.5" rx="1.2" fill="#b48a46" stroke="#5a3f16" stroke-width="1.2"/>
+  <rect x="25.5" y="19.5" width="7" height="11.5" rx="1.2" fill="#b48a46" stroke="#5a3f16" stroke-width="1.2"/>
+  <ellipse cx="6.8" cy="25.2" rx="2.1" ry="4.2" fill="#462e10"/>
+  <line x1="6.2" y1="21.8" x2="6.2" y2="28.6" stroke="#85622a" stroke-width="0.9"/>
+  <path d="M10 20.5h16v9.5H10z" fill="#d3a858" stroke="#5a3f16" stroke-width="1.2"/>
+  <path d="M12.5 20.5V16.2a5.5 2.4 0 0 1 11 0v4.3Z" fill="#c39548" stroke="#5a3f16" stroke-width="1.1"/>
+  <rect x="14.5" y="11.6" width="7" height="4.2" rx="0.8" fill="#dfbb70" stroke="#5a3f16" stroke-width="1.1"/>
+  <rect x="16.4" y="8.2" width="3.2" height="3.8" fill="#b08642" stroke="#5a3f16" stroke-width="1"/>
+  <ellipse cx="18" cy="7.5" rx="11.6" ry="4.5" fill="none" stroke="#8c1520" stroke-width="3.6"/>
+  <ellipse cx="18" cy="7.1" rx="11.6" ry="4.3" fill="none" stroke="#dc303b" stroke-width="2.4"/>
+  <path d="M8.5 8.5l4-2.5M27.5 8.5l-4-2.5M18 11.4V3.4M11.8 4.4l12.4 5.4" stroke="#d42b36" stroke-width="1.9" stroke-linecap="round"/>
+  <path d="M8.8 5.4q9.2-3.3 18.4 0" fill="none" stroke="#ff8a8a" stroke-width="1.1" stroke-linecap="round" opacity="0.8"/>
+  <circle cx="18" cy="7.1" r="2.3" fill="#e6c478" stroke="#5a3f16" stroke-width="1"/>
+</svg>`;
+
 function renderWuxingPotionSvg(color, pathD) {
   return `<svg viewBox="0 0 36 36" aria-hidden="true">
     <path d="M14.4 5.4v5.0c-4.5 1.6-7.6 5.9-7.6 10.9a11.2 11.2 0 0 0 22.4 0c0-5.0-3.1-9.3-7.6-10.9V5.4Z" fill="${color}" fill-opacity="0.18"/>
@@ -126,6 +143,9 @@ export function renderCardArtHtml(card, size = 'card') {
   }
   if (card.id === 'reinforced_gear') {
     return `<span class="card-art-svg art-gear ${sz}" aria-hidden="true">${SVG_REINFORCED_GEAR}</span>`;
+  }
+  if (card.id.startsWith('valve_artisan')) {
+    return `<span class="card-art-svg art-valve ${sz}" aria-hidden="true">${SVG_VALVE_ART}</span>`;
   }
   return `<span class="card-art-emoji ${sz}">${card.icon || '🃏'}</span>`;
 }

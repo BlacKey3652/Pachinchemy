@@ -150,7 +150,11 @@ export function createBoard(config) {
     id: v.id,
     side: v.side ?? 'right',
     shelf: buildRailShape(`${v.id}-shelf`, 'valveTray', 2.2, v.shelfPoints, 0.4, 0.11),
-    figure: buildRailShape(`${v.id}-figure`, 'valveGuard', 2.0, v.figurePoints, 0.57, 0.13),
+    closedCircle: v.closedCircle
+      ? { ...v.closedCircle }
+      : { x: v.hinge.x, y: v.hinge.y, r: 12.5, bounce: 0.58, friction: 0.12 },
+    rustyGuard: buildRailShape(`${v.id}-rusty`, 'valveGuard', 2.5, v.rustyPoints || v.figurePoints, 0.52, 0.08),
+    figure: v.figurePoints ? buildRailShape(`${v.id}-figure`, 'valveGuard', 2.0, v.figurePoints, 0.57, 0.13) : null,
     hinge: { ...v.hinge },
     mouth: { ...v.mouth },
     entryX: v.entryX,
@@ -257,10 +261,11 @@ export function createBoard(config) {
       const cy1 = cy0 + cellSize;
       const cell = cells[idx];
 
+      const maxBallRadius = ballRadius + 2.0;
       surfaces.forEach((surface, order) => {
         const { shape, segments } = surface;
         if (segments) {
-          const rad = shape.r + ballRadius;
+          const rad = shape.r + maxBallRadius;
           const local = [];
           for (const s of segments) {
             const sx0 = Math.min(s.x, s.x + s.dx);
@@ -275,7 +280,7 @@ export function createBoard(config) {
             cell.push({ ...surface, segments: local, order });
           }
         } else {
-          const rad = surface.effRadius + ballRadius;
+          const rad = surface.effRadius + maxBallRadius;
           if (
             shape.x - rad <= cx1 &&
             shape.x + rad >= cx0 &&

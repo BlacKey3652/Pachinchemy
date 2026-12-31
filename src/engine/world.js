@@ -106,6 +106,7 @@ export class World {
         if (permanentOpen) {
           v.open = true;
           v.fold = 1;
+          v.claimed = false;
         } else {
           v.open = false;
           v.remaining = 0;
@@ -234,6 +235,9 @@ export class World {
       .filter((b) => b.phase !== 'waiting')
       .map((b) => ({
         ...b,
+        bounceMult: b.bounceMult ?? 1.0,
+        furnaceGoldBase: b.furnaceGoldBase ?? null,
+        furnaceGoldAdd: b.furnaceGoldAdd ?? 0,
         lastHit: new Map(),
         status: b.status ? { ...b.status } : {},
         jet: b.jet ? { ...b.jet } : null,
@@ -253,6 +257,9 @@ export class World {
       vy,
       r: opts.r ?? this.board.ballRadius,
       mass: clampMass(opts.mass ?? 1.0),
+      bounceMult: opts.bounceMult ?? 1.0,
+      furnaceGoldBase: opts.furnaceGoldBase ?? null,
+      furnaceGoldAdd: opts.furnaceGoldAdd ?? 0,
       angle: opts.angle ?? this.rng.range(0, Math.PI * 2),
       spin: opts.spin ?? this.rng.range(-3, 3),
       phase: opts.phase ?? 'field',
@@ -283,10 +290,14 @@ export class World {
     const vx = jitter() * 6;
     const vy = -(l.minSpeed + p * l.powerSpeed + jitter() * l.speedJitter);
     const ball = this.createBall(opts.kind ?? 'lead', x, y, vx, vy, {
+      r: opts.r,
       phase: 'rail',
       base: opts.base ?? 1,
       tempMult: opts.tempMult ?? 1,
       mass: opts.mass ?? 1.0,
+      bounceMult: opts.bounceMult,
+      furnaceGoldBase: opts.furnaceGoldBase,
+      furnaceGoldAdd: opts.furnaceGoldAdd,
       status: opts.status,
       jet: opts.jet,
       meta: opts.meta
@@ -311,10 +322,14 @@ export class World {
     const vx = opts.vx ?? (dir * 30 + (this.rng.next() * 2 - 1) * 45);
     const vy = opts.vy ?? (24 + 25 * this.rng.next());
     const ball = this.createBall(kind, outlet.x, res.releaseY, vx, vy, {
+      r: opts.r,
       phase: 'field',
       base: opts.base ?? 2,
       tempMult: opts.tempMult ?? 1,
       mass: opts.mass ?? 1.0,
+      bounceMult: opts.bounceMult,
+      furnaceGoldBase: opts.furnaceGoldBase,
+      furnaceGoldAdd: opts.furnaceGoldAdd,
       status: opts.status,
       jet: opts.jet,
       meta: opts.meta
@@ -337,10 +352,14 @@ export class World {
     const vx = opts.vx ?? (this.rng.next() * 2 - 1) * 148;
     const vy = opts.vy ?? (4 + this.rng.next() * 11);
     const ball = this.createBall(kind, port.x, res.releaseY, vx, vy, {
+      r: opts.r,
       phase: 'field',
       base: opts.base ?? 5,
       tempMult: opts.tempMult ?? 1,
       mass: opts.mass ?? 1.0,
+      bounceMult: opts.bounceMult,
+      furnaceGoldBase: opts.furnaceGoldBase,
+      furnaceGoldAdd: opts.furnaceGoldAdd,
       status: opts.status,
       jet: opts.jet,
       meta: opts.meta
@@ -368,6 +387,9 @@ export class World {
     const parentAdd = Number(parent.flightAdd ?? 0);
     const childBaseRaw = (parentRaw + parentAdd) * 0.5;
     const childMass = clampMass(parent.mass * 0.5);
+    const hasParentGold = parent.furnaceGoldBase !== null && parent.furnaceGoldBase !== undefined;
+    const parentGoldTotal = hasParentGold ? Number(parent.furnaceGoldBase) + Number(parent.furnaceGoldAdd || 0) : 0;
+    const childGoldBase = hasParentGold ? (parentGoldTotal > 0 ? Math.ceil(parentGoldTotal / 2) : 0) : null;
     const childMeta = opts.meta ? { ...parent.meta, ...opts.meta, splitFrom: parent.id } : { ...parent.meta, splitFrom: parent.id };
 
     const makeChild = (sign) => {
@@ -379,12 +401,16 @@ export class World {
         Math.cos(a) * speed,
         Math.sin(a) * speed,
         {
+          r: parent.r,
           phase: parent.phase,
           base: childBaseRaw,
           baseRaw: childBaseRaw,
           flightAdd: 0,
           tempMult: parent.tempMult,
           mass: childMass,
+          bounceMult: parent.bounceMult ?? 1.0,
+          furnaceGoldBase: childGoldBase,
+          furnaceGoldAdd: 0,
           hitCount: parent.hitCount,
           status: parent.status,
           splitGroup: groupId,
@@ -485,9 +511,9 @@ export class World {
       v.remaining = Math.max(0, v.remaining - STEP);
       if (v.remaining > 0) continue;
 
-      const f = v.def.figure;
+      const cc = v.def.closedCircle;
       const blocked = this.balls.some(
-        (b) => b.x >= f.minX - b.r && b.x <= f.maxX + b.r && b.y >= f.minY - b.r && b.y <= f.maxY + b.r
+        (b) => Math.hypot(b.x - cc.x, b.y - cc.y) <= cc.r + b.r + 2
       );
       if (blocked) continue;
 
@@ -541,7 +567,7 @@ export class World {
       !b.valveRoute &&
       v.open &&
       v.fold > 0.65 &&
-      !v.claimed &&
+      (v.permanentOpen || !v.claimed) &&
       !v.occupied &&
       (v.permanentOpen || b.id !== v.openerId) &&
       oldY < mouth.y &&
@@ -727,7 +753,7 @@ export class World {
           (route.valve.permanentOpen || !route.opening.claimed) &&
           this.inValveLane(route.valve, entry.x, entry.y)
         );
-        if (viaValve) {
+        if (viaValve && !route.valve.permanentOpen) {
           route.opening.claimed = true;
           if (route.opening.id === route.valve.openingId) route.valve.claimed = true;
         }
@@ -770,7 +796,13 @@ export class World {
         if (!v.active) continue;
         if (b.kind === 'core' || b.kind === 'forbidden_stone') continue;
         if (!v.open) {
-          const hit = collideRail(b, v.def.figure, null, this.nudge.vx, this.nudge.vy);
+          let hit;
+          if (v.rusty && !v.permanentOpen) {
+            hit = collideRail(b, v.def.rustyGuard, null, this.nudge.vx, this.nudge.vy);
+          } else {
+            const cc = v.def.closedCircle;
+            hit = collideCircle(b, cc, cc.bounce ?? 0.58, cc.friction ?? 0.12, this.nudge.vx, this.nudge.vy);
+          }
           if (hit.hit) {
             this.emitHit('valveGuard', v.def.id, b, hit);
             if (!v.rusty) {

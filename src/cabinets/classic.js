@@ -169,23 +169,15 @@ export const CLASSIC_CABINET = {
         pt(204, 371 + SHIFT_Y),
         pt(193, 374 + SHIFT_Y)
       ],
-      figurePoints: [
-        pt(250, 351 + SHIFT_Y),
-        pt(245, 340 + SHIFT_Y),
-        pt(246, 335 + SHIFT_Y),
-        pt(252, 330 + SHIFT_Y),
-        pt(256, 322 + SHIFT_Y),
-        pt(265, 322 + SHIFT_Y),
-        pt(271, 329 + SHIFT_Y),
-        pt(278, 333 + SHIFT_Y),
-        pt(279, 339 + SHIFT_Y),
-        pt(273, 348 + SHIFT_Y),
-        pt(266, 354 + SHIFT_Y),
-        pt(255, 354 + SHIFT_Y),
-        pt(250, 351 + SHIFT_Y)
+      closedCircle: { x: 260, y: 351 + SHIFT_Y, r: 12.5, bounce: 0.58, friction: 0.12 },
+      rustyPoints: [
+        pt(249, 339 + SHIFT_Y),
+        pt(271, 360 + SHIFT_Y),
+        pt(248, 359 + SHIFT_Y),
+        pt(249, 339 + SHIFT_Y)
       ],
-      hinge: pt(262, 357 + SHIFT_Y),
-      mouth: { left: 255, right: 273, y: 340 + SHIFT_Y },
+      hinge: pt(260, 351 + SHIFT_Y),
+      mouth: { left: 249, right: 274, y: 345 + SHIFT_Y },
       entryX: 248,
       innerX: 220,
       openSeconds: 2.75

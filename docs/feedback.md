@@ -16,13 +16,12 @@
 
 ---
 
-## 待處理波次（目標版本：`v0.1.6` 續推 `v0.1.6.3`｜待確認／排定清單）
+## 待處理波次（目標版本：`v0.1.6` 續推 `v0.1.6.4`｜待確認／排定清單）
 
-> **目前線上已發布版本**：`v0.1.6.2`（`v0.1.6` 續推，`tests/sim.test.html` `45 / 45 PASS`）。
+> **目前線上已發布版本**：`v0.1.6.3`（`v0.1.6` 續推，`tests/sim.test.html` `48 / 48 PASS`）。
 
 | 編號 | 類別 | 回饋現象／需求 | 預計修改方向 | 預計影響檔案 | 狀態 |
 | :--- | :--- | :--- | :--- | :--- | :---: |
-| **FB-006** | 物理 / 干擾 | 中關干擾「閥門鏽死 (`rusty_valve`)」生效時，閥門口可能卡球／異常連彈。 | 待確認採用方向：<br>1. 移除碰撞判定但保留視覺（較不符合「阻擋」的直覺）。<br>2. 額外產生阻擋反彈力量／封口斜板滑出保護（待確定）。<br>定案後補上鏽死閥門百球無卡死回歸測試。 | `src/engine/world.js`<br>`src/cabinets/classic.js`<br>`tests/sim.test.html` | `[待確認]` |
 | **FB-008** | 除錯 / 測試 | 新增投料彈／起始球種測試功能。 | 已有 `☰` 除錯選單「指定卡片加入背包」作弊功能（`FB-055`），可直接測試所有投料彈替換卡，取消此項。 | — | `[不調整]` |
 | **FB-009** | UI / 檯面美術 | 頂部投放槽視覺修改（目前實際產生金彈位置與上方三孔槽造型不貼合）。 | 重新調整頂部儲槽外觀、位置與實際吐球座標 `reservoir.outlets`，使其與檯面頂拱及出球動畫完全吻合。 | `src/render/board-painter.js`<br>`src/cabinets/classic.js` | `[待確認]` |
 | **FB-012** | 規則 / 物理 / 平衡 | 元素共鳴的熔爐範圍加成（現行 `RESONANCE_FURNACE_SCALE = 1.45`）太大；須防止熔爐放大時穿過周圍既有實牆。 | 待討論調降共鳴放大倍率，並設定熔爐放大總倍率上限（clamp），避免多重放大疊加後穿透弧形導引／承托隔板。 | `src/rules/tuning.js`<br>`src/rules/stage.js`<br>`src/engine/world.js`<br>`core_rules.md` | `[待確認]` |
@@ -58,6 +57,12 @@
 | **FB-129** | 規則 / 流程 | 臨時改造類（《蒸氣噴射》）消耗逆時發條重試本關保留。 | 移除 `stage.js` `enterSettle()` 與 `run.js` `consumeRewindSpringForCurrentStage()` 清空邏輯，僅於過關／跳關／新局清除。補 Test 40。 | `[已實裝 v0.1.6.2]` |
 | **FB-130** | UI / 演出 | 《大化合槽》額外分數延遲顯示、放大字體與專屬青藍色不被高級狂熱覆蓋。 | `effects.js` `addIndependentBonus()` 新增延遲佇列（`0.34s`）、字級 `21px` 與鎖色 `#5ceeff`（含 `glowColor`），`hasPendingScoreSettlement()` 納入等待。補 Test 44。 | `[已實裝 v0.1.6.2]` |
 | **FB-131** | 卡牌 / 數值 / UI | 同步 `cards.json` 文案、《元素鍊成陣》`+0.02`、《大化合槽》底分 `150`、保險絲耐久度顯示，並實裝 3 張新卡（總數 `40 → 43`）＋同槽 5 珠測試鈕。 | 實裝《超導保險絲》（`+0.5`／耐久度 `100→25%`）、《高純度鍊成》（`small` 橫幅／青藍字）、《完美鍊成》（`major` 橫幅／第 5 顆合併兩段跳分），更新 `advanced_fuse` 耐久度顯示、`core_rules.md` 與 `presentation-tiers.md`，新增 `☰` 選單 `🎯 同槽 5 珠測試`。補 Test 45。 | `[已實裝 v0.1.6.2]` |
+| **FB-006** | 物理 / 干擾 / UI | 修復 `rusty_valve` 卡球並重構閥門碰撞、常駐軌道、正視紅手輪 SVG 與開閥動畫。 | `classic.js`/`board.js`/`world.js` 改用關閉黃圈 `(260,359), r=12.5`、鏽死藍三角 `(249,347)→(271,368)→(248,367), r=2.5` 與平移水平入口 `mouth`；`board-painter.js` 改常駐暗銅軌道（開閥亮金流光）＋6 瓣紅手輪快轉下擺動畫／鏽死暗鐵交叉；`icons.js` 升級《閥門工匠》1～3 階 SVG。補 Test 46。 | `[已實裝 v0.1.6.3]` |
+| **FB-132** | 物理 / Bug 修復 | 修復 3 階《閥門工匠》永久開啟後僅進 1 顆即鎖死。 | `world.js` `permanentOpen` 永不設/不查 `v.claimed`，保留 `!v.occupied` 單球佔用暗道限制。補 Test 46。 | `[已實裝 v0.1.6.3]` |
+| **FB-133** | 物理 / 視覺 / 音效 | 強化《重鉛彈》重量感（放大尺寸、降反彈、低沉撞釘）。 | `heavy_lead` 半徑調至 `6.4`（`board.js` 空間網格 `+2px` 緩衝）、`collide.js` 新增單球 `bounceMult: 0.72`、`synth.js`/`main.js` 撞釘音高 `0.78×`、P0 待機球同步放大。補 Test 47。 | `[已實裝 v0.1.6.3]` |
+| **FB-134** | 規則 / 平衡 | Combo 方案 A（P1 不限時累加、P3 每波重置 Combo）。 | `tuning.js` `COMBO_TIMEOUT: null`、`RESET_COMBO_EACH_WAVE: true`；`combo.js`/`stage.js` 支援 `null/Infinity`；對齊 `playtest-lab.html` 預設值。更新 Test 7。 | `[已實裝 v0.1.6.3]` |
+| **FB-135** | 規則 / 系統 | 統一單球產金彈數與分裂先加再除二向上取整繼承。 | `world.js`/`stage.js` 初始化 `furnaceGoldBase`/`furnaceGoldAdd`（含儲槽吐金），分裂 `childBase = Math.ceil((base+add)/2)`、`childAdd = 0`，`gold_devourer` 外層強制 `0`、其餘保底 `1`；移除《冰彈》硬編 `[3,2,1]`。補 Test 48。 | `[已實裝 v0.1.6.3]` |
+| **FB-136** | 規則 / 平衡 | 放寬單關轉化熔爐實體吐出金彈總量上限至 `500`。 | `tuning.js` `MAX_FURNACE_SPAWNS: 120 → 500`（維持 `MAX_ACTIVE_BALLS = 60`），同步 `economy.js` 與 `core_rules.md`。 | `[已實裝 v0.1.6.3]` |
 
 ### 波次 5：實裝於 [`v0.1.5`](../CHANGELOG.md#v015--2026-12-26)（`v0.1.5.0`｜第一波 20 張煉金卡、雙頁商店／背包、稀有度分級、禁忌賢者石環境與除錯選單強化）
 

@@ -13,7 +13,7 @@ import { applyBossDamage, getBaseForKind, scoreBall } from './scoring.js';
 import { generateStageSlots, resolveWaveRevival, rollHighFever, waveBallCount } from './fever.js';
 import { getActiveFeedBulletCard } from '../cards/catalog.js';
 
-export function createStageController({ world, run, stageDef, hookBus, rng, onVisualEvent = null, canAdvancePhase = null }) {
+export function createStageController({ world, run, stageDef, hookBus, rng, onVisualEvent = null, canAdvancePhase = null, paramOverrides = null }) {
   const modKey = stageDef.modifier?.key ?? null;
   const isBoss = stageDef.type === 'boss';
 
@@ -60,6 +60,24 @@ export function createStageController({ world, run, stageDef, hookBus, rng, onVi
     nullAlchemy: modKey === 'null_alchemy',
     rustyValve: modKey === 'rusty_valve'
   };
+
+  // Optional experimental overrides (null in live game; used by playtest-lab A/B experiments)
+  if (paramOverrides && typeof paramOverrides === 'object') {
+    if (typeof paramOverrides.resetComboEachWave === 'boolean') {
+      params.resetComboEachWave = paramOverrides.resetComboEachWave;
+    }
+    if (paramOverrides.comboTimeout === null || paramOverrides.comboTimeout === Infinity) {
+      params.comboTimeout = null;
+    } else if (Number.isFinite(paramOverrides.comboTimeout) && paramOverrides.comboTimeout >= 0) {
+      params.comboTimeout = paramOverrides.comboTimeout;
+    }
+    if (Number.isFinite(paramOverrides.comboBase) && paramOverrides.comboBase >= 1) {
+      params.comboBase = paramOverrides.comboBase;
+    }
+    if (Number.isFinite(paramOverrides.waveBase) && paramOverrides.waveBase >= 1 && modKey !== 'cool_down') {
+      params.waveBase = paramOverrides.waveBase;
+    }
+  }
 
   // Roll sealed_slot if active
   const sealedSlotIndex = modKey === 'sealed_slot' ? rng.int(run.cardSlotCap) : -1;
@@ -464,19 +482,26 @@ export function createStageController({ world, run, stageDef, hookBus, rng, onVi
         kind: 'gold',
         base,
         baseRaw: base,
+        furnaceGoldBase: params.furnaceGoldOut,
+        furnaceGoldAdd: 0,
         meta: { bulletId: 'gold_bullet' }
       });
     } else if (bCard?.id === 'heavy_lead') {
       const base = getBaseForKind('lead', params);
+      const bonusGold = bCard.params?.furnaceBonusGold ?? 2;
       ball = world.launchLead(state.launchPower, {
         kind: 'lead',
+        r: bCard.params?.radius ?? TUNING.HEAVY_LEAD_RADIUS,
         base,
         baseRaw: base,
         mass: bCard.params?.mass ?? 1.5,
+        bounceMult: bCard.params?.bounceMult ?? TUNING.HEAVY_LEAD_BOUNCE_MULT,
+        furnaceGoldBase: params.furnaceGoldOut,
+        furnaceGoldAdd: bonusGold,
         meta: {
           bulletId: 'heavy_lead',
           valveExtraSeconds: bCard.params?.valveExtraSeconds ?? 1.5,
-          furnaceBonusGold: bCard.params?.furnaceBonusGold ?? 2
+          furnaceBonusGold: bonusGold
         }
       });
     } else if (bCard?.id === 'flame_bullet') {
@@ -486,6 +511,8 @@ export function createStageController({ world, run, stageDef, hookBus, rng, onVi
         base,
         baseRaw: base,
         tempMult: bCard.params?.tempMult ?? 3,
+        furnaceGoldBase: params.furnaceGoldOut,
+        furnaceGoldAdd: 0,
         meta: { bulletId: 'flame_bullet' }
       });
     } else if (bCard?.id === 'ice_bullet') {
@@ -494,12 +521,13 @@ export function createStageController({ world, run, stageDef, hookBus, rng, onVi
         kind: 'lead',
         base,
         baseRaw: base,
+        furnaceGoldBase: params.furnaceGoldOut,
+        furnaceGoldAdd: 0,
         meta: {
           bulletId: 'ice_bullet',
           iceStage: 0,
           splitChance1: bCard.params?.splitChance1 ?? 0.25,
-          splitChance2: bCard.params?.splitChance2 ?? 0.1,
-          furnaceGold: Array.isArray(bCard.params?.furnaceGold) ? bCard.params.furnaceGold.slice() : [3, 2, 1]
+          splitChance2: bCard.params?.splitChance2 ?? 0.1
         }
       });
     } else if (bCard?.id === 'flint_bullet') {
@@ -509,6 +537,8 @@ export function createStageController({ world, run, stageDef, hookBus, rng, onVi
         base,
         baseRaw: base,
         tempMult: 1,
+        furnaceGoldBase: params.furnaceGoldOut,
+        furnaceGoldAdd: 0,
         meta: {
           bulletId: 'flint_bullet',
           flintState: 'unlit',
@@ -527,6 +557,8 @@ export function createStageController({ world, run, stageDef, hookBus, rng, onVi
         base,
         baseRaw: base,
         tempMult: bCard.params?.tempMult ?? 3,
+        furnaceGoldBase: params.furnaceGoldOut,
+        furnaceGoldAdd: 0,
         jet: {
           active: false,
           delay: bCard.params?.jetDelay ?? 1,
@@ -542,6 +574,8 @@ export function createStageController({ world, run, stageDef, hookBus, rng, onVi
         kind: 'lead',
         base,
         baseRaw: base,
+        furnaceGoldBase: params.furnaceGoldOut,
+        furnaceGoldAdd: 0,
         meta: {
           bulletId: 'forged_bullet',
           minImpact: bCard.params?.minImpact ?? 120,
@@ -551,7 +585,12 @@ export function createStageController({ world, run, stageDef, hookBus, rng, onVi
       });
     } else {
       const base = getBaseForKind('lead', params);
-      ball = world.launchLead(state.launchPower, { base, baseRaw: base });
+      ball = world.launchLead(state.launchPower, {
+        base,
+        baseRaw: base,
+        furnaceGoldBase: params.furnaceGoldOut,
+        furnaceGoldAdd: 0
+      });
     }
     if (!ball) return false;
     state.leadsRemaining -= 1;
@@ -1088,25 +1127,36 @@ export function createStageController({ world, run, stageDef, hookBus, rng, onVi
                     meta: { iceStage: nextStage }
                   });
                 } else {
-                  // Defer 2nd child via splitQueue if active ball cap is reached
+                  // Defer children via splitQueue if active ball cap is reached (FB-135 unified furnace gold split)
+                  const hasParentGold = hitBall.furnaceGoldBase !== null && hitBall.furnaceGoldBase !== undefined;
+                  const parentGoldTotal = hasParentGold ? Number(hitBall.furnaceGoldBase) + Number(hitBall.furnaceGoldAdd || 0) : 0;
+                  const childGoldBase = hasParentGold ? (parentGoldTotal > 0 ? Math.ceil(parentGoldTotal / 2) : 0) : null;
                   state.splitQueue.push({
                     kind: hitBall.kind,
+                    r: hitBall.r,
                     x: hitBall.x,
                     y: hitBall.y,
                     vx: hitBall.vx * 0.9,
                     vy: hitBall.vy,
                     baseRaw: ((hitBall.baseRaw ?? hitBall.base ?? 1) + (hitBall.flightAdd ?? 0)) * 0.5,
                     mass: Math.max(0.25, (hitBall.mass || 1) * 0.5),
+                    bounceMult: hitBall.bounceMult ?? 1.0,
+                    furnaceGoldBase: childGoldBase,
+                    furnaceGoldAdd: 0,
                     meta: { ...hitBall.meta, iceStage: nextStage }
                   });
                   state.splitQueue.push({
                     kind: hitBall.kind,
+                    r: hitBall.r,
                     x: hitBall.x,
                     y: hitBall.y,
                     vx: hitBall.vx * 1.1,
                     vy: hitBall.vy,
                     baseRaw: ((hitBall.baseRaw ?? hitBall.base ?? 1) + (hitBall.flightAdd ?? 0)) * 0.5,
                     mass: Math.max(0.25, (hitBall.mass || 1) * 0.5),
+                    bounceMult: hitBall.bounceMult ?? 1.0,
+                    furnaceGoldBase: childGoldBase,
+                    furnaceGoldAdd: 0,
                     meta: { ...hitBall.meta, iceStage: nextStage }
                   });
                 }
@@ -1213,18 +1263,17 @@ export function createStageController({ world, run, stageDef, hookBus, rng, onVi
         emitVisual('furnaceEnter', { ...ev, chain: state.goldFurnaceChain });
 
         if (state.phase === 'launch') {
-          let baseOut = params.furnaceGoldOut;
-          if (ev.ball?.meta?.bulletId === 'ice_bullet' && Array.isArray(ev.ball.meta.furnaceGold)) {
-            const st = Math.min(2, Math.max(0, Number(ev.ball.meta.iceStage || 0)));
-            const iceRaw = Number(ev.ball.meta.furnaceGold[st] ?? TUNING.FURNACE_GOLD_OUT);
-            baseOut = modKey === 'gold_devourer'
-              ? 0
-              : modKey === 'inefficient_recipe'
-                ? Math.max(1, iceRaw - 1)
-                : iceRaw;
+          let expectedGold = 0;
+          if (modKey === 'gold_devourer' || params.furnaceGoldOut <= 0) {
+            expectedGold = 0;
+          } else {
+            const gBase = ev.ball?.furnaceGoldBase !== null && ev.ball?.furnaceGoldBase !== undefined
+              ? Number(ev.ball.furnaceGoldBase)
+              : params.furnaceGoldOut;
+            const gAdd = Number(ev.ball?.furnaceGoldAdd || 0);
+            expectedGold = Math.max(1, Math.round(gBase + gAdd));
           }
-          const bonusGold = baseOut > 0 ? (ev.ball?.meta?.furnaceBonusGold || 0) : 0;
-          const req = economy.requestFurnaceSpawns(baseOut + bonusGold);
+          const req = economy.requestFurnaceSpawns(expectedGold);
           if (req.spawnCount > 0) {
             if (state.goldQueue === 0) state.goldSpawnCooldown = TUNING.FURNACE_FIRST_DELAY;
             state.goldQueue += req.spawnCount;
@@ -1523,7 +1572,11 @@ export function createStageController({ world, run, stageDef, hookBus, rng, onVi
         state.goldSpawnCooldown -= STEP;
         if (state.goldSpawnCooldown <= 1e-9) {
           const base = getBaseForKind('gold', params);
-          world.spawnFromReservoir('gold', state.nextOutlet, { base });
+          world.spawnFromReservoir('gold', state.nextOutlet, {
+            base,
+            furnaceGoldBase: params.furnaceGoldOut,
+            furnaceGoldAdd: 0
+          });
           state.nextOutlet = (state.nextOutlet + 1) % 3;
           state.goldQueue -= 1;
           state.goldSpawnCooldown = state.goldQueue > 0 ? TUNING.FURNACE_SPAWN_INTERVAL : 0;
@@ -1560,11 +1613,15 @@ export function createStageController({ world, run, stageDef, hookBus, rng, onVi
     while (state.splitQueue.length > 0 && world.getActiveCount() < TUNING.MAX_ACTIVE_BALLS) {
       const sq = state.splitQueue.shift();
       world.createBall(sq.kind, sq.x, sq.y, sq.vx, sq.vy, {
+        r: sq.r,
         phase: 'field',
         base: sq.baseRaw,
         baseRaw: sq.baseRaw,
         flightAdd: 0,
         mass: sq.mass,
+        bounceMult: sq.bounceMult ?? 1.0,
+        furnaceGoldBase: sq.furnaceGoldBase ?? null,
+        furnaceGoldAdd: sq.furnaceGoldAdd ?? 0,
         meta: sq.meta
       });
     }

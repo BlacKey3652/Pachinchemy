@@ -2928,6 +2928,11 @@ html.is-standalone {
   color: #d7dfe9;
   filter: drop-shadow(0 0 6px rgba(186, 206, 228, 0.55));
 }
+.card-art-svg.art-valve.sm { width: 29px; height: 29px; }
+.card-art-svg.art-valve.lg { width: 56px; height: 56px; }
+.card-art-svg.art-valve {
+  filter: drop-shadow(0 0 6px rgba(232, 92, 74, 0.45));
+}
 .sc-title, .shop-name {
   font-size: 10px;
   font-weight: 800;

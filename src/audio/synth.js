@@ -192,13 +192,13 @@ export function createSynth() {
         tone({ type: 'triangle', freq: 480, endFreq: 260, duration: 0.1, gain: 0.07 });
       }
     },
-    pinHit(impact = 120, x = 200) {
+    pinHit(impact = 120, x = 200, pitchMult = 1.0) {
       const now = performance.now();
       if (now - lastPinAt < 24) return;
       lastPinAt = now;
       const v = Math.min(1, Math.max(0.18, impact / 380));
       const pos = Math.max(0, Math.min(1, x / 400));
-      const metal = 920 + pos * 260;
+      const metal = (920 + pos * 260) * pitchMult;
       const amp = 0.032 + Math.sqrt(v) * 0.042;
       tone({ type: 'sine', freq: metal * 1.05, endFreq: metal, duration: 0.052, gain: amp, attack: 0.0025 });
       tone({ type: 'triangle', freq: metal * 1.95, endFreq: metal * 1.88, duration: 0.032, gain: amp * 0.28, attack: 0.0025 });

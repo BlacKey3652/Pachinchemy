@@ -25,7 +25,7 @@
 6. **[reference/README.md](reference/README.md)**（及 `reference/extracted/`）
    - 原版參考小鋼珠遊戲的**唯讀範本**（`marble_physics.js` 固定步長物理引擎、`rush_rules.js` 波次賠率與十格分流邏輯）。
 7. **[CHANGELOG.md](CHANGELOG.md)** & **[docs/feedback.md](docs/feedback.md)**
-   - 語意化版本變更紀錄（目前為 **`v0.1.4`**）與對應之待修改試玩回饋表（先列回饋與預計修改方向，確認後再一併修改並發佈）。
+   - 語意化版本變更紀錄（目前為 **`v0.1.6`**）與對應之待修改試玩回饋表（先列回饋與預計修改方向，確認後再一併修改並發佈）。
 
 ---
 
@@ -50,13 +50,17 @@ Pachinchemy/
     rules/presentation-tiers.md ← 工作區 Agent 演出分級提醒規則
     skills/feedback/SKILL.md    ← 工作區指令 /feedback（收錄回饋與擬定修改方向）
     skills/release/SKILL.md     ← 工作區指令 /release（確認實裝、驗收、更新日誌並發佈）
+    skills/playtest/SKILL.md    ← 工作區指令 /playtest（自動試玩、無頭實驗室與 5 站 UI 巡檢）
   tools/
     card-editor.html        ← 本機視覺化卡牌共編網頁（左編輯、右庫、可拖曳調寬）
     layout-sandbox.html     ← 直式 UI 動態佈局沙盒（可即時拖曳調比例與切換商店／狂熱狀態）
+    playtest-lab.html       ← 無頭自動試玩與平衡實驗室（模式一多流派／模式二演化／模式三矩陣）
+    playtest/               ← 試玩策略設定 archetypes.json、headless-runner.js、bot.js、worker.js、report.js
     serve-editor.ps1        ← 卡牌編輯器本機伺服器（http://localhost:8765/）
     serve-game.ps1          ← 遊戲原型本機靜態伺服器（http://localhost:8766/）
     publish-github.ps1      ← 免裝 git 之增量發佈腳本（自動比對異動並推上 GitHub）
-    啟動卡牌編輯器.bat       ← 使用者一鍵啟動編輯器入口
+    啟動卡牌編輯器.bat         ← 使用者一鍵啟動編輯器入口
+    啟動試玩實驗室.bat         ← 使用者一鍵啟動無頭自動試玩實驗室（http://localhost:8767/）
   reference/                ← 【唯讀／.gitignore 排除】原版參考原始碼，嚴禁修改或上傳公開庫
     README.md
     extracted/
@@ -64,7 +68,7 @@ Pachinchemy/
       rush_rules.js         ← 波次、十格分流、高額獎、隱藏獎勵參考
     original/               ← 原始備份（唯讀）
     offline_port/           ← 原版離線試玩封裝（唯讀）
-  src/                      ← 原生 ES Modules 遊戲主程式（v0.1.4 原型）
+  src/                      ← 原生 ES Modules 遊戲主程式（v0.1.6 原型）
   tests/                    ← 瀏覽器決定性模擬測試（sim.test.html）
 ```
 
@@ -136,8 +140,8 @@ Pachinchemy/
 - [x] 技術架構與 M0～M6 里程碑規劃（[docs/architecture.md](docs/architecture.md) v0.3）
 - [x] 本機視覺化卡牌共編工具與本機伺服器（[tools/card-editor.html](tools/card-editor.html)、[tools/啟動卡牌編輯器.bat](tools/啟動卡牌編輯器.bat)）
 - [x] 直式 UI 動態佈局沙盒（[tools/layout-sandbox.html](tools/layout-sandbox.html)）
-- [x] 初始卡牌庫 Schema v3（[data/cards.json](data/cards.json)：23 張卡槽煉金卡、8 張煉金零件、5 張五行煉金藥水、1 條指定配方、22 個隱藏標籤、五階稀有度與品類獨立固定定價）
-- [x] **`v0.1.0` ～ `v0.1.5` 單局 15 關原質機台可玩原型**（`src/` 物理引擎＋雙層搖台預設 `3x`＋規則層＋**全部 9 項中關干擾〔含 `forbidden_sage` 禁忌賢者〕**／7 項 Boss 干擾＋**第一波 20 張煉金卡實裝（9 卡槽卡／6 永久零件／5 永久藥水）**＋**`§3.7` 雙頁商店／背包與 `Tier 1～5` 稀有度分級／結算免費三選一**＋禁忌賢者石紫紅色系完整環境＋18 事件鉤子＋iPhone 17 PWA 滿版與音效震動＋四碼版本號 `v0.1.5.0`；詳見 [CHANGELOG.md](CHANGELOG.md)）
+- [x] 初始卡牌庫 Schema v3（[data/cards.json](data/cards.json)：共 **43 張已實裝煉金卡**〔30 張卡槽煉金卡／8 張煉金零件／5 張五行煉金藥水〕、指定配方、隱藏標籤池、五階稀有度與品類獨立固定定價）
+- [x] **`v0.1.0` ～ `v0.1.6` 單局 15 關原質機台可玩原型**（`src/` 物理引擎＋雙層搖台預設 `3x`＋規則層＋**全部 9 項中關干擾〔含 `forbidden_sage` 禁忌賢者與 `FB-006` 重構閥門／鏽死三角導流板〕**／7 項 Boss 干擾＋**43 張煉金卡實裝（含多階精煉／配方／自由三模式卡牌鍊成台）**＋**`§3.7` 雙頁商店／背包與 `Tier 1～5` 稀有度分級／結算免費三選一**＋禁忌賢者石紫紅色系完整環境＋Combo 方案 A（P1 不限時／P3 每波重置）＋統一單球產金分裂繼承＋《重鉛彈》物理加重＋無頭試玩實驗室 [tools/playtest-lab.html](tools/playtest-lab.html)＋18 事件鉤子＋iPhone 17 PWA 滿版與音效震動＋`v0.1.6.3`；詳見 [CHANGELOG.md](CHANGELOG.md)）
 - [x] 版本日誌（[CHANGELOG.md](CHANGELOG.md)）與公開試玩發佈（GitHub Pages）
 
 ### 尚待企劃補完（請與使用者討論後再定案）

@@ -30,7 +30,8 @@ export function resolveCircleContact(b, cx, cy, d2, limit, elasticity, friction,
 
   const impact = -vn;
   const mass = clampMass(b.mass);
-  const bounce = impact < 32 ? 0 : elasticity;
+  const bMult = Number.isFinite(b.bounceMult) ? clamp(b.bounceMult, 0.1, 1.5) : 1.0;
+  const bounce = impact < 32 ? 0 : elasticity * bMult;
   const normalDv = (1 + bounce) * impact;
 
   // Tangential slip incorporates optional spinning gear surface speed & cabinet motion.
@@ -138,7 +139,10 @@ export function collideBalls(a, b, simTime) {
   if (relVn >= 0) return NO_HIT;
 
   const impact = -relVn;
-  const jn = (1.74 * impact) / invSum; // restitution ≈ 0.74 => 1 + e = 1.74
+  const eA = Number.isFinite(a.bounceMult) ? clamp(a.bounceMult, 0.1, 1.5) : 1.0;
+  const eB = Number.isFinite(b.bounceMult) ? clamp(b.bounceMult, 0.1, 1.5) : 1.0;
+  const e = clamp(0.74 * (eA + eB) * 0.5, 0.2, 1.0);
+  const jn = ((1 + e) * impact) / invSum;
   const slip = -(b.vx - a.vx) * ny + (b.vy - a.vy) * nx - (a.spin + b.spin) * a.r;
   const jt = clamp(-slip / (3 * invSum), -0.085 * jn, 0.085 * jn);
 

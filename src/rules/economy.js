@@ -58,7 +58,7 @@ export function createStageEconomy(options = {}) {
   }
 
   /**
-   * Handles furnace spawn budget cap (120 gold balls per stage).
+   * Handles furnace spawn budget cap (500 gold balls per stage per FB-136).
    * Once capped, grants direct gold & red stone progress for the expected spawnCount.
    */
   function requestFurnaceSpawns(expectedCount) {

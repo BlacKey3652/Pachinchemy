@@ -590,48 +590,159 @@ export function createBoardPainter(canvas, board) {
     c.restore();
   }
 
-  function drawValves(c, valves) {
+  function drawValves(c, valves, simTime = 0) {
     for (const v of valves) {
       if (!v.active) continue;
       const def = v.def;
+      const cc = def.closedCircle || { x: def.hinge.x, y: def.hinge.y, r: 12.5 };
+      const isRusty = Boolean(v.rusty && !v.permanentOpen);
+      const u = isRusty ? 0 : Math.max(0, Math.min(1, v.fold || 0));
+      const pts = def.shelf.points;
+
       c.save();
 
-      // Always draw hidden shelf faintly when opening/open
-      if (v.fold > 0.05) {
-        c.globalAlpha = Math.min(1, v.fold);
-        strokePolyline(c, def.shelf.points, def.shelf.r * 2, '#2d2115');
-        strokePolyline(c, def.shelf.points, 2.2, '#b98f49');
+      // 1. Always-visible hidden shelf track (FB-006):
+      //    Closed/rusty: low-profile muted dark-brass semi-transparent track (no collision).
+      //    Open: high-contrast bright golden-brass solid track + warm glow + inward pulses.
+      if (u <= 0.05) {
+        c.globalAlpha = 0.34;
+        strokePolyline(c, pts, def.shelf.r * 2, '#1d160e');
+        strokePolyline(c, pts, 2.0, '#7a603a');
+        c.globalAlpha = 1;
+      } else {
+        c.globalAlpha = 0.34 + 0.66 * u;
+        c.shadowColor = 'rgba(255, 215, 120, 0.6)';
+        c.shadowBlur = 7 * u;
+        strokePolyline(c, pts, def.shelf.r * 2.45, '#2d2115');
+        strokePolyline(c, pts, 2.6, '#f0c467');
+        c.shadowBlur = 0;
+
+        // Subtle inward light pulses guiding eye from valve mouth -> furnace
+        const segCount = pts.length - 1;
+        if (segCount > 0) {
+          for (let k = 0; k < 3; k++) {
+            const t = ((simTime * 1.15) + k / 3) % 1;
+            const ft = t * segCount;
+            const si = Math.min(segCount - 1, Math.floor(ft));
+            const lt = ft - si;
+            const px = pts[si].x + (pts[si + 1].x - pts[si].x) * lt;
+            const py = pts[si].y + (pts[si + 1].y - pts[si].y) * lt;
+            const pa = Math.sin(t * Math.PI) * u * 0.92;
+            c.fillStyle = `rgba(255, 245, 200, ${pa.toFixed(2)})`;
+            c.beginPath();
+            c.arc(px, py, 2.1, 0, Math.PI * 2);
+            c.fill();
+          }
+        }
         c.globalAlpha = 1;
       }
 
-      // Draw folding steam valve flap rotated around its hinge
-      c.translate(def.hinge.x, def.hinge.y);
-      c.rotate(v.fold * 1.15);
-      c.translate(-def.hinge.x, -def.hinge.y);
-
-      const pts = def.figure.points;
+      // 2. Fixed circular brass valve port ring aligned to closedCircle (260, 359), r=12.5
+      c.save();
       c.beginPath();
-      c.moveTo(pts[0].x, pts[0].y);
-      for (let i = 1; i < pts.length; i++) c.lineTo(pts[i].x, pts[i].y);
-      c.closePath();
-
-      c.fillStyle = v.rusty ? '#4f3a32' : (v.open ? '#b87635' : '#8e5a2c');
+      c.arc(cc.x, cc.y, cc.r, 0, Math.PI * 2);
+      if (isRusty) {
+        c.fillStyle = 'rgba(42, 22, 18, 0.82)';
+        c.strokeStyle = '#6f4236';
+      } else if (u > 0.1) {
+        c.fillStyle = `rgba(24, 16, 10, ${(0.55 - u * 0.35).toFixed(2)})`;
+        c.strokeStyle = '#f5ca6e';
+        c.shadowColor = 'rgba(255, 206, 98, 0.55)';
+        c.shadowBlur = 8 * u;
+      } else {
+        c.fillStyle = 'rgba(34, 24, 16, 0.88)';
+        c.strokeStyle = '#b98f49';
+      }
+      c.lineWidth = 2.0;
       c.fill();
-      c.lineWidth = 1.6;
-      c.strokeStyle = v.rusty ? '#7e5949' : '#f0c775';
       c.stroke();
+      c.restore();
 
-      if (v.rusty) {
-        // Simple lock cross on rusty valve
-        c.strokeStyle = '#2a1c17';
-        c.lineWidth = 2;
+      // 3. Front-facing 6-lobe Red Steampunk Handwheel + central brass hex nut
+      //    Opening animation: spins rapidly and swings DOWNWARD (+18px) to reveal track mouth.
+      c.save();
+      c.translate(cc.x, cc.y + 18 * u);
+      c.scale(1, 1 - u * 0.28);
+      c.rotate(u * Math.PI * 1.35);
+      c.globalAlpha = 1 - u * 0.22;
+
+      const wr = cc.r * 0.94;
+      const rimCol = isRusty ? '#5d342b' : '#c92a35';
+      const rimHi = isRusty ? '#8a4b3a' : '#ff6b6b';
+      const rimDark = isRusty ? '#331a15' : '#6b0f18';
+      const nutCol = isRusty ? '#6f5143' : '#e3bc70';
+      const nutEdge = isRusty ? '#2e1c16' : '#5c4119';
+
+      // 6 radial spokes
+      c.strokeStyle = rimCol;
+      c.lineWidth = 2.4;
+      for (let i = 0; i < 6; i++) {
+        const a = (Math.PI * 2 * i) / 6;
         c.beginPath();
-        c.moveTo(257, 340);
-        c.lineTo(269, 352);
-        c.moveTo(269, 340);
-        c.lineTo(257, 352);
+        c.moveTo(0, 0);
+        c.lineTo(Math.cos(a) * wr, Math.sin(a) * wr);
         c.stroke();
       }
+
+      // Scalloped 6-lobe wheel rim
+      c.beginPath();
+      for (let i = 0; i <= 48; i++) {
+        const a = (Math.PI * 2 * i) / 48;
+        const lobe = Math.cos(a * 6);
+        const rr = wr * (0.9 + 0.12 * lobe);
+        const px = Math.cos(a) * rr;
+        const py = Math.sin(a) * rr;
+        if (i === 0) c.moveTo(px, py);
+        else c.lineTo(px, py);
+      }
+      c.closePath();
+      c.strokeStyle = rimDark;
+      c.lineWidth = 4.6;
+      c.stroke();
+      c.strokeStyle = rimCol;
+      c.lineWidth = 3.0;
+      c.stroke();
+      c.strokeStyle = rimHi;
+      c.lineWidth = 0.95;
+      c.globalAlpha *= 0.65;
+      c.stroke();
+      c.globalAlpha = 1 - u * 0.22;
+
+      // Central brass hex nut
+      c.beginPath();
+      for (let i = 0; i < 6; i++) {
+        const a = (Math.PI * 2 * i) / 6 - Math.PI / 6;
+        const hx = Math.cos(a) * 4.2;
+        const hy = Math.sin(a) * 4.2;
+        if (i === 0) c.moveTo(hx, hy);
+        else c.lineTo(hx, hy);
+      }
+      c.closePath();
+      c.fillStyle = nutCol;
+      c.fill();
+      c.lineWidth = 1.0;
+      c.strokeStyle = nutEdge;
+      c.stroke();
+
+      // Inner bolt dot or dark iron rusty lock-cross
+      if (isRusty) {
+        c.strokeStyle = '#24120e';
+        c.lineWidth = 1.7;
+        c.lineCap = 'round';
+        c.beginPath();
+        c.moveTo(-4.8, -4.8);
+        c.lineTo(4.8, 4.8);
+        c.moveTo(4.8, -4.8);
+        c.lineTo(-4.8, 4.8);
+        c.stroke();
+      } else {
+        c.beginPath();
+        c.arc(0, 0, 1.7, 0, Math.PI * 2);
+        c.fillStyle = nutEdge;
+        c.fill();
+      }
+
+      c.restore();
       c.restore();
     }
   }
@@ -1087,7 +1198,7 @@ export function createBoardPainter(canvas, board) {
       const meta = activeBulletKind && activeBulletKind !== 'lead' && activeBulletKind !== 'gold'
         ? { bulletId: activeBulletKind }
         : {};
-      drawBall(c, { x: 370.5 + jitterX, y: 496 + svgDrop, r: board.ballRadius, kind: ballKind, meta });
+      drawBall(c, { x: 370.5 + jitterX, y: 496 + svgDrop, r: activeBulletKind === 'heavy_lead' ? 6.4 : board.ballRadius, kind: ballKind, meta });
     }
     c.restore();
   }
@@ -1125,7 +1236,7 @@ export function createBoardPainter(canvas, board) {
     drawDynamicGears(ctx, world.time);
     drawElementStrips(ctx, elementSnap, world.time);
     drawFurnace(ctx, world.furnace, effects?.getFurnacePulse?.() ?? 0);
-    drawValves(ctx, world.valves);
+    drawValves(ctx, world.valves, world.time);
     drawCompoundOverlay(ctx, stageState);
     drawSlotsAndDividers(ctx, stageState);
     drawSteamJets(ctx, world.time);

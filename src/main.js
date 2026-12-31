@@ -1174,7 +1174,7 @@ function handleVisualEvent(ev) {
       synth.ballHit(ev.impact);
       break;
     case 'pinHit':
-      synth.pinHit(ev.impact, ev.x);
+      synth.pinHit(ev.impact, ev.x, ev.ball?.meta?.bulletId === 'heavy_lead' ? 0.78 : 1.0);
       if (ev.element && ev.elementLevel > 0) {
         effects.addElementPinBurst(ev.pinX ?? ev.x, ev.pinY ?? ev.y, ev.element, ev.elementLevel);
       }
@@ -2519,3 +2519,73 @@ requestAnimationFrame(() => {
   hud.layoutArcMap(false);
 });
 requestAnimationFrame(frame);
+
+// Strictly read-only diagnostic hook enabled ONLY when ?autotest=1 is present in URL.
+if (new URLSearchParams(window.location.search).get('autotest') === '1') {
+  const readNum = (id) => {
+    const raw = (document.getElementById(id)?.textContent || '').replace(/[^0-9.\-]/g, '');
+    return raw === '' ? null : Number(raw);
+  };
+  window.__PACHINCHEMY_TEST__ = Object.freeze({
+    getState() {
+      const st = run.getCurrentStage();
+      return {
+        version: TUNING.APP_VERSION,
+        run: {
+          seed: run.seed,
+          currentStageIndex: run.currentStageIndex,
+          stageCode: st.code,
+          stageType: st.type,
+          macroMode: run.macroMode,
+          gold: run.gold,
+          redStoneCurrency: run.redStoneCurrency,
+          rewindSpring: run.rewindSpring,
+          slotPotionBonus: run.slotPotionBonus.slice(),
+          equipped: run.equippedCards.map((c) => (c ? { id: c.id, name: c.name, rarity: c.rarity } : null)),
+          backpackCount: run.backpack.length,
+          shopOffersCount: (run.shopOffers || []).filter((o) => o && !o.sold).length,
+          shopPacksCount: (run.shopPacks || []).filter((p) => p && !p.sold).length,
+          modifierKey: st.modifier?.key ?? null
+        },
+        stage: stage ? {
+          phase: stage.state.phase,
+          score: stage.state.score,
+          target: stage.state.target,
+          wave: stage.state.wave,
+          highFever: Boolean(stage.state.highFever),
+          bossHp: stage.state.boss ? stage.state.boss.hp : null,
+          bossArmor: stage.state.boss ? stage.state.boss.armor : null,
+          sealedSlotIndex: stage.state.sealedSlotIndex,
+          machineMult: stage.params.machineMult,
+          baseScores: { ...stage.params.base }
+        } : null,
+        ui: {
+          drawerOpen,
+          pausedByDrawer,
+          isBoardModifyMode,
+          fast3x
+        }
+      };
+    },
+    getUiSyncCheck() {
+      const mismatches = [];
+      const checkVal = (label, domId, expected) => {
+        const actual = readNum(domId);
+        if (actual !== null && Math.abs(actual - expected) > 0.011) {
+          mismatches.push({ label, domId, actual, expected });
+        }
+      };
+      const isBuy = run.macroMode === 'buy';
+      checkVal('gold', isBuy ? 'fixedWalletGold' : 'walletGold', run.gold);
+      checkVal('redStoneCurrency', isBuy ? 'fixedWalletStone' : 'walletStone', run.redStoneCurrency);
+      checkVal('rewindSpring', isBuy ? 'fixedWalletRewind' : 'walletRewind', run.rewindSpring);
+      if (stage) {
+        checkVal('machineMult', 'gaugeMult', stage.params.machineMult);
+        if (!stage.state.boss && run.macroMode === 'play') {
+          checkVal('score', 'scoreNow', stage.state.score);
+        }
+      }
+      return { ok: mismatches.length === 0, mismatches };
+    }
+  });
+}

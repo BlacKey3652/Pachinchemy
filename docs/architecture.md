@@ -63,7 +63,7 @@ Pachinchemy/
       economy.js            金幣（gold）、賢者原石／賢者之石（stage_red_stone / red_stone_currency）、逆時發條（rewind_spring）、刷新花費 cost(n)
       modifiers.js          中關干擾（原型實裝 8/9，暫略 forbidden_sage）與 Boss 干擾（7/7）
       scoring.js            scoreBall() 逐顆即時計分（含 score_sign）與 applyBossDamage() 對稱裝甲減傷（§6.2、§8）
-      combo.js              各槽 combo 與 timer（§8.4）
+      combo.js              各槽 combo（全階段預設不倒數、預留 combo_timeout 介面；P3 預設每波重置，§8.4）
       elements.js           四元素激活計時（隨等級延長，模擬時間倒數、跨階段保留；指示燈分段亮度）、共鳴；熔爐關閉時觸發 onResonanceTrigger 後立即重置
       element_interactions.js  元素與球種狀態微互動查表預留介面（目前僅空接口，實作前須人工確認）
       tuning.js             集中平衡常數單一來源
@@ -181,11 +181,11 @@ function mitigateBossDelta(delta, armorMult) {
 - `score_sign`：獨立正負號欄位（預設 `1`，`forbidden_stone` 固定 `-1`），於結算最末端乘入，**不使用 `ball_temp_mult`** 承載負號。
 - `params.machineMult` 與 `finalCardMult`：落袋當下即時讀取，支援局內動態加減與條件卡槽觸發。
 - `ball.tempMult`：只掛在該顆球上，球消失即丟棄。
-- `slotCombo[i] = { combo, timer }`：放在 `rules/combo.js`，每槽一份。
-  - Phase 1：用**模擬時間**（`world.time`）判斷逾時 `combo_timeout = 1.0`，不用 `setTimeout`，這樣暫停、快轉、重播都一致。
+- `slotCombo[i] = { combo, timer }`：放在 `rules/combo.js`，每槽一份（全階段預設不倒數；仍保留 `combo_timeout` 選用介面並採模擬時間 `world.time` 確保暫停、快轉、重播一致）。
+  - Phase 1：預設不限時（`combo_timeout = null`），整個投料階段內持續累加。
   - 進入 Phase 2 與進入 Phase 3 時所有槽歸零。
   - Phase 2：不倒數，允許整個階段累加（賢者原石有數量上限，天然限制長度）。
-  - Phase 3：不倒數；`reset_combo_each_wave` **預設為 `false`**（每波保留 Combo，為 `true` 時才於 `onWaveStart` 清零）。
+  - Phase 3：不倒數；`reset_combo_each_wave` **預設為 `true`**（每波於開波清零，聚焦單波同槽集中爆發；卡牌覆寫為 `false` 時才跨波保留）。
 
 `onSlotScore` 事件的 payload 帶完整三波拆解 `{ ball, slot, slotAdd, slotMult, effSlot, combo, comboMult, waveMult, wave1Val, effBall, wave2Val, machineMult, finalCardMult, tempMult, scoreSign, highFever, score }`，浮字三波演出與卡牌都只讀它。
 

@@ -1,0 +1,1227 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pachinchemy — 無頭自動試玩與平衡實驗室</title>
+  <style>
+    :root {
+      --bg: #121318;
+      --panel: #1b1e26;
+      --panel-2: #222631;
+      --border: #333846;
+      --brass: #d4a454;
+      --brass-soft: rgba(212, 164, 84, 0.16);
+      --text: #ece7dc;
+      --muted: #9aa2b2;
+      --pass: #59c47a;
+      --warn: #f0b24a;
+      --crit: #e35a6d;
+      --cyan: #5ceeff;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 18px 22px 48px;
+      background: var(--bg);
+      color: var(--text);
+      font-family: "Segoe UI", "Microsoft JhengHei", system-ui, sans-serif;
+      font-size: 13.5px;
+      line-height: 1.5;
+    }
+    a { color: var(--brass); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 10px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 12px;
+      margin-bottom: 14px;
+    }
+    header h1 {
+      margin: 0;
+      font-size: 20px;
+      color: var(--brass);
+      letter-spacing: 0.5px;
+    }
+    .meta-badges {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .badge {
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      color: var(--text);
+    }
+    .tabs {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 12px;
+      flex-wrap: wrap;
+    }
+    .tab-btn {
+      padding: 8px 14px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--muted);
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .tab-btn.active {
+      background: var(--brass-soft);
+      border-color: var(--brass);
+      color: #ffd98d;
+    }
+    .card-panel {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 16px;
+      margin-bottom: 14px;
+    }
+    .tab-pane { display: none; }
+    .tab-pane.active { display: block; }
+    .grid-controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px 18px;
+      align-items: flex-end;
+    }
+    label.field {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    input[type="number"], select {
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 6px 8px;
+      min-width: 90px;
+      font-size: 13px;
+    }
+    .arch-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 10px;
+    }
+    .arch-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--panel-2);
+      cursor: pointer;
+      font-size: 12.5px;
+    }
+    .arch-chip input { margin: 0; accent-color: var(--brass); }
+    .actions-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      margin-top: 12px;
+    }
+    button.primary {
+      background: var(--brass);
+      color: #16120c;
+      border: none;
+      border-radius: 7px;
+      padding: 8px 18px;
+      font-weight: 800;
+      font-size: 13.5px;
+      cursor: pointer;
+    }
+    button.primary:disabled { opacity: 0.45; cursor: not-allowed; }
+    button.secondary {
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 7px 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button.secondary:disabled { opacity: 0.4; cursor: not-allowed; }
+    .progress-wrap {
+      margin-top: 10px;
+      display: none;
+    }
+    .progress-wrap.show { display: block; }
+    .progress-track {
+      height: 10px;
+      border-radius: 999px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      overflow: hidden;
+    }
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #b8822e, #f0c975);
+      transition: width 0.12s linear;
+    }
+    .progress-text {
+      margin-top: 4px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .kpis {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .kpi {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+    }
+    .kpi .label { font-size: 11.5px; color: var(--muted); }
+    .kpi .value { font-size: 21px; font-weight: 800; color: var(--brass); margin-top: 2px; }
+    .kpi.crit .value { color: var(--crit); }
+    .kpi.warn .value { color: var(--warn); }
+    .kpi.ok .value { color: var(--pass); }
+    h2 {
+      font-size: 15px;
+      color: var(--brass);
+      margin: 0 0 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12.5px;
+    }
+    th, td {
+      padding: 6px 8px;
+      border-bottom: 1px solid rgba(255,255,255,0.06);
+      text-align: left;
+      white-space: nowrap;
+    }
+    th {
+      color: var(--muted);
+      font-weight: 700;
+      background: rgba(0,0,0,0.2);
+    }
+    td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+    .table-scroll { overflow-x: auto; }
+    .bar-cell {
+      min-width: 96px;
+    }
+    .mini-bar {
+      display: inline-block;
+      height: 8px;
+      border-radius: 4px;
+      vertical-align: middle;
+      margin-right: 6px;
+      background: var(--pass);
+    }
+    .mini-bar.mid { background: var(--warn); }
+    .mini-bar.low { background: var(--crit); }
+    .pill {
+      display: inline-block;
+      padding: 1px 6px;
+      border-radius: 4px;
+      font-size: 11px;
+      font-weight: 700;
+    }
+    .pill.crit { background: rgba(227,90,109,0.22); color: #ff9eaa; border: 1px solid var(--crit); }
+    .pill.warn { background: rgba(240,178,74,0.2); color: #ffd485; border: 1px solid var(--warn); }
+    .pill.ok { background: rgba(89,196,122,0.18); color: #a7f0be; border: 1px solid var(--pass); }
+    .pill.info { background: rgba(92,238,255,0.14); color: #99f4ff; border: 1px solid var(--cyan); }
+    .anomaly-item {
+      padding: 8px 10px;
+      border-left: 4px solid var(--warn);
+      background: var(--panel-2);
+      border-radius: 6px;
+      margin-bottom: 8px;
+      font-size: 12.5px;
+    }
+    .anomaly-item.CRITICAL { border-left-color: var(--crit); }
+    .anomaly-sample {
+      margin-top: 4px;
+      color: var(--muted);
+      font-family: ui-monospace, Consolas, monospace;
+      font-size: 11.5px;
+    }
+    pre.summary-pre {
+      background: #0d0f14;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 10px;
+      font-size: 11.5px;
+      max-height: 280px;
+      overflow: auto;
+      white-space: pre-wrap;
+      word-break: break-word;
+      margin: 8px 0 0;
+    }
+    .muted { color: var(--muted); }
+    .hidden { display: none !important; }
+    .status-line { font-size: 12px; color: var(--muted); }
+  </style>
+</head>
+<body data-playtest-status="IDLE">
+  <header>
+    <h1>Pachinchemy — 無頭自動試玩與平衡實驗室</h1>
+    <div class="meta-badges">
+      <span class="badge" id="metaVersion">版本：載入中</span>
+      <span class="badge" id="metaPool">卡池：--</span>
+      <a class="badge" href="../index.html">返回遊戲</a>
+      <a class="badge" href="../tests/sim.test.html">回歸測試 (sim.test)</a>
+    </div>
+  </header>
+
+  <div class="tabs">
+    <button class="tab-btn active" data-tab="archetypes">模式一：15 關多流派試玩（優先）</button>
+    <button class="tab-btn" data-tab="explore">模式二：自主演化找 Combo</button>
+    <button class="tab-btn" data-tab="matrix">模式三：單卡＋兩兩協同／全干擾掃描</button>
+    <button class="tab-btn" data-tab="oracles">模式四：未知 Bug 通用探針</button>
+  </div>
+
+  <div class="card-panel">
+    <!-- Mode 1 Controls -->
+    <div class="tab-pane active" id="pane-archetypes">
+      <div class="grid-controls">
+        <label class="field">每流派局數
+          <input type="number" id="m1Runs" value="10" min="1" max="200" />
+        </label>
+        <label class="field">起始種子
+          <input type="number" id="m1Seed" value="1000" min="1" max="999999999" />
+        </label>
+        <label class="field">Worker 數
+          <input type="number" id="m1Workers" value="4" min="1" max="8" />
+        </label>
+        <label class="field">失敗規則
+          <select id="m1Strict">
+            <option value="0" selected>原型續打（測滿 15 關曲線＋記錄嚴格通關率）</option>
+            <option value="1">嚴格肉鴿（無逆時發條即結束）</option>
+          </select>
+        </label>
+      </div>
+      <div class="arch-list" id="archCheckboxes"></div>
+      <div style="margin-top:12px;padding:10px 12px;border:1px solid var(--border);border-radius:8px;background:var(--panel-2)">
+        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:8px">
+          <strong style="color:var(--brass);font-size:12.5px">🧪 規則調參覆寫 &amp; 同種子 A/B 對照（不改動正式遊戲數值）</strong>
+          <label class="arch-chip" style="background:var(--bg)"><input type="checkbox" id="m1EnableAb" /> 啟用 A vs B 同種子對照</label>
+        </div>
+        <div class="grid-controls" style="gap:10px 14px">
+          <span class="pill info">組別 A（基準）</span>
+          <label class="field">P3 每波重置 Combo
+            <select id="m1AResetP3">
+              <option value="0">保留跨波</option>
+              <option value="1" selected>每波重置（現行）</option>
+            </select>
+          </label>
+          <label class="field">P1 Combo 時限(秒)
+            <input type="number" id="m1AP1Timeout" value="9999" step="0.1" min="0" max="9999" title="填 9999 或留空代表不限時" style="min-width:74px" />
+          </label>
+          <label class="field">Combo 基數
+            <input type="number" id="m1AComboBase" value="1.1" step="0.05" min="1" max="3" style="min-width:74px" />
+          </label>
+          <label class="field">波次基數
+            <input type="number" id="m1AWaveBase" value="1.1" step="0.05" min="1" max="3" style="min-width:74px" />
+          </label>
+        </div>
+        <div class="grid-controls hidden" id="m1GroupBRow" style="gap:10px 14px;margin-top:8px;padding-top:8px;border-top:1px dashed var(--border)">
+          <span class="pill warn">組別 B（實驗）</span>
+          <label class="field">P3 每波重置 Combo
+            <select id="m1BResetP3">
+              <option value="0" selected>保留跨波</option>
+              <option value="1">每波重置</option>
+            </select>
+          </label>
+          <label class="field">P1 Combo 時限(秒)
+            <input type="number" id="m1BP1Timeout" value="1.0" step="0.1" min="0" max="9999" title="填 9999 或留空代表不限時" style="min-width:74px" />
+          </label>
+          <label class="field">Combo 基數
+            <input type="number" id="m1BComboBase" value="1.1" step="0.05" min="1" max="3" style="min-width:74px" />
+          </label>
+          <label class="field">波次基數
+            <input type="number" id="m1BWaveBase" value="1.1" step="0.05" min="1" max="3" style="min-width:74px" />
+          </label>
+        </div>
+      </div>
+    </div>
+
+    <!-- Mode 2 Controls -->
+    <div class="tab-pane" id="pane-explore">
+      <div class="grid-controls">
+        <label class="field">測試關卡
+          <select id="m2Stage"></select>
+        </label>
+        <label class="field">演化世代數
+          <input type="number" id="m2Gens" value="10" min="2" max="40" />
+        </label>
+        <label class="field">每代族群數
+          <input type="number" id="m2Pop" value="14" min="6" max="60" />
+        </label>
+        <label class="field">每組種子數
+          <input type="number" id="m2Seeds" value="2" min="1" max="6" />
+        </label>
+        <label class="field">起始種子
+          <input type="number" id="m2Seed" value="5000" min="1" max="999999999" />
+        </label>
+      </div>
+    </div>
+
+    <!-- Mode 3 Controls -->
+    <div class="tab-pane" id="pane-matrix">
+      <div class="grid-controls">
+        <label class="field">測試關卡
+          <select id="m3Stage"></select>
+        </label>
+        <label class="field">每項種子數
+          <input type="number" id="m3Seeds" value="2" min="1" max="6" />
+        </label>
+        <label class="field">起始種子
+          <input type="number" id="m3Seed" value="8000" min="1" max="999999999" />
+        </label>
+        <label class="arch-chip"><input type="checkbox" id="m3Pairs" checked /> 兩兩配對掃描 (Top 10)</label>
+        <label class="arch-chip"><input type="checkbox" id="m3Mods" checked /> 全部 16 項干擾掃描</label>
+      </div>
+    </div>
+
+    <!-- Mode 4 Controls -->
+    <div class="tab-pane" id="pane-oracles">
+      <div class="grid-controls">
+        <label class="field">起始種子
+          <input type="number" id="m4Seed" value="9000" min="1" max="999999999" />
+        </label>
+        <label class="arch-chip"><input type="checkbox" id="m4Det" checked /> 決定性 / Skip / 快照重播雙跑比對</label>
+        <label class="arch-chip"><input type="checkbox" id="m4Diff" checked /> 空槽死卡 / 階級單調性 / 封印穿透對照</label>
+        <label class="arch-chip"><input type="checkbox" id="m4Fuzz" checked /> 商店 / 背包 / 鍊成 / 零件極端操作 Fuzzer</label>
+      </div>
+      <p class="muted" style="margin:10px 0 0;font-size:12px">
+        ℹ️ <strong>Oracle #1 常駐探針</strong>（球數守恆、出界／超速、回射佇列卡死、階段狀態機順序、Boss 鎖血不變量、封印漏觸發、貨幣帳目守恆）已自動內建於模式一～三的每一場模擬中。
+      </p>
+    </div>
+
+    <div class="actions-row">
+      <button class="primary" id="btnRun">開始執行試玩</button>
+      <button class="secondary" id="btnStop" disabled>停止</button>
+      <button class="secondary" id="btnCopyMd" disabled>📋 複製 AI 摘要 (Markdown)</button>
+      <button class="secondary" id="btnCopyJson" disabled>📋 複製 JSON</button>
+      <button class="secondary" id="btnDownloadJson" disabled>💾 下載完整報告</button>
+      <span class="status-line" id="statusLine">就緒</span>
+    </div>
+    <div class="progress-wrap" id="progressWrap">
+      <div class="progress-track"><div class="progress-fill" id="progressFill"></div></div>
+      <div class="progress-text" id="progressText">0 / 0</div>
+    </div>
+  </div>
+
+  <div id="resultsRoot" class="hidden">
+    <div class="kpis" id="kpiGrid"></div>
+
+    <div class="card-panel" id="anomalyPanel">
+      <h2>異常與疑似 Bug 清單 <span class="muted" id="anomalyMeta"></span></h2>
+      <div id="anomalyBody"></div>
+    </div>
+
+    <div id="modeSpecificPanels"></div>
+
+    <div class="card-panel">
+      <details>
+        <summary style="cursor:pointer;font-weight:700;color:var(--brass)">AI 精簡摘要 JSON（供 /playtest 自動讀取）</summary>
+        <pre class="summary-pre" id="aiSummaryJson">{}</pre>
+      </details>
+      <details style="margin-top:8px">
+        <summary style="cursor:pointer;font-weight:700;color:var(--brass)">AI 可讀 Markdown 摘要</summary>
+        <pre class="summary-pre" id="aiSummaryMarkdown"></pre>
+      </details>
+    </div>
+  </div>
+
+  <script type="module">
+    import { TUNING } from '../src/rules/tuning.js';
+    import { loadCardCatalog } from '../src/cards/catalog.js';
+    import { runFull15StageRun, runExploreEvolution, runMatrixScan, createInteractiveSession } from './playtest/headless-runner.js';
+    import { runFullOracleSuite } from './playtest/oracles.js';
+    import {
+      aggregateArchetypeReport,
+      aggregateExploreReport,
+      aggregateMatrixReport,
+      aggregateOracleReport,
+      aggregateAbReport,
+      buildAiCompactJson,
+      buildMarkdownSummary
+    } from './playtest/report.js';
+
+    let catalog = null;
+    let archetypesConfig = null;
+    let activeTab = 'archetypes';
+    let activeWorkers = [];
+    let latestReport = null;
+    let stopRequested = false;
+
+    const $ = (id) => document.getElementById(id);
+
+    function setStatus(state, text) {
+      document.body.dataset.playtestStatus = state;
+      $('statusLine').textContent = text;
+    }
+
+    function populateStageSelect(selId, defaultIdx) {
+      const sel = $(selId);
+      sel.innerHTML = '';
+      for (let i = 0; i < 15; i++) {
+        const ante = Math.floor(i / 3) + 1;
+        const sub = (i % 3) + 1;
+        const type = i === 14 ? 'Boss' : (sub === 3 ? '中關' : '小關');
+        const opt = document.createElement('option');
+        opt.value = String(i);
+        opt.textContent = `${ante}-${sub} (${type}｜目標 ${TUNING.STAGE_TARGETS[i].toLocaleString()})`;
+        if (i === defaultIdx) opt.selected = true;
+        sel.appendChild(opt);
+      }
+    }
+
+    function setRunningUi(running) {
+      $('btnRun').disabled = running;
+      $('btnStop').disabled = !running;
+      $('progressWrap').classList.toggle('show', running);
+      if (running) {
+        $('btnCopyMd').disabled = true;
+        $('btnCopyJson').disabled = true;
+        $('btnDownloadJson').disabled = true;
+      }
+    }
+
+    function terminateWorkers() {
+      for (const w of activeWorkers) {
+        try { w.terminate(); } catch {}
+      }
+      activeWorkers = [];
+    }
+
+    function updateProgress(done, total, label = '') {
+      const pct = total > 0 ? Math.min(100, (done / total) * 100) : 0;
+      $('progressFill').style.width = `${pct.toFixed(1)}%`;
+      $('progressText').textContent = `${done} / ${total} (${pct.toFixed(0)}%) ${label ? '— ' + label : ''}`;
+    }
+
+    function renderAnomalies(anomalies) {
+      const body = $('anomalyBody');
+      $('anomalyMeta').textContent = `共 ${anomalies.length} 類`;
+      if (!anomalies.length) {
+        body.innerHTML = '<div class="pill ok">✅ 未偵測到物理卡死、閥門鎖死、熔爐穿壁或數值異常</div>';
+        return;
+      }
+      body.innerHTML = anomalies.map((a) => {
+        const samplesHtml = (a.samples || []).map((s) =>
+          `<div class="anomaly-sample">• seed=${s.seed ?? '-'} | ${s.archetypeId || '-'} | ${s.stageCode || '-'} | [${(s.equippedIds || []).join(', ')}] → ${escapeHtml(s.detail)}</div>`
+        ).join('');
+        return `<div class="anomaly-item ${a.severity}">
+          <span class="pill ${a.severity === 'CRITICAL' ? 'crit' : 'warn'}">${a.severity}</span>
+          <strong>${escapeHtml(a.code)}</strong> ×${a.count} ${a.stageCode ? `(${a.stageCode})` : ''}
+          ${samplesHtml}
+        </div>`;
+      }).join('');
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+    }
+
+    function renderReport(report) {
+      latestReport = report;
+      $('resultsRoot').classList.remove('hidden');
+      const m = report.meta || {};
+      const kpiHtml = [];
+      if (m.mode === 'ab_compare') {
+        const od = report.overallDelta || {};
+        kpiHtml.push(`<div class="kpi"><div class="label">整體均分變化 (B vs A)</div><div class="value">${od.totalScorePct >= 0 ? '+' : ''}${od.totalScorePct ?? '-'}%</div></div>`);
+        kpiHtml.push(`<div class="kpi"><div class="label">單關過關率變化</div><div class="value">${od.stagePassDiff >= 0 ? '+' : ''}${(od.stagePassDiff * 100).toFixed(1)}%</div></div>`);
+        kpiHtml.push(`<div class="kpi"><div class="label">P1 連擊變化</div><div class="value">${od.phaseComboPct?.avgP1ComboHits >= 0 ? '+' : ''}${od.phaseComboPct?.avgP1ComboHits ?? '-'}%</div></div>`);
+        kpiHtml.push(`<div class="kpi"><div class="label">P3 狂熱均分變化</div><div class="value">${od.phaseComboPct?.avgP3ScoreWhenFever >= 0 ? '+' : ''}${od.phaseComboPct?.avgP3ScoreWhenFever ?? '-'}%</div></div>`);
+      } else if (m.mode === 'archetypes') {
+        kpiHtml.push(`<div class="kpi"><div class="label">總局數 / 關次</div><div class="value">${m.totalRuns} / ${m.totalStages}</div></div>`);
+        kpiHtml.push(`<div class="kpi ok"><div class="label">整體嚴格通關率</div><div class="value">${(m.overallStrictWinRate * 100).toFixed(1)}%</div></div>`);
+      } else if (m.mode === 'explore') {
+        const best = report.topCombos?.[0]?.avgScore ?? 0;
+        kpiHtml.push(`<div class="kpi"><div class="label">最高自主組合均分</div><div class="value">${best.toLocaleString()}</div></div>`);
+        kpiHtml.push(`<div class="kpi"><div class="label">目標關卡</div><div class="value">${m.stageCode}</div></div>`);
+      } else if (m.mode === 'oracles') {
+        kpiHtml.push(`<div class="kpi ${m.detPassedCases === m.detTotalCases ? 'ok' : 'crit'}"><div class="label">決定性/Skip/快照</div><div class="value">${m.detPassedCases}/${m.detTotalCases}</div></div>`);
+        kpiHtml.push(`<div class="kpi ${m.noopCount ? 'warn' : 'ok'}"><div class="label">疑似 No-Op 死卡</div><div class="value">${m.noopCount}</div></div>`);
+        kpiHtml.push(`<div class="kpi"><div class="label">Fuzzer 總步數</div><div class="value">${m.fuzzSteps}</div></div>`);
+      } else {
+        kpiHtml.push(`<div class="kpi"><div class="label">空槽基準分</div><div class="value">${(m.baseline?.avgScore ?? 0).toLocaleString()}</div></div>`);
+        kpiHtml.push(`<div class="kpi"><div class="label">掃描單卡數</div><div class="value">${report.soloResults?.length ?? 0}</div></div>`);
+      }
+      kpiHtml.push(`<div class="kpi ${m.criticalCount ? 'crit' : 'ok'}"><div class="label">CRITICAL 異常</div><div class="value">${m.criticalCount}</div></div>`);
+      kpiHtml.push(`<div class="kpi ${m.warnCount ? 'warn' : 'ok'}"><div class="label">WARN 警示</div><div class="value">${m.warnCount}</div></div>`);
+      kpiHtml.push(`<div class="kpi"><div class="label">耗時</div><div class="value">${(m.elapsedMs / 1000).toFixed(2)}s</div></div>`);
+      $('kpiGrid').innerHTML = kpiHtml.join('');
+
+      renderAnomalies(report.anomalies || []);
+
+      const container = $('modeSpecificPanels');
+      if (m.mode === 'ab_compare') {
+        container.innerHTML = buildAbPanelsHtml(report);
+      } else if (m.mode === 'archetypes') {
+        container.innerHTML = buildArchetypePanelsHtml(report);
+      } else if (m.mode === 'explore') {
+        container.innerHTML = buildExplorePanelsHtml(report);
+      } else if (m.mode === 'oracles') {
+        container.innerHTML = buildOraclePanelsHtml(report);
+      } else {
+        container.innerHTML = buildMatrixPanelsHtml(report);
+      }
+
+      const compactJson = buildAiCompactJson(report);
+      const md = buildMarkdownSummary(report);
+      $('aiSummaryJson').textContent = compactJson;
+      $('aiSummaryMarkdown').textContent = md;
+
+      $('btnCopyMd').disabled = false;
+      $('btnCopyJson').disabled = false;
+      $('btnDownloadJson').disabled = false;
+    }
+
+    function pctBar(rate) {
+      if (rate === null || rate === undefined) return '-';
+      const pct = rate * 100;
+      const cls = pct >= 65 ? '' : (pct >= 35 ? 'mid' : 'low');
+      return `<span class="mini-bar ${cls}" style="width:${Math.max(3, Math.round(pct * 0.7))}px"></span>${pct.toFixed(1)}%`;
+    }
+
+    function buildArchetypePanelsHtml(report) {
+      const archRows = report.archetypeStats.map((a) => `
+        <tr>
+          <td><strong>${escapeHtml(a.name)}</strong> <span class="muted">(${a.id})</span></td>
+          <td class="num">${a.runs}</td>
+          <td class="bar-cell">${pctBar(a.strictWinRate)}</td>
+          <td class="num">${(a.bossClearRate * 100).toFixed(1)}%</td>
+          <td class="num">${(a.stagePassRate * 100).toFixed(1)}%</td>
+          <td class="num">${a.avgTotalScore.toLocaleString()}</td>
+          <td class="num">${(a.avgFeverRate * 100).toFixed(1)}%</td>
+          <td class="num">${a.avgWaves}</td>
+          <td class="num">${a.avgRewindsUsed}</td>
+          <td class="num">${a.avgFirstFatalStage ?? '-'}</td>
+        </tr>`).join('');
+
+      const stageRows = report.stageCurve.map((s) => {
+        const diagCls = s.diagnosis === 'BOTTLENECK' ? 'crit' : (s.diagnosis === 'TOO_EASY' ? 'info' : 'ok');
+        return `<tr>
+          <td><strong>${s.stageCode}</strong> <span class="muted">${s.stageType}</span></td>
+          <td class="num">${s.target.toLocaleString()}</td>
+          <td class="bar-cell">${pctBar(s.passRate)}</td>
+          <td class="num">${s.p25.toLocaleString()}</td>
+          <td class="num"><strong>${s.p50.toLocaleString()}</strong></td>
+          <td class="num">${s.p90.toLocaleString()}</td>
+          <td class="num">${s.medianRatio}×</td>
+          <td class="num">${(s.feverRate * 100).toFixed(0)}%</td>
+          <td class="num">${s.avgWaves}</td>
+          <td><span class="pill ${diagCls}">${s.diagnosis}</span></td>
+        </tr>`;
+      }).join('');
+
+      const cardRows = report.cardStats.map((c) => {
+        const flagHtml = c.flags.map((f) => {
+          const cls = f === 'ZERO_TRIGGER' ? 'crit' : (f === 'HIGH_PASS' ? 'ok' : 'warn');
+          return `<span class="pill ${cls}">${f}</span>`;
+        }).join(' ');
+        return `<tr>
+          <td><strong>${escapeHtml(c.name)}</strong> <span class="muted">${c.id}</span></td>
+          <td>${c.rarity}</td>
+          <td class="num">${c.stagesEquipped}</td>
+          <td class="num">${c.avgTriggersPerStage}</td>
+          <td class="num">${c.passRate !== null ? (c.passRate * 100).toFixed(1) + '%' : '-'}</td>
+          <td>${flagHtml}</td>
+        </tr>`;
+      }).join('');
+
+      const modRows = report.modifierStats.map((m) => `
+        <tr>
+          <td><strong>${escapeHtml(m.name)}</strong> <span class="muted">${m.key}</span></td>
+          <td>${m.stageType}</td>
+          <td class="num">${m.samples}</td>
+          <td class="bar-cell">${pctBar(m.passRate)}</td>
+          <td class="num">${m.anomalyCount ? `<span class="pill crit">${m.anomalyCount}</span>` : '0'}</td>
+        </tr>`).join('');
+
+      return `
+        <div class="card-panel">
+          <h2>流派戰力排行榜</h2>
+          <div class="table-scroll"><table>
+            <thead><tr><th>流派</th><th class="num">局數</th><th>嚴格通關率</th><th class="num">Boss 擊破</th><th class="num">單關過關</th><th class="num">平均總分</th><th class="num">進狂熱率</th><th class="num">均波次</th><th class="num">均發條</th><th class="num">首敗關</th></tr></thead>
+            <tbody>${archRows}</tbody>
+          </table></div>
+        </div>
+        <div class="card-panel">
+          <h2>15 關難度曲線</h2>
+          <div class="table-scroll"><table>
+            <thead><tr><th>關卡</th><th class="num">目標分</th><th>過關率</th><th class="num">P25</th><th class="num">P50</th><th class="num">P90</th><th class="num">中位/目標</th><th class="num">狂熱率</th><th class="num">均波次</th><th>診斷</th></tr></thead>
+            <tbody>${stageRows}</tbody>
+          </table></div>
+        </div>
+        <div class="card-panel">
+          <h2>卡牌實戰觸發率與觀察清單</h2>
+          <div class="table-scroll"><table>
+            <thead><tr><th>煉金卡</th><th>階級</th><th class="num">裝備關次</th><th class="num">均觸發/關</th><th class="num">裝備過關率</th><th>標記</th></tr></thead>
+            <tbody>${cardRows}</tbody>
+          </table></div>
+        </div>
+        <div class="card-panel">
+          <h2>中關與 Boss 干擾統計</h2>
+          <div class="table-scroll"><table>
+            <thead><tr><th>干擾</th><th>類型</th><th class="num">樣本數</th><th>過關率</th><th class="num">異常數</th></tr></thead>
+            <tbody>${modRows || '<tr><td colspan="5" class="muted">無干擾樣本</td></tr>'}</tbody>
+          </table></div>
+        </div>`;
+    }
+
+    function buildExplorePanelsHtml(report) {
+      const comboRows = (report.topCombos || []).map((c, i) => `
+        <tr>
+          <td class="num">#${i + 1}</td>
+          <td>${c.names.map(escapeHtml).join(' ＋ ')}</td>
+          <td class="num"><strong>${c.avgScore.toLocaleString()}</strong></td>
+          <td class="num">${(c.clearRate * 100).toFixed(0)}%</td>
+        </tr>`).join('');
+      const cardRows = (report.cardAppearance || []).map((c) => `
+        <tr>
+          <td><strong>${escapeHtml(c.name)}</strong> <span class="muted">${c.id}</span></td>
+          <td>${c.rarity}</td>
+          <td class="num">${(c.topRate * 100).toFixed(1)}%</td>
+          <td class="num">${(c.bottomRate * 100).toFixed(1)}%</td>
+          <td class="num" style="color:${c.delta >= 0 ? 'var(--pass)' : 'var(--crit)'}">${c.delta >= 0 ? '+' : ''}${(c.delta * 100).toFixed(1)}%</td>
+        </tr>`).join('');
+      return `
+        <div class="card-panel">
+          <h2>演化 Top 組合（${report.meta.stageCode}）</h2>
+          <div class="table-scroll"><table>
+            <thead><tr><th class="num">名次</th><th>5 卡組合</th><th class="num">平均分</th><th class="num">過關率</th></tr></thead>
+            <tbody>${comboRows}</tbody>
+          </table></div>
+        </div>
+        <div class="card-panel">
+          <h2>單卡在前 25% vs 後 25% 組合出現率</h2>
+          <div class="table-scroll"><table>
+            <thead><tr><th>煉金卡</th><th>階級</th><th class="num">前 25%</th><th class="num">後 25%</th><th class="num">差異</th></tr></thead>
+            <tbody>${cardRows}</tbody>
+          </table></div>
+        </div>`;
+    }
+
+    function buildMatrixPanelsHtml(report) {
+      const soloRows = (report.soloResults || []).map((s) => `
+        <tr>
+          <td><strong>${escapeHtml(s.name)}</strong> <span class="muted">${s.id}</span></td>
+          <td>${s.rarity}</td>
+          <td class="num">${s.avgScore.toLocaleString()}</td>
+          <td class="num" style="color:${s.deltaVsBase >= 0 ? 'var(--pass)' : 'var(--crit)'}">${s.deltaVsBase >= 0 ? '+' : ''}${s.deltaVsBase.toLocaleString()}</td>
+          <td class="num">${s.avgTriggers}</td>
+          <td>${s.avgTriggers === 0 ? '<span class="pill warn">ZERO_TRIGGER</span>' : ''}</td>
+        </tr>`).join('');
+      const pairRows = (report.pairResults || []).slice(0, 20).map((p) => `
+        <tr>
+          <td>${escapeHtml(p.aName)} ＋ ${escapeHtml(p.bName)}</td>
+          <td class="num">${p.avgScore.toLocaleString()}</td>
+          <td class="num">${p.pairDelta >= 0 ? '+' : ''}${p.pairDelta.toLocaleString()}</td>
+          <td class="num">${p.expectedSum.toLocaleString()}</td>
+          <td class="num"><strong>${p.synergy !== null ? p.synergy + '×' : '-'}</strong></td>
+        </tr>`).join('');
+      const modRows = (report.modifierResults || []).map((m) => `
+        <tr>
+          <td>${escapeHtml(m.name)} <span class="muted">${m.key}</span></td>
+          <td>${m.kind}</td>
+          <td class="num">${m.avgScore.toLocaleString()}</td>
+          <td class="bar-cell">${pctBar(m.clearRate)}</td>
+        </tr>`).join('');
+      return `
+        <div class="card-panel">
+          <h2>單卡增量掃描（${report.meta.stageCode}｜空槽基準 ${report.meta.baseline?.avgScore ?? 0}）</h2>
+          <div class="table-scroll"><table>
+            <thead><tr><th>煉金卡</th><th>階級</th><th class="num">平均分</th><th class="num">增量</th><th class="num">均觸發</th><th>標記</th></tr></thead>
+            <tbody>${soloRows}</tbody>
+          </table></div>
+        </div>
+        ${pairRows ? `<div class="card-panel"><h2>Top 兩兩配對協同度（>1.0× 代表 1+1>2）</h2>
+          <div class="table-scroll"><table>
+            <thead><tr><th>組合</th><th class="num">實得均分</th><th class="num">雙卡增量</th><th class="num">單卡和</th><th class="num">協同倍率</th></tr></thead>
+            <tbody>${pairRows}</tbody>
+          </table></div></div>` : ''}
+        ${modRows ? `<div class="card-panel"><h2>全部 16 項干擾壓力掃描</h2>
+          <div class="table-scroll"><table>
+            <thead><tr><th>干擾</th><th>類型</th><th class="num">均分</th><th>過關率</th></tr></thead>
+            <tbody>${modRows}</tbody>
+          </table></div></div>` : ''}`;
+    }
+
+    function fmtPct(v) {
+      if (v === null || v === undefined) return '-';
+      const col = v > 0 ? 'var(--pass)' : (v < 0 ? 'var(--crit)' : 'var(--muted)');
+      return `<span style="color:${col};font-weight:700">${v > 0 ? '+' : ''}${v}%</span>`;
+    }
+
+    function buildAbPanelsHtml(report) {
+      const m = report.meta || {};
+      const od = report.overallDelta || {};
+      const pA = od.phaseComboA || {};
+      const pB = od.phaseComboB || {};
+      const pct = od.phaseComboPct || {};
+      const archRows = (report.archetypeDiff || []).map((a) => `
+        <tr>
+          <td><strong>${escapeHtml(a.name)}</strong> <span class="muted">(${a.id})</span></td>
+          <td class="num">${a.aScore.toLocaleString()}</td>
+          <td class="num">${a.bScore.toLocaleString()}</td>
+          <td class="num">${fmtPct(a.scorePct)}</td>
+          <td class="num">${(a.aPass * 100).toFixed(1)}%</td>
+          <td class="num">${(a.bPass * 100).toFixed(1)}%</td>
+          <td class="num">${a.passDiff >= 0 ? '+' : ''}${(a.passDiff * 100).toFixed(1)}%</td>
+          <td class="num">${a.aWaves} → ${a.bWaves}</td>
+        </tr>`).join('');
+      const stageRows = (report.stageDiff || []).map((s) => `
+        <tr>
+          <td><strong>${s.stageCode}</strong> <span class="muted">${s.stageType}</span></td>
+          <td class="num">${s.target.toLocaleString()}</td>
+          <td class="num">${s.aPass !== null ? (s.aPass * 100).toFixed(1) + '%' : '-'}</td>
+          <td class="num">${s.bPass !== null ? (s.bPass * 100).toFixed(1) + '%' : '-'}</td>
+          <td class="num">${s.passDiff >= 0 ? '+' : ''}${(s.passDiff * 100).toFixed(1)}%</td>
+          <td class="num">${s.aP50.toLocaleString()} → <strong>${s.bP50.toLocaleString()}</strong></td>
+          <td class="num">${fmtPct(s.p50Pct)}</td>
+          <td class="num">${s.aP90.toLocaleString()} → <strong>${s.bP90.toLocaleString()}</strong></td>
+          <td class="num">${fmtPct(s.p90Pct)}</td>
+        </tr>`).join('');
+      return `
+        <div class="card-panel">
+          <h2>P1 / P3 Combo 與分階段得分對照（A vs B 同種子 ${m.runsPerGroup} 局）</h2>
+          <p class="muted" style="margin:0 0 8px;font-size:12px">
+            <strong>A：</strong><code>${escapeHtml(JSON.stringify(m.paramsA))}</code><br/>
+            <strong>B：</strong><code>${escapeHtml(JSON.stringify(m.paramsB))}</code>
+          </p>
+          <div class="table-scroll"><table>
+            <thead><tr><th>指標</th><th class="num">組別 A (基準)</th><th class="num">組別 B (實驗)</th><th class="num">變化</th></tr></thead>
+            <tbody>
+              <tr><td>P1 投料平均得分</td><td class="num">${pA.avgP1Score}</td><td class="num">${pB.avgP1Score}</td><td class="num">${fmtPct(pct.avgP1Score)}</td></tr>
+              <tr><td>P1 連擊 (≥2) 觸發次數/關</td><td class="num">${pA.avgP1ComboHits}</td><td class="num">${pB.avgP1ComboHits}</td><td class="num">${fmtPct(pct.avgP1ComboHits)}</td></tr>
+              <tr><td>P1 平均最高 Combo</td><td class="num">${pA.avgMaxP1Combo}</td><td class="num">${pB.avgMaxP1Combo}</td><td class="num">${fmtPct(pct.avgMaxP1Combo)}</td></tr>
+              <tr><td>P1 至少觸發 1 次連擊機率</td><td class="num">${((pA.p1AnyComboRate || 0) * 100).toFixed(1)}%</td><td class="num">${((pB.p1AnyComboRate || 0) * 100).toFixed(1)}%</td><td class="num">${(((pB.p1AnyComboRate || 0) - (pA.p1AnyComboRate || 0)) * 100).toFixed(1)}%</td></tr>
+              <tr><td>P3 狂熱關平均得分</td><td class="num">${pA.avgP3ScoreWhenFever}</td><td class="num">${pB.avgP3ScoreWhenFever}</td><td class="num">${fmtPct(pct.avgP3ScoreWhenFever)}</td></tr>
+              <tr><td>P3 連擊 (≥2) 觸發次數/狂熱關</td><td class="num">${pA.avgP3ComboHits}</td><td class="num">${pB.avgP3ComboHits}</td><td class="num">${fmtPct(pct.avgP3ComboHits)}</td></tr>
+              <tr><td>P3 平均最高 Combo</td><td class="num">${pA.avgMaxP3Combo}</td><td class="num">${pB.avgMaxP3Combo}</td><td class="num">${fmtPct(pct.avgMaxP3Combo)}</td></tr>
+            </tbody>
+          </table></div>
+        </div>
+        <div class="card-panel">
+          <h2>各流派 A vs B 差異</h2>
+          <div class="table-scroll"><table>
+            <thead><tr><th>流派</th><th class="num">A 均分</th><th class="num">B 均分</th><th class="num">均分變化</th><th class="num">A 過關</th><th class="num">B 過關</th><th class="num">過關差</th><th class="num">均波次</th></tr></thead>
+            <tbody>${archRows}</tbody>
+          </table></div>
+        </div>
+        <div class="card-panel">
+          <h2>15 關逐關 A vs B 變化</h2>
+          <div class="table-scroll"><table>
+            <thead><tr><th>關卡</th><th class="num">目標分</th><th class="num">A 過關</th><th class="num">B 過關</th><th class="num">過關差</th><th class="num">P50 (A→B)</th><th class="num">P50%</th><th class="num">P90 (A→B)</th><th class="num">P90%</th></tr></thead>
+            <tbody>${stageRows}</tbody>
+          </table></div>
+        </div>`;
+    }
+
+    function readMode1Params(prefix) {
+      const rawTimeout = $(`${prefix}P1Timeout`).value.trim();
+      const numTimeout = rawTimeout === '' ? NaN : Number(rawTimeout);
+      const comboTimeout = (!Number.isFinite(numTimeout) || numTimeout >= 9999) ? null : numTimeout;
+      return {
+        resetComboEachWave: $(`${prefix}ResetP3`).value === '1',
+        comboTimeout,
+        comboBase: Number($(`${prefix}ComboBase`).value),
+        waveBase: Number($(`${prefix}WaveBase`).value)
+      };
+    }
+
+    async function runBatchJobs(jobs, requestedWorkers, strictMode, progressOffset = 0, progressTotal = null) {
+      const total = progressTotal ?? jobs.length;
+      let done = progressOffset;
+      const workerCount = Math.min(requestedWorkers, jobs.length);
+      let usedFallback = false;
+      let allRuns = [];
+      try {
+        const buckets = Array.from({ length: workerCount }, () => []);
+        jobs.forEach((job, i) => buckets[i % workerCount].push(job));
+        const promises = buckets.map((bucket, wIdx) => new Promise((resolve, reject) => {
+          const worker = new Worker('./playtest/worker.js', { type: 'module' });
+          activeWorkers.push(worker);
+          worker.onmessage = (ev) => {
+            const msg = ev.data || {};
+            if (msg.type === 'progress') {
+              done += msg.delta || 1;
+              updateProgress(done, total, msg.label || '');
+            } else if (msg.type === 'result') {
+              resolve(msg.payload || []);
+            } else if (msg.type === 'error') {
+              reject(new Error(msg.message));
+            }
+          };
+          worker.onerror = (err) => reject(err.error || new Error(err.message || 'Worker failed'));
+          worker.postMessage({ type: 'run_batch', workerId: wIdx, jobs: bucket, archetypesConfig, strictMode });
+        }));
+        allRuns = (await Promise.all(promises)).flat();
+      } catch (workerErr) {
+        if (stopRequested) throw workerErr;
+        terminateWorkers();
+        usedFallback = true;
+        allRuns = [];
+        done = progressOffset;
+        for (const job of jobs) {
+          if (stopRequested) break;
+          const res = runFull15StageRun({
+            catalog,
+            archetype: job.archetype,
+            archetypesConfig,
+            seed: job.seed,
+            strictMode,
+            paramOverrides: job.paramOverrides || null
+          });
+          allRuns.push(res);
+          done += 1;
+          updateProgress(done, total, `${job.archetype.name} #${job.seed} (主執行緒)`);
+          await new Promise((r) => setTimeout(r, 0));
+        }
+      } finally {
+        terminateWorkers();
+      }
+      return { allRuns, usedFallback };
+    }
+
+    async function runMode1(opts = null) {
+      const runsPerArch = Math.max(1, Number(opts?.runs ?? $('m1Runs').value) || 10);
+      const seedStart = Number(opts?.seed ?? $('m1Seed').value) || 1000;
+      const strictMode = opts?.strict !== undefined ? Boolean(opts.strict) : ($('m1Strict').value === '1');
+      const requestedWorkers = Math.max(1, Math.min(8, Number(opts?.workers ?? $('m1Workers').value) || 4));
+      const enableAb = opts?.ab !== undefined ? Boolean(opts.ab) : $('m1EnableAb').checked;
+      const paramsA = opts?.paramsA || readMode1Params('m1A');
+      const paramsB = opts?.paramsB || readMode1Params('m1B');
+      const checkedIds = opts?.archetypeIds || Array.from(document.querySelectorAll('#archCheckboxes input:checked')).map((el) => el.value);
+      const selectedArchs = archetypesConfig.archetypes.filter((a) => checkedIds.includes(a.id));
+      if (!selectedArchs.length) {
+        setStatus('ERROR', '請至少勾選一個流派');
+        return;
+      }
+
+      const makeJobs = (paramOverrides) => {
+        const list = [];
+        for (const arch of selectedArchs) {
+          for (let i = 0; i < runsPerArch; i++) {
+            list.push({ archetype: arch, seed: seedStart + i, paramOverrides });
+          }
+        }
+        return list;
+      };
+
+      const t0 = performance.now();
+      const jobsA = makeJobs(paramsA);
+      const totalJobs = enableAb ? jobsA.length * 2 : jobsA.length;
+      updateProgress(0, totalJobs, enableAb ? '執行組別 A (基準)' : '啟動 Worker');
+      setStatus('RUNNING', enableAb ? `A/B 對照執行中：共 ${totalJobs} 局...` : `執行中：${jobsA.length} 局...`);
+
+      const resA = await runBatchJobs(jobsA, requestedWorkers, strictMode, 0, totalJobs);
+      if (stopRequested) { setStatus('IDLE', '已停止'); return; }
+      const reportA = aggregateArchetypeReport({
+        runs: resA.allRuns, catalog, elapsedMs: performance.now() - t0, seedStart, strictMode, paramOverrides: paramsA, label: 'A'
+      });
+
+      if (!enableAb) {
+        const elapsedMs = performance.now() - t0;
+        renderReport(reportA);
+        setStatus('DONE', `完成 ${reportA.meta.totalRuns} 局（${(elapsedMs / 1000).toFixed(2)}s${resA.usedFallback ? '｜主執行緒備援' : ''}）`);
+        return;
+      }
+
+      const jobsB = makeJobs(paramsB);
+      const resB = await runBatchJobs(jobsB, requestedWorkers, strictMode, jobsA.length, totalJobs);
+      if (stopRequested) { setStatus('IDLE', '已停止'); return; }
+      const reportB = aggregateArchetypeReport({
+        runs: resB.allRuns, catalog, elapsedMs: performance.now() - t0, seedStart, strictMode, paramOverrides: paramsB, label: 'B'
+      });
+      const elapsedMs = performance.now() - t0;
+      const abReport = aggregateAbReport({ reportA, reportB, paramsA, paramsB, elapsedMs });
+      renderReport(abReport);
+      setStatus('DONE', `A/B 對照完成：各 ${reportA.meta.totalRuns} 局（${(elapsedMs / 1000).toFixed(2)}s）`);
+    }
+
+    async function runMode2(opts = null) {
+      const params = {
+        stageIndex: Number(opts?.stageIndex ?? $('m2Stage').value),
+        generations: Number(opts?.gens ?? $('m2Gens').value) || 10,
+        populationSize: Number(opts?.pop ?? $('m2Pop').value) || 14,
+        seedsPerEval: Number(opts?.seeds ?? $('m2Seeds').value) || 2,
+        seedStart: Number(opts?.seed ?? $('m2Seed').value) || 5000
+      };
+      const t0 = performance.now();
+      setStatus('RUNNING', '自主演化搜尋中...');
+      let payload = null;
+      try {
+        payload = await new Promise((resolve, reject) => {
+          const worker = new Worker('./playtest/worker.js', { type: 'module' });
+          activeWorkers.push(worker);
+          worker.onmessage = (ev) => {
+            const msg = ev.data || {};
+            if (msg.type === 'progress_abs') updateProgress(msg.done, msg.total, msg.label);
+            else if (msg.type === 'result') resolve(msg.payload);
+            else if (msg.type === 'error') reject(new Error(msg.message));
+          };
+          worker.onerror = (err) => reject(err.error || new Error(err.message || 'Worker failed'));
+          worker.postMessage({ type: 'explore', params });
+        });
+      } catch (err) {
+        terminateWorkers();
+        payload = runExploreEvolution({ catalog, ...params, onProgress: updateProgress });
+      } finally {
+        terminateWorkers();
+      }
+      const elapsedMs = performance.now() - t0;
+      renderReport(aggregateExploreReport(payload, catalog, elapsedMs));
+      setStatus('DONE', `演化完成（${(elapsedMs / 1000).toFixed(2)}s）`);
+    }
+
+    async function runMode3(opts = null) {
+      const params = {
+        stageIndex: Number(opts?.stageIndex ?? $('m3Stage').value),
+        seedsPerEval: Number(opts?.seeds ?? $('m3Seeds').value) || 2,
+        seedStart: Number(opts?.seed ?? $('m3Seed').value) || 8000,
+        runPairs: opts?.pairs !== undefined ? Boolean(opts.pairs) : $('m3Pairs').checked,
+        pairTopK: 10,
+        runModifiers: opts?.mods !== undefined ? Boolean(opts.mods) : $('m3Mods').checked
+      };
+      const t0 = performance.now();
+      setStatus('RUNNING', '矩陣與干擾掃描中...');
+      let payload = null;
+      try {
+        payload = await new Promise((resolve, reject) => {
+          const worker = new Worker('./playtest/worker.js', { type: 'module' });
+          activeWorkers.push(worker);
+          worker.onmessage = (ev) => {
+            const msg = ev.data || {};
+            if (msg.type === 'progress_abs') updateProgress(msg.done, msg.total, msg.label);
+            else if (msg.type === 'result') resolve(msg.payload);
+            else if (msg.type === 'error') reject(new Error(msg.message));
+          };
+          worker.onerror = (err) => reject(err.error || new Error(err.message || 'Worker failed'));
+          worker.postMessage({ type: 'matrix', params });
+        });
+      } catch (err) {
+        terminateWorkers();
+        payload = runMatrixScan({ catalog, ...params, onProgress: updateProgress });
+      } finally {
+        terminateWorkers();
+      }
+      const elapsedMs = performance.now() - t0;
+      renderReport(aggregateMatrixReport(payload, catalog, elapsedMs));
+      setStatus('DONE', `掃描完成（${(elapsedMs / 1000).toFixed(2)}s）`);
+    }
+
+    function buildOraclePanelsHtml(report) {
+      const det = report.determinism;
+      const diff = report.differential;
+      const fuzz = report.fuzzer;
+      const monoRows = (diff?.monotonicityChains || []).map((ch) => {
+        const cls = ch.status === 'OK' ? 'ok' : (ch.status === 'CRITICAL' ? 'crit' : 'warn');
+        const tiersText = ch.tiers.map((t) => `${escapeHtml(t.name)}(${t.id}): 分 ${t.avgScore} / 觸 ${t.avgTriggers} / 暗道 ${t.avgViaValve}`).join(' → ');
+        return `<tr>
+          <td><strong>${escapeHtml(ch.chain[0])}</strong></td>
+          <td><span class="pill ${cls}">${ch.status}</span></td>
+          <td style="white-space:normal">${tiersText}</td>
+        </tr>`;
+      }).join('');
+      const noopRows = (diff?.noopCards || []).map((c) => `
+        <tr><td><strong>${escapeHtml(c.name)}</strong> <span class="muted">${c.id}</span></td><td>${c.rarity}</td><td><span class="pill warn">NOOP_SUSPECT</span></td></tr>`).join('');
+      return `
+        <div class="card-panel">
+          <h2>Oracle #2～#4 稽核結果摘要</h2>
+          <div class="table-scroll"><table>
+            <thead><tr><th>探針項目</th><th>執行規模</th><th>狀態</th></tr></thead>
+            <tbody>
+              ${det ? `<tr><td>決定性 / Skip / 快照重播雙跑</td><td>${det.totalCases} 組（${det.checksRun} 次核對）</td><td><span class="pill ${det.passedCases === det.totalCases ? 'ok' : 'crit'}">${det.passedCases}/${det.totalCases} 通過</span></td></tr>` : ''}
+              ${diff ? `<tr><td>空槽死卡對照 &amp; 封印穿透掃描</td><td>${diff.cardsAudited} 張卡（封印掃描 ${diff.sealedCardsAudited} 張）</td><td><span class="pill ${diff.noopCards.length ? 'warn' : 'ok'}">疑似無效 ${diff.noopCards.length} 張</span></td></tr>` : ''}
+              ${fuzz ? `<tr><td>商店 / 背包 / 鍊成 / 零件 Fuzzer</td><td>${fuzz.fuzzRuns} 局 × 總 ${fuzz.totalSteps} 步（${fuzz.actionsExecuted} 次操作）</td><td><span class="pill ${fuzz.anomalies.length ? 'crit' : 'ok'}">異常 ${fuzz.anomalies.length} 筆</span></td></tr>` : ''}
+            </tbody>
+          </table></div>
+        </div>
+        ${monoRows ? `<div class="card-panel"><h2>精煉階級單調性檢查（自動讀取 refinementMap）</h2>
+          <div class="table-scroll"><table>
+            <thead><tr><th>精煉線</th><th>狀態</th><th>各階實測比較（均分 / 觸發 / 暗道進洞）</th></tr></thead>
+            <tbody>${monoRows}</tbody>
+          </table></div></div>` : ''}
+        ${noopRows ? `<div class="card-panel"><h2>疑似 No-Op 死卡觀察清單</h2>
+          <div class="table-scroll"><table>
+            <thead><tr><th>煉金卡</th><th>階級</th><th>標記</th></tr></thead>
+            <tbody>${noopRows}</tbody>
+          </table></div></div>` : ''}`;
+    }
+
+    async function runMode4(opts = null) {
+      const params = {
+        runDeterminism: opts?.det !== undefined ? Boolean(opts.det) : $('m4Det').checked,
+        runDifferential: opts?.diff !== undefined ? Boolean(opts.diff) : $('m4Diff').checked,
+        runFuzzer: opts?.fuzz !== undefined ? Boolean(opts.fuzz) : $('m4Fuzz').checked,
+        seedStart: Number(opts?.seed ?? $('m4Seed').value) || 9000
+      };
+      const t0 = performance.now();
+      setStatus('RUNNING', '通用未知 Bug 探針執行中...');
+      let payload = null;
+      try {
+        payload = await new Promise((resolve, reject) => {
+          const worker = new Worker('./playtest/worker.js', { type: 'module' });
+          activeWorkers.push(worker);
+          worker.onmessage = (ev) => {
+            const msg = ev.data || {};
+            if (msg.type === 'progress_abs') updateProgress(msg.done, msg.total, msg.label);
+            else if (msg.type === 'result') resolve(msg.payload);
+            else if (msg.type === 'error') reject(new Error(msg.message));
+          };
+          worker.onerror = (err) => reject(err.error || new Error(err.message || 'Worker failed'));
+          worker.postMessage({ type: 'oracles', params });
+        });
+      } catch (err) {
+        terminateWorkers();
+        payload = runFullOracleSuite({ catalog, ...params, onProgress: updateProgress });
+      } finally {
+        terminateWorkers();
+      }
+      const elapsedMs = performance.now() - t0;
+      renderReport(aggregateOracleReport(payload, catalog, elapsedMs));
+      setStatus('DONE', `探針稽核完成（${(elapsedMs / 1000).toFixed(2)}s）`);
+    }
+
+    async function executeActiveTab(opts = null) {
+      stopRequested = false;
+      setRunningUi(true);
+      try {
+        if (activeTab === 'archetypes') await runMode1(opts);
+        else if (activeTab === 'explore') await runMode2(opts);
+        else if (activeTab === 'oracles') await runMode4(opts);
+        else await runMode3(opts);
+      } catch (err) {
+        console.error(err);
+        setStatus('ERROR', `錯誤：${err.message || err}`);
+      } finally {
+        setRunningUi(false);
+      }
+    }
+
+    function switchTab(tab) {
+      activeTab = tab;
+      document.querySelectorAll('.tab-btn').forEach((b) => b.classList.toggle('active', b.dataset.tab === tab));
+      document.querySelectorAll('.tab-pane').forEach((p) => p.classList.toggle('active', p.id === `pane-${tab}`));
+    }
+
+    document.querySelectorAll('.tab-btn').forEach((btn) => {
+      btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+    });
+    $('m1EnableAb').addEventListener('change', () => {
+      $('m1GroupBRow').classList.toggle('hidden', !$('m1EnableAb').checked);
+    });
+    $('btnRun').addEventListener('click', () => executeActiveTab());
+    $('btnStop').addEventListener('click', () => {
+      stopRequested = true;
+      terminateWorkers();
+      setRunningUi(false);
+      setStatus('IDLE', '已手動停止');
+    });
+    $('btnCopyMd').addEventListener('click', async () => {
+      await navigator.clipboard.writeText($('aiSummaryMarkdown').textContent);
+      setStatus('DONE', '已複製 Markdown 摘要');
+    });
+    $('btnCopyJson').addEventListener('click', async () => {
+      await navigator.clipboard.writeText($('aiSummaryJson').textContent);
+      setStatus('DONE', '已複製精簡 JSON 摘要');
+    });
+    $('btnDownloadJson').addEventListener('click', () => {
+      if (!latestReport) return;
+      const blob = new Blob([JSON.stringify(latestReport, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `pachinchemy-playtest-${latestReport.meta.mode}-${Date.now()}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+    });
+
+    async function boot() {
+      const hw = Math.max(1, Math.min(4, navigator.hardwareConcurrency || 2));
+      $('m1Workers').value = String(hw);
+      populateStageSelect('m2Stage', 14);
+      populateStageSelect('m3Stage', 2);
+
+      catalog = await loadCardCatalog(new URL('../data/cards.json', import.meta.url));
+      const res = await fetch('./playtest/archetypes.json');
+      archetypesConfig = await res.json();
+
+      $('metaVersion').textContent = `版本：${TUNING.APP_VERSION}`;
+      $('metaPool').textContent = `已實裝卡池：${catalog.all.length} 張（卡槽 ${catalog.byKind.card.length} / 零件 ${catalog.byKind.part.length} / 藥水 ${catalog.byKind.potion.length}）`;
+
+      $('archCheckboxes').innerHTML = archetypesConfig.archetypes.map((a) => `
+        <label class="arch-chip" title="${escapeHtml(a.description || '')}">
+          <input type="checkbox" value="${a.id}" checked />
+          <span>${escapeHtml(a.name)}</span>
+        </label>`).join('');
+
+      window.createInteractivePlaytest = (seed = 2026) => createInteractiveSession(catalog, seed);
+
+      // URL Autorun support for zero-screenshot Browser Subagent checks
+      const qp = new URLSearchParams(window.location.search);
+      const mode = qp.get('mode');
+      if (mode === 'archetypes' || mode === 'explore' || mode === 'matrix' || mode === 'oracles') {
+        switchTab(mode);
+      }
+      if (qp.get('runs')) $('m1Runs').value = qp.get('runs');
+      if (qp.get('seed')) { $('m1Seed').value = qp.get('seed'); $('m4Seed').value = qp.get('seed'); }
+      if (qp.get('workers')) $('m1Workers').value = qp.get('workers');
+      if (qp.get('strict') === '1') $('m1Strict').value = '1';
+      if (qp.get('ab') === '1') {
+        $('m1EnableAb').checked = true;
+        $('m1GroupBRow').classList.remove('hidden');
+      }
+      if (qp.get('aResetP3') !== null) $('m1AResetP3').value = qp.get('aResetP3');
+      if (qp.get('aP1Timeout') !== null) $('m1AP1Timeout').value = qp.get('aP1Timeout');
+      if (qp.get('aComboBase') !== null) $('m1AComboBase').value = qp.get('aComboBase');
+      if (qp.get('aWaveBase') !== null) $('m1AWaveBase').value = qp.get('aWaveBase');
+      if (qp.get('bResetP3') !== null) $('m1BResetP3').value = qp.get('bResetP3');
+      if (qp.get('bP1Timeout') !== null) $('m1BP1Timeout').value = qp.get('bP1Timeout');
+      if (qp.get('bComboBase') !== null) $('m1BComboBase').value = qp.get('bComboBase');
+      if (qp.get('bWaveBase') !== null) $('m1BWaveBase').value = qp.get('bWaveBase');
+
+      if (qp.get('autorun') === '1') {
+        const archParam = qp.get('archetypes');
+        const archIds = (archParam && archParam !== 'all')
+          ? archParam.split(',').map((s) => s.trim()).filter(Boolean)
+          : null;
+        await executeActiveTab(archIds ? { archetypeIds: archIds } : null);
+      }
+    }
+
+    boot().catch((err) => {
+      console.error(err);
+      setStatus('ERROR', `初始化失敗：${err.message || err}`);
+    });
+  </script>
+</body>
+</html>

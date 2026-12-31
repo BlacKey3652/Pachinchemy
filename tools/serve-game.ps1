@@ -1,6 +1,7 @@
 ﻿param(
   [int]$Port = 8766,
-  [switch]$NoBrowser
+  [switch]$NoBrowser,
+  [string]$OpenPath = ''
 )
 
 $ErrorActionPreference = 'Stop'
@@ -38,7 +39,8 @@ Write-Host "  按 Ctrl+C 關閉伺服器" -ForegroundColor Gray
 Write-Host "==========================================" -ForegroundColor Cyan
 
 if (-not $NoBrowser) {
-  Start-Process $prefix
+  $openUrl = if ([string]::IsNullOrWhiteSpace($OpenPath)) { $prefix } else { $prefix + $OpenPath.TrimStart('/') }
+  Start-Process $openUrl
 }
 
 function Send-Bytes($ctx, [int]$status, [string]$contentType, [byte[]]$bytes) {

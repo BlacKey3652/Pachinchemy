@@ -41,6 +41,15 @@
   - **逆時發條保留臨時改造與大化合槽青藍字（`FB-129` / `FB-130`）**：移除結算當下與發條重試時清空 `stageSteamJets` 之邏輯，改僅於過關／跳關／開新局清除；《大化合槽》額外加分延遲 `0.34s` 彈出、字級放大且鎖定專屬青藍色（`#5ceeff`），不被高級狂熱黃色覆蓋。
   - **測試輔助**：`☰` 選單新增 **`🎯 同槽 5 珠測試`** 一鍵投放 5 顆同槽安全爐心彈，方便手機實機測試《高純度鍊成》與《完美鍊成》。
   - **回歸測試**：更新 Tests 19/23/26/31/32/33/39/40 並新增 Tests 43–45，`tests/sim.test.html` **45 / 45 PASS**，0 console error。
+- **追加修正與閥門重構／規則統一（`v0.1.6.3`，`FB-006`、`FB-132` ～ `FB-136`）**：
+  - **蒸氣閥門物理與 SVG 全面重構（`FB-006`）**：正常關閉改為圓形碰撞體 `(260, 359), r=12.5`（無縫銜接 `right-guide`），鏽死（`rusty_valve`）改為 `45°` 右下導流三角 `(249, 347) → (271, 368) → (248, 367), r=2.5`；水平入口 `mouth` 平移對齊上緣 `(249..274, y=353)`；暗道軌道常駐繪製（關閉暗銅半透／開閥亮金光暈與流光）；檯面繪製正視 6 瓣紅手輪＋黃銅閥口（撞開快轉下擺 `+18px`；鏽死轉暗鐵交叉鎖死）；`src/ui/icons.js` 將《閥門工匠》1～3 階卡面 Icon 升級為紅手輪黃銅閘閥 Inline SVG（`SVG_VALVE_ART`）。
+  - **永久閥門鎖死修復（`FB-132`）**：`world.js` 針對 `permanentOpen = true` 之 3 階《閥門工匠》不再寫入或檢查 `v.claimed`，保留 `!v.occupied` 確保同時僅 1 顆球在暗道運行。
+  - **《重鉛彈》重量感強化（`FB-133`）**：半徑放大至 `6.4`（`board.js` 空間網格補 `+2px` 緩衝，P0 待機球同步放大）；`collide.js` 新增單球反彈乘數 `bounceMult = 0.72`；撞釘音效音高降為 `0.78×`。
+  - **Combo 方案 A（`FB-134`）**：`COMBO_TIMEOUT` 改 `null`（P1 投料階段不限時累加）、`RESET_COMBO_EACH_WAVE` 改 `true`（P3 狂熱每波重置 Combo）；`stage.js` 支援 `paramOverrides.comboTimeout = null / Infinity`。
+  - **統一單球產金彈數與分裂繼承（`FB-135`）**：`world.js`／`stage.js` 為所有發射與儲槽吐出之彈珠初始化 `furnaceGoldBase`／`furnaceGoldAdd`，分裂統一 `childBase = Math.ceil((base + add) / 2)`、`childAdd = 0`；進爐時 `gold_devourer` 外層強制 `0`，其餘保底 `1`；移除《冰彈》硬編 `[3, 2, 1]` 陣列。
+  - **熔爐吐金上限調升（`FB-136`）**：`MAX_FURNACE_SPAWNS` 由 `120` 調高至 **`500`**（場上維持 `MAX_ACTIVE_BALLS = 60`）。
+  - **無頭自動試玩實驗室與 5 項專案對齊**：納入 `tools/playtest-lab.html`、`tools/playtest/*`、`.agents/skills/playtest/SKILL.md` 與 `?autotest=1` 測試掛鉤；同步對齊 `playtest-lab.html` A/B 預設值、`stage.js` 儲槽吐金初始化、`core_rules.md`（§3.2 `500`／§8.1 分裂繼承）、`README.md`（`v0.1.6`／43 張卡）與 `docs/motion_and_feedback.md` 三層級表。
+  - **回歸測試與 Oracle 驗證**：更新 Tests 7/12/19/22/31 並新增 Tests 46–48，`tests/sim.test.html` **48 / 48 PASS**；`playtest-lab.html?mode=oracles&autorun=1` 全數通過（決定性 `8/8`、`cardsAudited: 30`、`noopCount: 0`、`criticalCount: 0`、0 條 `permanentOpen && claimed` 矛盾）；Console 零錯誤。
 
 ---
 

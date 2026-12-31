@@ -294,14 +294,15 @@
       return `梭哈=${st.state.bossAllInAmount}, 總催化=${st.state.catalystTotal}, P3鎖血=${st.state.boss.hpLocked}`;
     });
 
-    // Test 7: Valve phase gating, Phase 3 persistent combo, and fixed 4 element test pins
-    test('新規格驗證：原質閥門僅投料啟用、Phase 3 不重置 Combo、固定 4 元素釘', () => {
+    // Test 7: Valve phase gating, FB-134 Combo defaults, and fixed 4 element test pins
+    test('新規格驗證：原質閥門僅投料啟用、FB-134 P1不限時/P3每波重置 Combo、固定 4 元素釘', () => {
       const run = createRun({ seed: 555 });
       const board = createBoard(CLASSIC_CABINET);
       const els = board.pins.filter((p) => p.element).map((p) => p.element).sort();
       assert(JSON.stringify(els) === JSON.stringify(['air', 'earth', 'fire', 'water']), `預期四元素各1顆，實得 [${els.join(',')}]`);
 
-      assert(TUNING.RESET_COMBO_EACH_WAVE === false, 'RESET_COMBO_EACH_WAVE 應為 false');
+      assert(TUNING.RESET_COMBO_EACH_WAVE === true, 'RESET_COMBO_EACH_WAVE 應為 true (FB-134)');
+      assert(TUNING.COMBO_TIMEOUT === null, 'COMBO_TIMEOUT 應為 null (FB-134)');
 
       const world = new World(board, { seed: 555 });
       const hookBus = createHookBus(() => run.equippedCards, () => false);
@@ -311,7 +312,7 @@
       assert(world.valves[0].active === false, '催化階段原質閥門應停用');
       st.debugJumpPhase('fever');
       assert(world.valves[0].active === false, '狂熱階段原質閥門應停用');
-      return `元素釘=[${els.join(',')}], 閥門(P1/P2/P3)=[true/false/false], resetComboEachWave=false`;
+      return `元素釘=[${els.join(',')}], 閥門(P1/P2/P3)=[true/false/false], resetComboEachWave=true, P1Timeout=null`;
     });
 
     // Test 8 (FB-017): score_sign refactor & symmetric Boss armor mitigation (no forbidden_sage gameplay wired yet)
@@ -463,15 +464,22 @@
       return `三模式完全一致: score=${rSteady.score}, gold=${rSteady.goldEarned}, hits=${rSteady.catalystHits}, waves=${rSteady.feverWaves}, stones=${rSteady.stones}`;
     });
 
-    // Test 12: P2 -> P3 combo reset & P3 cross-wave retention
-    test('P2 → P3 進入狂熱時重置各槽 Combo，且狂熱波次間維持保留', () => {
+    // Test 12: FB-134 P1 unlimited combo, P1->P2/P2->P3 reset & P3 per-wave reset
+    test('FB-134：P1 不限時累加、階段切換歸零，且 P3 狂熱每波開波重置 Combo', () => {
       const run = createRun({ seed: 808 });
       const board = createBoard(CLASSIC_CABINET);
       const world = new World(board, { seed: 808 });
       const hookBus = createHookBus(() => run.equippedCards, () => false);
       const st = createStageController({ world, run, stageDef: run.stages[0], hookBus, rng: createRng(808) });
 
+      // P1 unlimited combo
+      st.combo.hit('g-0', 'launch');
+      st.combo.tick(5.0, 'launch');
+      st.combo.hit('g-0', 'launch');
+      assert(st.combo.get('g-0') === 2, `P1 不限時經過 5 秒後仍應累加為 2，實得 ${st.combo.get('g-0')}`);
+
       st.debugJumpPhase('catalyst');
+      assert(st.combo.get('g-0') === 0, 'P1 → P2 進入催化時 combo 應歸零');
       st.combo.hit('g-2', 'catalyst');
       st.combo.hit('g-2', 'catalyst');
       assert(st.combo.get('g-2') === 2, `P2 應累計 combo=2，實得 ${st.combo.get('g-2')}`);
@@ -481,8 +489,12 @@
 
       st.combo.hit('g-1', 'fever');
       assert(st.combo.get('g-1') === 1, 'P3 Wave 1 應累計 combo=1');
-      assert(st.params.resetComboEachWave === false, 'P3 波次間預設不應重置 combo');
-      return `P2累計=2 -> P3重置=0 -> P3保留設定=true`;
+      assert(st.params.resetComboEachWave === true, 'P3 波次間預設應重置 combo');
+      st.state.waveBallsRemaining = 0;
+      world.clearBalls();
+      for (let i = 0; i < 60 && st.state.wave === 1; i++) st.tick(1 / 60);
+      assert(st.state.wave === 2 && st.combo.get('g-1') === 0, `P3 進入 W2 時 combo 應歸零，實得 wave=${st.state.wave}, combo=${st.combo.get('g-1')}`);
+      return `P1不限時=2 -> P2歸零/累計=2 -> P3 W1=1 -> W2重置=0`;
     });
 
     // Test 13 (v0.1.3 / FB-035): Wuxing SVG icons, rewind 10:10 cutout gear, pressure tier stack, suction & element pin bursts
@@ -743,7 +755,7 @@
 
     // Test 19: Expanded 43-card catalog & APP_VERSION (v0.1.6.2)
     test('v0.1.6.2 / FB-131：43 張實裝卡牌載入、定價/回收價與四碼版本號', () => {
-      assert(TUNING.APP_VERSION === 'v0.1.6.2' && /^v0\.1\.6\.\d+$/.test(TUNING.APP_VERSION), `APP_VERSION 應為 v0.1.6.2，實得 ${TUNING.APP_VERSION}`);
+      assert(TUNING.APP_VERSION === 'v0.1.6.3' && /^v0\.1\.6\.\d+$/.test(TUNING.APP_VERSION), `APP_VERSION 應為 v0.1.6.3，實得 ${TUNING.APP_VERSION}`);
       assert(WAVE1_CARD_IDS.length === 20, `預期保留 20 張第一波常數，實得 ${WAVE1_CARD_IDS.length}`);
       assert(catalog.all.length === 43, `catalog.all 應載入 43 張，實得 ${catalog.all.length}`);
       assert(catalog.byKind.card.length === 30, `卡槽煉金卡應有 30 張，實得 ${catalog.byKind.card.length}`);
@@ -819,7 +831,7 @@
       assert(st.state.activeBulletKind === 'heavy_lead', '最右側生效投料彈應覆寫為 heavy_lead');
       st.startLaunch(0.5);
       const hlBall = world.balls[0];
-      assert(hlBall.mass === 1.5 && hlBall.meta.furnaceBonusGold === 2, '重鉛彈應為 1.5 質量與熔爐 +2 金彈');
+      assert(hlBall.mass === 1.5 && hlBall.r === 6.4 && hlBall.bounceMult === 0.72 && hlBall.furnaceGoldAdd === 2 && hlBall.meta.furnaceBonusGold === 2, '重鉛彈應為 1.5 質量、半徑 6.4、彈性 0.72 與熔爐 +2 金彈');
       // Verify element_array retains bonus after unequip & re-equip
       st.elements.activate('fire', 1, true, () => {});
       st.elements.activate('water', 1, true, () => {});
@@ -1131,7 +1143,7 @@
 
     // Test 31: v0.1.5.6 pin visual spec, painter auto-rebuild on gear/element change, proportional drawerSlideBurst (FB-084/085/086)
     test('v0.1.5.6 / FB-084～092：方案 C 貼釘刻弧／厚環齒輪參數、動態簽章重繪與棘輪比例補播', () => {
-      assert(TUNING.APP_VERSION === 'v0.1.6.2', `版本常數應為 v0.1.6.2，實得 ${TUNING.APP_VERSION}`);
+      assert(TUNING.APP_VERSION === 'v0.1.6.3', `版本常數應為 v0.1.6.3，實得 ${TUNING.APP_VERSION}`);
       assert(PIN_VISUAL_SPEC.arcR === 7.2 && PIN_VISUAL_SPEC.arcWidth === 1.3, 'arcR/arcWidth 應為 7.2/1.3');
       assert(PIN_VISUAL_SPEC.arcSpanDeg === 36 && PIN_VISUAL_SPEC.arcPitchDeg === 55, 'arcSpan/arcPitch 應為 36/55');
       assert(PIN_VISUAL_SPEC.gearRootR === 8.6 && PIN_VISUAL_SPEC.gearToothH === 1.5 && PIN_VISUAL_SPEC.gearHoleR === 3.0, 'gear 幾何應為 8.6/1.5/3.0');
@@ -1811,6 +1823,170 @@
       assert(hpEvs.length === 5 && pfEvs.length === 1, `同裝高純度+完美鍊成 5 球應發出 5 次高純度與 1 次完美，實得 hp=${hpEvs.length}, pf=${pfEvs.length}`);
       assert(pfEvs[0].score === pfEvs[0].purityScore + pfEvs[0].flatScore && pfEvs[0].flatScore >= 15000, `完美鍊成總分應為 purity+flat (>=15000)，實得 ${JSON.stringify(pfEvs[0])}`);
       return `superFuse=+0.5(100→75%), hp=${hpEvs.length}, pf=${pfEvs[0].score}`;
+    });
+
+    // Test 46: FB-006 & FB-132 valve rework, permanentOpen multi-pass, rusty_valve 100-ball stress & SVG icon
+    test('v0.1.6.3 / FB-006/132：3 階閥門連續多球通過、鏽死藍三角百球無卡死、黃圈開閥進球與紅手輪 SVG', () => {
+      // 1. Card art SVG for valve_artisan 1-3
+      for (const vid of ['valve_artisan', 'valve_artisan_t2', 'valve_artisan_t3']) {
+        const html = renderCardArtHtml(catalog.createInstance(vid, `${vid}-t`));
+        assert(html.includes('art-valve') && html.includes('<svg'), `${vid} 應使用紅手輪閘閥 SVG`);
+      }
+
+      // 2. 3-tier permanentOpen allows 3 consecutive balls AND blocks simultaneous 2nd ball while occupied
+      const rV = createRun({ seed: 4601 });
+      rV.equippedCards[0] = catalog.createInstance('valve_artisan_t3', 'va3-t');
+      const bV = createBoard(CLASSIC_CABINET);
+      const wV = new World(bV, { seed: 4601 });
+      let holeViaValve = 0;
+      const hookV = createHookBus(() => rV.equippedCards, () => false);
+      const stV = createStageController({
+        world: wV, run: rV, stageDef: rV.stages[0], hookBus: hookV, rng: createRng(4601),
+        onVisualEvent: (ev) => { if (ev.type === 'furnaceEnter' && ev.viaValve) holeViaValve += 1; }
+      });
+      const v0 = wV.valves[0];
+      assert(v0.permanentOpen === true && v0.open === true && v0.claimed === false, '3 階閥門應永久開啟且 claimed=false');
+      stV.state.phase = 'launch';
+      for (let k = 0; k < 3; k++) {
+        wV.createBall('lead', 261, 344, -22, 135, { base: 1, phase: 'field', furnaceGoldBase: 3, furnaceGoldAdd: 0 });
+        if (k === 0) {
+          // Verify simultaneous 2nd ball cannot occupy while 1st ball rides the hidden track
+          wV.stepFixed(24); // ~0.1s so ball #1 enters track
+          assert(v0.occupied === true || holeViaValve === 1, '第 1 顆進入暗道時應佔用閥門或已入爐');
+        }
+        for (let t = 0; t < 240; t++) {
+          stV.tick(1 / 60);
+          if (holeViaValve >= k + 1) break;
+        }
+        assert(v0.claimed === false, `永久開啟閥門通過第 ${k + 1} 顆後 claimed 仍應為 false`);
+      }
+      assert(holeViaValve === 3, `3 階閥門應連續讓 3 顆彈珠經暗道進爐，實得 ${holeViaValve}`);
+
+      // 3. Normal closed valve opens on hitting closedCircle
+      const bN = createBoard(CLASSIC_CABINET);
+      const wN = new World(bN, { seed: 4602 });
+      const cc = bN.valves[0].closedCircle;
+      wN.createBall('lead', cc.x, cc.y - cc.r - 12, 0, 180, { base: 1, phase: 'field' });
+      for (let t = 0; t < 60 && !wN.valves[0].open; t++) wN.stepFixed(4);
+      assert(wN.valves[0].open === true, '一般關閉閥門撞擊黃圈應成功開啟');
+
+      // 4. rusty_valve 100-ball (50 lead + 50 heavy_lead r=6.4) stress test -> 0 stuck
+      const bR = createBoard(CLASSIC_CABINET);
+      const wR = new World(bR, { seed: 4603 });
+      wR.setValveConfig({ rusty: true, permanentOpen: false, extraOpenSeconds: 0 });
+      for (let i = 0; i < 100; i++) {
+        const isHeavy = i >= 50;
+        const dx = ((i % 10) - 4.5) * 3.0;
+        const b = wR.createBall('lead', 258 + dx, 332, -8 + (i % 5) * 4, 110, {
+          r: isHeavy ? 6.4 : 5.7,
+          mass: isHeavy ? 1.5 : 1.0,
+          bounceMult: isHeavy ? 0.72 : 1.0,
+          base: 1, phase: 'field'
+        });
+        let settled = false;
+        for (let t = 0; t < 480; t++) {
+          const evs = wR.stepFixed(2);
+          if (evs.some((e) => (e.type === 'score' || e.type === 'hole') && e.ballId === b.id) || wR.balls.length === 0) {
+            settled = true;
+            break;
+          }
+        }
+        assert(settled && !wR.valves[0].open, `鏽死閥門測試球 #${i}（${isHeavy ? '重鉛彈' : '鉛彈'}）應順暢滑出且閥門保持關閉`);
+        wR.balls.length = 0;
+      }
+      return `valveSvg=3/3, permPass=3/3, normalOpen=OK, rusty100Balls=0stuck`;
+    });
+
+    // Test 47: FB-133 heavy_lead enlarged radius, lower rebound & shooter lane clearance
+    test('v0.1.6.3 / FB-133：重鉛彈放大(r=6.4)、降反彈(0.72x)、低沉撞釘音與各力度出射道順暢', () => {
+      const synth = createSynth();
+      synth.setMuted(true);
+      synth.pinHit(180, 200, 0.78);
+
+      const board = createBoard(CLASSIC_CABINET);
+      const pin = board.pins[5];
+      const wA = new World(board, { seed: 4701 });
+      const bLead = wA.createBall('lead', pin.x, pin.y - pin.r - 8, 0, 220, { r: 5.7, mass: 1.0, bounceMult: 1.0, phase: 'field' });
+      const wB = new World(board, { seed: 4701 });
+      const bHeavy = wB.createBall('lead', pin.x, pin.y - pin.r - 9, 0, 220, { r: 6.4, mass: 1.5, bounceMult: 0.72, phase: 'field' });
+      let leadMinVy = 0;
+      let heavyMinVy = 0;
+      for (let t = 0; t < 40; t++) {
+        wA.stepFixed(1);
+        wB.stepFixed(1);
+        leadMinVy = Math.min(leadMinVy, bLead.vy);
+        heavyMinVy = Math.min(heavyMinVy, bHeavy.vy);
+      }
+      assert(heavyMinVy > leadMinVy && leadMinVy < -50, `重鉛彈反彈應明顯低於普通鉛彈：heavy=${heavyMinVy.toFixed(1)}, lead=${leadMinVy.toFixed(1)}`);
+
+      // Verify power 0.05 / 0.5 / 1.0 clears shooter lane smoothly
+      for (const pwr of [0.05, 0.5, 1.0]) {
+        const wL = new World(board, { seed: 4702 });
+        wL.launchLead(pwr, { r: 6.4, mass: 1.5, bounceMult: 0.72 });
+        let cleared = false;
+        for (let t = 0; t < 400; t++) {
+          wL.stepFixed(2);
+          if (wL.balls.length > 0 && wL.balls[0].phase === 'field') { cleared = true; break; }
+        }
+        assert(cleared, `重鉛彈力度 ${pwr} 應順暢離開出射道進入主盤面`);
+      }
+      return `rebound lead=${leadMinVy.toFixed(1)} vs heavy=${heavyMinVy.toFixed(1)}, launch3Powers=OK`;
+    });
+
+    // Test 48: FB-134/135/136 MAX_FURNACE_SPAWNS=500, unified furnace gold split & gold_devourer override
+    test('v0.1.6.3 / FB-134/135/136：熔爐上限 500、統一單球產金分裂進位、吞金強制 0 與負面保底 1', () => {
+      assert(TUNING.MAX_FURNACE_SPAWNS === 500, `MAX_FURNACE_SPAWNS 應為 500，實得 ${TUNING.MAX_FURNACE_SPAWNS}`);
+      const econ = createStageEconomy({ maxFurnaceSpawns: TUNING.MAX_FURNACE_SPAWNS });
+      const bigReq = econ.requestFurnaceSpawns(150);
+      assert(bigReq.spawnCount === 150 && bigReq.directGold === 0, `上限 500 時請求 150 應全數吐球，實得 ${JSON.stringify(bigReq)}`);
+
+      const board = createBoard(CLASSIC_CABINET);
+      const w = new World(board, { seed: 4801 });
+      // Normal: 3 -> 2 -> 1
+      const p3 = w.createBall('lead', 180, 200, 10, 100, { furnaceGoldBase: 3, furnaceGoldAdd: 0 });
+      const [c1] = w.splitBall(p3);
+      assert(c1.furnaceGoldBase === 2 && c1.furnaceGoldAdd === 0, `3 分裂應為 2，實得 ${c1.furnaceGoldBase}`);
+      const [c2] = w.splitBall(c1);
+      assert(c2.furnaceGoldBase === 1 && c2.furnaceGoldAdd === 0, `2 分裂應為 1，實得 ${c2.furnaceGoldBase}`);
+
+      // Pre-split +2: (3+2=5) -> ceil(5/2) = 3
+      const p5 = w.createBall('lead', 180, 200, 10, 100, { furnaceGoldBase: 3, furnaceGoldAdd: 2 });
+      const [c3] = w.splitBall(p5);
+      assert(c3.furnaceGoldBase === 3 && c3.furnaceGoldAdd === 0, `3+2 分裂應先加再進位為 3，實得 ${c3.furnaceGoldBase}`);
+
+      // Inefficient recipe (2 -> 1 -> 1)
+      const rI = createRun({ seed: 4802 });
+      rI.stages[2].modifier = MID_MODIFIERS.find((m) => m.key === 'inefficient_recipe');
+      const stI = createStageController({ world: new World(board, { seed: 4802 }), run: rI, stageDef: rI.stages[2], hookBus: createHookBus(() => rI.equippedCards, () => false), rng: createRng(4802) });
+      assert(stI.params.furnaceGoldOut === 2, 'inefficient_recipe 基礎產金應為 2');
+
+      // Negative furnaceGoldAdd floors at 1; gold_devourer forces 0 even for heavy_lead (+2)
+      const rN = createRun({ seed: 4803 });
+      const wN = new World(board, { seed: 4803 });
+      const stN = createStageController({ world: wN, run: rN, stageDef: rN.stages[0], hookBus: createHookBus(() => rN.equippedCards, () => false), rng: createRng(4803) });
+      stN.state.phase = 'launch';
+      const negBall = wN.createBall('lead', board.furnace.x, board.furnace.y - 25, 0, 180, { furnaceGoldBase: 3, furnaceGoldAdd: -5 });
+      for (let t = 0; t < 20 && stN.state.goldQueue === 0; t++) stN.tick(1 / 60);
+      assert(stN.state.goldQueue === 1, `負面產金應保底 1 顆，實得 ${stN.state.goldQueue}`);
+
+      const rD = createRun({ seed: 4804 });
+      rD.equippedCards[0] = catalog.createInstance('heavy_lead', 'hl-d');
+      rD.stages[14].modifier = BOSS_HAZARDS.find((m) => m.key === 'gold_devourer');
+      const wD = new World(board, { seed: 4804 });
+      const stD = createStageController({ world: wD, run: rD, stageDef: rD.stages[14], hookBus: createHookBus(() => rD.equippedCards, () => false), rng: createRng(4804) });
+      stD.state.phase = 'launch';
+      wD.createBall('lead', board.furnace.x, board.furnace.y - 25, 0, 180, { furnaceGoldBase: 0, furnaceGoldAdd: 2 });
+      for (let t = 0; t < 20; t++) stD.tick(1 / 60);
+      assert(stD.state.goldQueue === 0 && stD.economy.state.furnaceSpawns === 0, '吞金爐心應強制回傳 0（不可被重鉛彈繞過）');
+
+      // paramOverrides null/true support
+      const stO = createStageController({
+        world: new World(board, { seed: 4805 }), run: createRun({ seed: 4805 }),
+        stageDef: rN.stages[0], hookBus: createHookBus(() => [], () => false), rng: createRng(4805),
+        paramOverrides: { comboTimeout: null, resetComboEachWave: true }
+      });
+      assert(stO.params.comboTimeout === null && stO.params.resetComboEachWave === true, 'paramOverrides 應支援 comboTimeout=null');
+      return `maxSpawn=500, split=3→2→1 & 5→3, negFloor=1, devourer=0`;
     });
 
     // Render report

@@ -880,16 +880,11 @@
         "onBallSplit",
         "onFurnaceEnter"
       ],
-      "description": "更換投料彈為冰彈：撞擊時有 25% 機率碎裂成兩塊碎冰球，碎冰球撞擊又有 10% 機率再分裂成小碎冰球（不再分裂）。分裂後彈珠基礎分數除 2、重量除 2；進轉化熔爐時碎冰球產 2 顆金彈，小碎冰球產 1 顆金彈。",
+      "description": "更換投料彈為冰彈：撞擊時有 25% 機率碎裂成兩塊碎冰球，碎冰球撞擊又有 10% 機率再分裂成小碎冰球（不再分裂）。分裂後彈珠基礎分數除 2、重量除 2；進轉化熔爐產金彈數改依「分裂前總產金彈數 ÷ 2（向上取整）」繼承（一般 3→2→1，低效配方 2→1→1；分裂前若有單顆加值則先加再分裂）。",
       "refineNote": "待補充",
       "params": {
         "splitChance1": 0.25,
-        "splitChance2": 0.1,
-        "furnaceGold": [
-          3,
-          2,
-          1
-        ]
+        "splitChance2": 0.1
       },
       "cabinetWeights": {
         "prima_materia": 1,
@@ -900,7 +895,7 @@
         "ouroboros": 1
       },
       "status": "implemented",
-      "notes": "子球完整繼承一般碰撞次數，分裂階層各自獨立，具極短互碰免疫與微張角。",
+      "notes": "子球完整繼承一般碰撞次數，分裂階層各自獨立，具極短互碰免疫與微張角。FB-135 統一改用單球 furnaceGoldBase/furnaceGoldAdd 先加再除 2 向上取整（吞金爐心強制 0，其餘保底 1）。",
       "cardText": "投料彈替換為冰彈：撞擊時有機會碎裂，碎裂後基礎分、重量、熔爐產金彈減半。",
       "prevCardId": null,
       "nextCardId": null,
@@ -1067,6 +1062,8 @@
       "refineNote": "待補充",
       "params": {
         "mass": 1.5,
+        "radius": 6.4,
+        "bounceMult": 0.72,
         "valveExtraSeconds": 1.5,
         "furnaceBonusGold": 2
       },
@@ -1079,7 +1076,7 @@
         "ouroboros": 1
       },
       "status": "implemented",
-      "notes": "",
+      "notes": "FB-133 強化重量感：半徑 6.4（1.12x）、彈性乘數 0.72x、低沉撞釘音效。",
       "cardText": "投料彈替換為重鉛彈：重量 ×1.5，熔爐金彈數 +2。",
       "prevCardId": null,
       "nextCardId": null,

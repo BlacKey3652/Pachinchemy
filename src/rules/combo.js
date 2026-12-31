@@ -5,7 +5,8 @@
  * - Phase 2: no expiration timer.
  * - Phase 3 (fever): no expiration timer; resets at wave start when resetComboEachWave is true.
  */
-export function createComboTracker(timeoutSeconds = 1.0) {
+export function createComboTracker(timeoutSeconds = null) {
+  const isUnlimited = timeoutSeconds === null || timeoutSeconds === undefined || !Number.isFinite(timeoutSeconds);
   const entries = new Map(); // comboKey -> { combo, timer }
 
   function resetAll() {
@@ -13,7 +14,7 @@ export function createComboTracker(timeoutSeconds = 1.0) {
   }
 
   function tick(dt, phase) {
-    if (phase !== 'launch') return;
+    if (phase !== 'launch' || isUnlimited) return;
     for (const entry of entries.values()) {
       if (entry.timer > 0) {
         entry.timer = Math.max(0, entry.timer - dt);
@@ -30,7 +31,7 @@ export function createComboTracker(timeoutSeconds = 1.0) {
       entry = { combo: 0, timer: 0 };
       entries.set(comboKey, entry);
     }
-    if (phase === 'launch') {
+    if (phase === 'launch' && !isUnlimited) {
       if (entry.timer > 0 && entry.combo > 0) {
         entry.combo += 1;
       } else {
