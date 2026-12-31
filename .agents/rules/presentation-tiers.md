@@ -13,13 +13,15 @@ description: Pachinchemy 演出動態三層級規範（大動態 major / 小橫�
   - 進入鍊成狂熱（`P3`）
   - 高級鍊成狂熱覺醒（`high_fever`）
   - Boss 破甲／鎖血解除（`boss_break`）
-  - 卡牌與復活觸發：**波次結束復活揭曉**（統一於整波落定後播 1 次：`保險絲復活`、`死亡鍊成・復活`、未來機率復活卡等；保險絲於波次中途即時耗損改歸第三層級 `toast`）、**分流鍊成陣**全盤分流（`splitArrayTrigger`）、**黃金鍊成陣**（`goldenArrayTrigger`）、**大化合槽**生成（`compoundChamberTrigger`）、**死亡鍊成**獲得復活庫存（`deathAlchemyTrigger`）
+  - 卡牌與復活觸發：**波次結束復活揭曉**（統一於整波落定後播 1 次：`保險絲復活`、`死亡鍊成・復活`、未來機率復活卡等；保險絲於波次中途即時耗損改歸第三層級 `toast`）、**分流鍊成陣**全盤分流（`splitArrayTrigger`）、**黃金鍊成陣**（`goldenArrayTrigger`）、**大化合槽**生成（`compoundChamberTrigger`）、**死亡鍊成**獲得復活庫存（`deathAlchemyTrigger`）、**完美鍊成**（`perfectAlchemyBonus`）
 
 ## 2. 第二層級：小橫幅（`tier: 'small'`）
 - **行為**：精簡條狀橫幅，**僅顯示單行大字標題（無下方小字）**、**不暫停背景物理模擬**，採佇列依序播放，不中斷物理推演節奏（若遇 `major` 進隊立即讓位）；預設時長 `1200ms`，並同樣支援**按住檯面 `3×` 加速**。
 - **現有歸類**：
   - 元素共鳴觸發（`resonance`）
   - 命中爆爐口（`burst`）
+  - 幸運之石發動（`luckyStoneTrigger`）
+  - 高純度鍊成（`highPurityBonus`）
 
 ## 3. 第三層級：微型文字提示（`toast` / 狀態快閃）
 - **行為**：輕量單行文字膠囊或局部狀態快閃，**不暫停背景物理模擬、不進橫幅佇列阻斷其他演出**；`.toast` 統一錨定於檯面下方略高於化合槽隔板處（邏輯 `y ≈ 434`），預設 `~1.8s` 自動淡出且新訊息可直接覆蓋舊訊息。

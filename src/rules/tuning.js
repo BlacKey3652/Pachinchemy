@@ -3,7 +3,7 @@
  */
 export const TUNING = Object.freeze({
   // App version (4-digit: vX.Y.Z.N where .N increments per GitHub upload)
-  APP_VERSION: 'v0.1.6.1',
+  APP_VERSION: 'v0.1.6.2',
 
   // Run starting resources
   INITIAL_GOLD: 20,
@@ -36,15 +36,22 @@ export const TUNING = Object.freeze({
   GEAR_OMEGA: 8,
   GEAR_RADIUS_DELTA: 0.9,
 
-  // Steam jet part parameters (v0.1.6.0)
-  STEAM_JET_MAX_BOUNCES: 3,
-  STEAM_JET_SPEED: 740,
+  // Steam jet part parameters (v0.1.6.2 / FB-128)
+  STEAM_JET_MAX_BOUNCES: 5,
+  STEAM_JET_SPEEDS: Object.freeze([370, 460, 560, 670, 780]),
+  STEAM_JET_MAX_INSTALLS: 6,
+  STEAM_JET_SPEED: 370,
 
-  // Compound chamber card parameters (Wave-1 confirmed)
-  COMPOUND_CHAMBER_BASE_SCORE: 300,
+  // Compound chamber card parameters (Wave-1 confirmed, v0.1.6.2 lowered to 150)
+  COMPOUND_CHAMBER_BASE_SCORE: 150,
   COMPOUND_CHAMBER_START_BALL: 3,
   COMPOUND_CHAMBER_CHANCE: 0.4,
   COMPOUND_CHAMBER_HALF_WIDTH: 3,
+
+  // High purity / perfect alchemy card parameters (v0.1.6.2 / FB-131)
+  HIGH_PURITY_START_BALL: 3,
+  PERFECT_ALCHEMY_BALL_INDEX: 5,
+  PERFECT_ALCHEMY_FLAT_BONUS: 10000,
 
   // Per-stage loading
   LEAD_BALL_COUNT: 20,

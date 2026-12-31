@@ -41,6 +41,7 @@ export const CARD_EMOJI_MAP = Object.freeze({
   forbidden_stone: '🟣',
   fuse: '🧨',
   advanced_fuse: '🔋',
+  super_fuse: '⚡',
   gold_bullet: '🟡',
   heavy_lead: '⚫',
   ice_bullet: '🧊',
@@ -58,6 +59,8 @@ export const CARD_EMOJI_MAP = Object.freeze({
   compound_chamber_t3: '🔷',
   element_array: '✨',
   death_alchemy: '💀',
+  high_purity_alchemy: '💎',
+  perfect_alchemy: '🌟',
   part_fire_stone: '🔥',
   part_water_stone: '💧',
   part_air_stone: '🍃',
@@ -158,19 +161,23 @@ export function getCardDynamicStat(card, ctx = null) {
       subText: `復活庫存 ${saved}`
     };
   }
-  if (card.id === 'advanced_fuse') {
+  if (card.id === 'advanced_fuse' || card.id === 'super_fuse') {
+    const defaultChances = card.id === 'super_fuse'
+      ? [0.25, 0.5, 0.75, 1]
+      : [0.2, 0.4, 0.6, 0.8, 1];
     const chances = Array.isArray(card.params?.breakChances) && card.params.breakChances.length
       ? card.params.breakChances
-      : [0.2, 0.4, 0.6, 0.8, 1];
+      : defaultChances;
     const uses = Math.max(0, Math.floor(Number(card.state?.uses || 0)));
-    const nextChance = chances[Math.min(uses, chances.length - 1)];
-    const pct = `${Math.round(nextChance * 100)}%`;
+    const remainingSteps = Math.max(0, chances.length - uses);
+    const durabilityRatio = remainingSteps / chances.length;
+    const pct = `${Math.round(durabilityRatio * 100)}%`;
     return {
-      key: 'breakChance',
-      label: '損壞機率',
-      value: nextChance,
+      key: 'durability',
+      label: '耐久度',
+      value: durabilityRatio,
       badgeText: pct,
-      subText: `損壞機率 ${pct}`
+      subText: `耐久度 ${pct}`
     };
   }
   return null;
@@ -180,7 +187,7 @@ export function isSlotTargetPart(partId) {
   return partId === 'split_divider' || partId === 'steam_jet';
 }
 
-export function getValidSlotsForPart(partId, board) {
+export function getValidSlotsForPart(partId, board, maxSteamJets = 6) {
   if (!board || !board.slots) return [];
   if (partId === 'split_divider') {
     const bounds = board.slots.groupBounds || [];
@@ -192,6 +199,7 @@ export function getValidSlotsForPart(partId, board) {
   if (partId === 'steam_jet') {
     const bounds = board.slots.halfBounds || [];
     const jets = board.slots.steamJets || [];
+    if (jets.filter(Boolean).length >= maxSteamJets) return [];
     return bounds
       .filter((h) => !jets[h.halfIndex])
       .map((h) => ({ type: 'halfSlot', index: h.halfIndex, x0: h.left, x1: h.right, cx: h.cx }));
@@ -384,7 +392,7 @@ export async function loadCardCatalog(jsonUrl = null) {
     const defaultState =
       id === 'element_array' ? { multBonus: 0 }
       : id === 'death_alchemy' ? { savedRevives: 0 }
-      : id === 'advanced_fuse' ? { uses: 0 }
+      : (id === 'advanced_fuse' || id === 'super_fuse') ? { uses: 0 }
       : {};
     return {
       uid,

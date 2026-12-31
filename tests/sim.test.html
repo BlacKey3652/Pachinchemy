@@ -51,6 +51,7 @@
     import { scoreBall, applyBossDamage, getShownBallBase } from '../src/rules/scoring.js';
     import { generateStageSlots, rollJackpotValue } from '../src/rules/fever.js';
     import { createStageController } from '../src/rules/stage.js';
+    import { createStageEconomy } from '../src/rules/economy.js';
     import { evaluateElementInteraction } from '../src/rules/element_interactions.js';
     import { createRun, sortBackpackCards } from '../src/run/run.js';
     import { loadCardCatalog, WAVE1_CARD_IDS, FOIL_TEST_CARDS, getValidPinsForPart, isSlotTargetPart, getValidSlotsForPart, getCardDynamicStat } from '../src/cards/catalog.js';
@@ -740,18 +741,18 @@
 
     const catalog = await loadCardCatalog();
 
-    // Test 19: Expanded 40-card catalog & APP_VERSION (v0.1.6.1)
-    test('v0.1.6 / FB-110/115：40 張實裝卡牌載入、定價/回收價與四碼版本號', () => {
-      assert(TUNING.APP_VERSION === 'v0.1.6.1' && /^v0\.1\.6\.\d+$/.test(TUNING.APP_VERSION), `APP_VERSION 應為 v0.1.6.1，實得 ${TUNING.APP_VERSION}`);
+    // Test 19: Expanded 43-card catalog & APP_VERSION (v0.1.6.2)
+    test('v0.1.6.2 / FB-131：43 張實裝卡牌載入、定價/回收價與四碼版本號', () => {
+      assert(TUNING.APP_VERSION === 'v0.1.6.2' && /^v0\.1\.6\.\d+$/.test(TUNING.APP_VERSION), `APP_VERSION 應為 v0.1.6.2，實得 ${TUNING.APP_VERSION}`);
       assert(WAVE1_CARD_IDS.length === 20, `預期保留 20 張第一波常數，實得 ${WAVE1_CARD_IDS.length}`);
-      assert(catalog.all.length === 40, `catalog.all 應載入 40 張，實得 ${catalog.all.length}`);
-      assert(catalog.byKind.card.length === 27, `卡槽煉金卡應有 27 張，實得 ${catalog.byKind.card.length}`);
+      assert(catalog.all.length === 43, `catalog.all 應載入 43 張，實得 ${catalog.all.length}`);
+      assert(catalog.byKind.card.length === 30, `卡槽煉金卡應有 30 張，實得 ${catalog.byKind.card.length}`);
       assert(catalog.byKind.part.length === 8, `煉金零件應有 8 張，實得 ${catalog.byKind.part.length}`);
       assert(catalog.byKind.potion.length === 5, `煉金藥水應有 5 張，實得 ${catalog.byKind.potion.length}`);
       for (const c of catalog.all) {
         assert(c.price > 0 && c.sellValue === Math.floor(c.price * 0.5), `${c.id} 價格或賣出價不符`);
       }
-      return `ver=${TUNING.APP_VERSION}, cards=27/8/5 (total=40)`;
+      return `ver=${TUNING.APP_VERSION}, cards=30/8/5 (total=43)`;
     });
 
     // Test 20: Shop rarity tiering, mixed 4 singles, pack prices, settlement rewards & reroll costs
@@ -834,7 +835,7 @@
     });
 
     // Test 23: Fever slot cards (fuse, split_array, compound_chamber, death_alchemy)
-    test('FB-052：狂熱卡（保險絲即時燒毀、分流鍊成陣、大化合槽 300 獨立加分、死亡鍊成 +復活）', () => {
+    test('FB-052 / FB-131：狂熱卡（保險絲即時燒毀、分流鍊成陣、大化合槽 150 獨立加分、死亡鍊成 +復活）', () => {
       const run = createRun({ seed: 5203 });
       run.equippedCards[0] = catalog.createInstance('fuse', 'f-1');
       run.equippedCards[1] = catalog.createInstance('compound_chamber', 'cc-1');
@@ -858,7 +859,7 @@
       const cBounds = board.slots.groupBounds[0];
       st.world.createBall('core', cBounds.cx, board.slots.pocketTriggerY + 2, 0, 120, { base: 10, phase: 'field' });
       st.tick(1 / 60);
-      assert(bonusEvents.length === 1 && bonusEvents[0].score >= 300, `大化合槽第 3 顆應觸發定額 300+ 獨立加分，實得 ${JSON.stringify(bonusEvents)}`);
+      assert(bonusEvents.length === 1 && bonusEvents[0].score >= 150, `大化合槽第 3 顆應觸發定額 150+ 獨立加分，實得 ${JSON.stringify(bonusEvents)}`);
       // Trigger fuse burn on burst slot
       const bHalf = st.state.slots.burstHalves[0];
       const bBound = board.slots.halfBounds[bHalf];
@@ -949,18 +950,18 @@
       for (let i = 0; i < 12; i++) st.tick(1 / 60);
 
       assert(boostEvents.length === 2, `2 張元素鍊成陣應各自發出 boost 事件，實得 ${boostEvents.length}`);
-      assert(ea1.state.multBonus === 0.01 && ea2.state.multBonus === 0.01, `兩張應各自 +0.01，實得 ${ea1.state.multBonus}/${ea2.state.multBonus}`);
-      assert(st.params.machineMult === 1.02, `機台倍率應即時為 1.02，實得 ${st.params.machineMult}`);
-      assert(getCardDynamicStat(ea1)?.badgeText === '+0.01', '觸發後 getCardDynamicStat 應即時為 +0.01');
+      assert(ea1.state.multBonus === 0.02 && ea2.state.multBonus === 0.02, `兩張應各自 +0.02，實得 ${ea1.state.multBonus}/${ea2.state.multBonus}`);
+      assert(st.params.machineMult === 1.04, `機台倍率應即時為 1.04，實得 ${st.params.machineMult}`);
+      assert(getCardDynamicStat(ea1)?.badgeText === '+0.02', '觸發後 getCardDynamicStat 應即時為 +0.02');
 
-      // Unequipping ea1 deducts only ea1 (+0.01) while keeping ea2 (+0.01) and retaining ea1 state
+      // Unequipping ea1 deducts only ea1 (+0.03) while keeping ea2 (+0.02) and retaining ea1 state
       ea1.state.multBonus = 0.03;
       st.debugJumpPhase('ready');
       st.refreshP0Cards();
-      assert(st.params.machineMult === 1.04, `重新整理後雙卡倍率應為 1.04，實得 ${st.params.machineMult}`);
+      assert(st.params.machineMult === 1.05, `重新整理後雙卡倍率應為 1.05，實得 ${st.params.machineMult}`);
       run.unequipSlot(0);
       st.refreshP0Cards();
-      assert(st.params.machineMult === 1.01, `卸下單張後應只剩 ea2 的 1.01，實得 ${st.params.machineMult}`);
+      assert(st.params.machineMult === 1.02, `卸下單張後應只剩 ea2 的 1.02，實得 ${st.params.machineMult}`);
       assert(ea1.state.multBonus === 0.03, '卸下至背包的 ea1 應完整保留 +0.03');
 
       // Aligned card art rendering checks (FB-063)
@@ -969,7 +970,7 @@
       assert(renderCardArtHtml(catalog.createInstance('forbidden_stone')).includes('orb-forbidden'), '禁忌賢者石應使用 orb-forbidden');
       assert(renderCardArtHtml(catalog.createInstance('potion_fire')).includes('card-art-potion'), '火之藥水應使用藥水瓶＋五行 SVG');
       assert(renderCardArtHtml(catalog.createInstance('reinforced_gear')).includes('art-gear'), '強化齒輪應使用齒輪 SVG');
-      return `multiBoost=1.02, singleUnequip=1.01, artAligned=OK`;
+      return `multiBoost=1.04, singleUnequip=1.02, artAligned=OK`;
     });
 
     // Test 27: 3-mode backpack sort (4-category) & re-enter acquisition refresh + snapshot persistence (FB-062)
@@ -1130,7 +1131,7 @@
 
     // Test 31: v0.1.5.6 pin visual spec, painter auto-rebuild on gear/element change, proportional drawerSlideBurst (FB-084/085/086)
     test('v0.1.5.6 / FB-084～092：方案 C 貼釘刻弧／厚環齒輪參數、動態簽章重繪與棘輪比例補播', () => {
-      assert(TUNING.APP_VERSION === 'v0.1.6.1', `版本常數應為 v0.1.6.1，實得 ${TUNING.APP_VERSION}`);
+      assert(TUNING.APP_VERSION === 'v0.1.6.2', `版本常數應為 v0.1.6.2，實得 ${TUNING.APP_VERSION}`);
       assert(PIN_VISUAL_SPEC.arcR === 7.2 && PIN_VISUAL_SPEC.arcWidth === 1.3, 'arcR/arcWidth 應為 7.2/1.3');
       assert(PIN_VISUAL_SPEC.arcSpanDeg === 36 && PIN_VISUAL_SPEC.arcPitchDeg === 55, 'arcSpan/arcPitch 應為 36/55');
       assert(PIN_VISUAL_SPEC.gearRootR === 8.6 && PIN_VISUAL_SPEC.gearToothH === 1.5 && PIN_VISUAL_SPEC.gearHoleR === 3.0, 'gear 幾何應為 8.6/1.5/3.0');
@@ -1185,8 +1186,8 @@
         counts[cat] += 1;
       }
       assert(
-        counts.mod === 17 && counts.array === 10 && counts.part === 8 && counts.potion === 5,
-        `印花分類數量應為 mod:17/array:10/part:8/potion:5，實得 ${JSON.stringify(counts)}`
+        counts.mod === 18 && counts.array === 12 && counts.part === 8 && counts.potion === 5,
+        `印花分類數量應為 mod:18/array:12/part:8/potion:5，實得 ${JSON.stringify(counts)}`
       );
 
       for (const cat of ['mod', 'array', 'part', 'potion']) {
@@ -1228,7 +1229,7 @@
       // 2. 20 showcase test cards strictly excluded from normal catalog/shop/pack/rewards
       assert(FOIL_TEST_CARDS.length === 20, `FOIL_TEST_CARDS 應為 20 張，實得 ${FOIL_TEST_CARDS.length}`);
       assert(catalog.testShowcaseCards.length === 20, 'catalog.testShowcaseCards 應為 20 張');
-      assert(catalog.all.length === 40 && catalog.all.every((c) => !c.isTestCard), 'catalog.all 不應混入測試展示卡');
+      assert(catalog.all.length === 43 && catalog.all.every((c) => !c.isTestCard), 'catalog.all 不應混入測試展示卡');
       const testIdSet = new Set(FOIL_TEST_CARDS.map((c) => c.id));
       const rng = createRng(9899);
       const { offers } = generateShopOffers(catalog, rng, { ante: 3 });
@@ -1472,12 +1473,13 @@
       const board = createBoard(CLASSIC_CABINET);
       const run = createRun({ seed: 3901 });
       const af = catalog.createInstance('advanced_fuse', 'af1');
+      af.params.breakChances = [0, 0.4, 0.6, 0.8, 1]; // Deterministic survive on 1st hit to verify waveRevived.slotIndices
       const da1 = catalog.createInstance('death_alchemy', 'da1');
       const da2 = catalog.createInstance('death_alchemy', 'da2');
       run.equippedCards[0] = af;
       run.equippedCards[1] = da1;
       run.equippedCards[2] = da2;
-      assert(getCardDynamicStat(af)?.badgeText === '20%', '高級保險絲初始損壞機率應為 20%');
+      assert(getCardDynamicStat(af)?.badgeText === '100%' && getCardDynamicStat(af)?.label === '耐久度', '高級保險絲初始耐久度應為 100%');
       assert(getCardDynamicStat(da1) === null, '死亡鍊成 0 庫存時不應顯示徽章');
 
       const events = [];
@@ -1496,13 +1498,15 @@
       st.tick(1 / 60);
       assert(events.some((e) => e.type === 'fuseDamaged'), '中波應發出 fuseDamaged toast 事件');
       assert(!events.some((e) => e.type === 'waveRevived'), '中波不應提早發出 waveRevived 大橫幅');
-      assert(af.state.uses === 1 && getCardDynamicStat(af)?.badgeText === '40%', '使用 1 次後高級保險絲應更新為 40%');
+      assert(af.state.uses === 1 && getCardDynamicStat(af)?.badgeText === '80%', '使用 1 次後高級保險絲耐久度應更新為 80%');
 
-      // Advance wave -> emits ONE waveRevived major banner
+      // Advance wave -> emits ONE waveRevived major banner (including surviving fuse slotIndex!)
       st.state.waveBallsRemaining = 0;
       w.clearBalls();
       for (let i = 0; i < 60 && st.state.wave === 1; i++) st.tick(1 / 60);
-      assert(events.filter((e) => e.type === 'waveRevived').length === 1, '波末應剛好發出 1 次 waveRevived 大橫幅');
+      const wrList = events.filter((e) => e.type === 'waveRevived');
+      assert(wrList.length === 1, '波末應剛好發出 1 次 waveRevived 大橫幅');
+      assert(Array.isArray(wrList[0].slotIndices) && wrList[0].slotIndices.includes(0), '存活的負責保險絲應包含於 waveRevived.slotIndices');
 
       // Independent death_alchemy savedRevives & left-to-right consumption + settle reset
       da1.state.savedRevives = 1;
@@ -1526,12 +1530,16 @@
       return `modelA=OK, advFuse=20%→40%, dualDeathL2R=OK, goldenTable=OK`;
     });
 
-    // Test 40: Slot-targeted parts (split_divider & steam_jet)
-    test('v0.1.6：底部槽位零件（分流隔板永久保存／蒸氣噴射彈飛 3 次後入袋並過關清除）', () => {
+    // Test 40: Slot-targeted parts (split_divider & steam_jet v0.1.6.2 FB-128/129)
+    test('v0.1.6.2 / FB-128/129：蒸氣噴射 5 次遞增吹飛、安裝上限 6 個與逆時發條保留', () => {
       const board = createBoard(CLASSIC_CABINET);
       assert(isSlotTargetPart('split_divider') && isSlotTargetPart('steam_jet'), 'split_divider 與 steam_jet 應標記為槽位零件');
       assert(getValidSlotsForPart('split_divider', board).length === 5, '初始應有 5 個可分流大槽');
       assert(getValidSlotsForPart('steam_jet', board).length === 10, '初始應有 10 個可裝噴射半槽');
+
+      // Max 6 install cap
+      board.setSteamJets([true, true, true, true, true, true, false, false, false, false]);
+      assert(getValidSlotsForPart('steam_jet', board, TUNING.STEAM_JET_MAX_INSTALLS).length === 0, '已裝滿 6 個蒸氣噴射時不應再回傳合法槽位');
 
       const run = createRun({ seed: 4001 });
       run.permanentSlotSplits[2] = true;
@@ -1541,32 +1549,45 @@
       run2.restoreSnapshot(snap, catalog);
       assert(run2.permanentSlotSplits[2] === true && run2.stageSteamJets[0] === true, '快照應保存分流與噴射狀態');
 
-      // Steam jet physics: bounce 3 times, score on 4th
+      // Steam jet physics: 5 escalating bounces [370,460,560,670,780], score on 6th
       const w = new World(board, { seed: 4001 });
+      w.steamJetMaxBounces = TUNING.STEAM_JET_MAX_BOUNCES;
+      w.steamJetSpeeds = TUNING.STEAM_JET_SPEEDS;
       board.setSteamJets(run.stageSteamJets);
       const hb0 = board.slots.halfBounds[0];
       const jetBall = w.createBall('lead', hb0.cx, board.slots.pocketTriggerY + 2, 0, 140, { base: 1, phase: 'field' });
-      let jetCount = 0;
+      const speeds = [];
       let scored = false;
-      for (let attempt = 0; attempt < 4; attempt++) {
+      for (let attempt = 0; attempt < 6; attempt++) {
         jetBall.x = hb0.cx;
         jetBall.y = board.slots.pocketTriggerY + 2;
         jetBall.vx = 0;
         jetBall.vy = 140;
         const evs = w.stepFixed(1);
-        if (evs.some((e) => e.type === 'steamJet')) {
-          jetCount += 1;
+        const jev = evs.find((e) => e.type === 'steamJet');
+        if (jev) {
+          speeds.push(jev.speed);
           assert(jetBall.vy < 0 && jetBall.vx !== 0, '蒸氣噴射應帶非零偏角向上吹飛');
         }
         if (evs.some((e) => e.type === 'score')) scored = true;
       }
-      assert(jetCount === 3 && scored === true, `應吹飛 3 次並於第 4 次入袋，實得 jets=${jetCount}, scored=${scored}`);
+      assert(
+        speeds.length === 5 &&
+        scored === true &&
+        speeds[0] === 370 && speeds[4] === 780 &&
+        speeds[0] < speeds[1] && speeds[1] < speeds[2] && speeds[2] < speeds[3] && speeds[3] < speeds[4],
+        `應遞增吹飛 5 次並於第 6 次入袋，實得 speeds=${JSON.stringify(speeds)}, scored=${scored}`
+      );
 
-      // Stage settle clears stageSteamJets
+      // FB-129: Settle + Rewind Spring retry PRESERVES stageSteamJets; advanceToNextShop clears them
       const st = createStageController({ world: w, run, stageDef: run.stages[0], hookBus: createHookBus(() => run.equippedCards, () => false), rng: createRng(4001) });
       st.debugJumpPhase('settle');
-      assert(run.stageSteamJets.every((x) => !x), '過關結算應清除臨時蒸氣噴射');
-      return `splitSnap=OK, steamJetBounces=3→score, settleCleared=OK`;
+      assert(run.stageSteamJets[0] === true, '結算當下不應清空 stageSteamJets（供逆時發條重試保留）');
+      assert(run.consumeRewindSpringForCurrentStage() === true, '應成功消耗逆時發條');
+      assert(run.stageSteamJets[0] === true, '逆時發條重試本關後應保留 stageSteamJets');
+      run.advanceToNextShop();
+      assert(run.stageSteamJets.every((x) => !x), '前往下一關商店應清除臨時 stageSteamJets');
+      return `cap=6, speeds=${speeds.join('/')}, rewindKeep=OK, nextClear=OK`;
     });
 
     // Test 41: FB-118 / FB-119 pendingNextWave hold & luckyStoneSlotIndex tracking
@@ -1675,6 +1696,121 @@
       for (let i = 0; i < 6; i++) stFg.tick(1 / 60);
       assert(fgEvents.some((e) => e.type === 'forgedBoost'), '鍛造彈高力道撞釘應發出 forgedBoost 事件');
       return `sfx=3/3, smokePillarDraw=OK, forgedBoost=OK`;
+    });
+
+    // Test 43: FB-125 null red stone cap preservation & FB-126 batched death_alchemy trigger
+    test('v0.1.6.2 / FB-125/126：3 階紅石口袋＋幸運之石無上限產第 4 顆、3 張死亡鍊成合併單次大動態', () => {
+      // 1. FB-125: null cap must NOT coerce to 3 via ??
+      const econ = createStageEconomy({ stageRedStoneCap: null, initialStageStones: 3, goldPerRedStone: 10 });
+      assert(econ.state.stageRedStoneCap === null && econ.state.stageRedStone === 3, 'null 上限應保持為 null');
+      let gained = 0;
+      for (let i = 0; i < 10; i++) gained += econ.recordGoldBallScored(false).stonesProduced;
+      assert(gained === 1 && econ.state.stageRedStone === 4, `無上限時累積 10 金幣應產出第 4 顆賢者原石，實得 ${econ.state.stageRedStone}`);
+
+      // 2. FB-126: 3 death_alchemy cards emit ONE batched deathAlchemyTrigger event
+      const rD = createRun({ seed: 4301 });
+      rD.equippedCards[0] = catalog.createInstance('death_alchemy', 'd0');
+      rD.equippedCards[1] = catalog.createInstance('death_alchemy', 'd1');
+      rD.equippedCards[2] = catalog.createInstance('death_alchemy', 'd2');
+      const evs = [];
+      const bD = createBoard(CLASSIC_CABINET);
+      const wD = new World(bD, { seed: 4301 });
+      const stD = createStageController({
+        world: wD,
+        run: rD,
+        stageDef: rD.stages[0],
+        hookBus: createHookBus(() => rD.equippedCards, () => false),
+        rng: createRng(4301),
+        onVisualEvent: (ev) => evs.push(ev)
+      });
+      stD.debugJumpPhase('fever');
+      // Force non-corner burst slot (group 2 -> halves 4,5) and hit both left & right neighbors
+      stD.state.slots.isSplit = [false, false, false, false, false];
+      stD.state.slots.burstHalves = [4, 5];
+      stD.state.waveBurstTriggered = false;
+      stD.state.waveCounts = [0, 0, 1, 0, 0, 0, 1, 0, 0, 0];
+      stD.state.waveBallsRemaining = 0;
+      wD.clearBalls();
+      for (let i = 0; i < 60 && stD.state.wave === 1; i++) stD.tick(1 / 60);
+      const daEvs = evs.filter((e) => e.type === 'deathAlchemyTrigger');
+      assert(daEvs.length === 1, `3 張死亡鍊成同時觸發應只發出 1 次大動態事件，實得 ${daEvs.length}`);
+      assert(daEvs[0].slotIndices.length === 3 && daEvs[0].gained === 3, `應含 3 張槽位與合計 +3，實得 ${JSON.stringify(daEvs[0])}`);
+      return `unlimitedCap=4, batchedDeathAlchemy=1x(+3)`;
+    });
+
+    // Test 44: FB-127 / FB-128 / FB-130 VFX/SFX polish, delayed cyan bonus & steam_bullet spin damping
+    test('v0.1.6.2 / FB-127/128/130：打火石火花音效、蒸氣彈噴射降轉速、高額獎加強與大化合槽延遲青藍字', () => {
+      const synth = createSynth();
+      synth.setMuted(true);
+      assert(typeof synth.flintSpark === 'function', 'synth 缺少 flintSpark');
+      synth.flintSpark();
+      synth.jackpotHit(100, true, 3);
+
+      const fx = createEffects();
+      fx.addFlintIgniteFx(160, 220);
+      fx.addJackpotEffect(184, 520, true, { slotLeft: 148, slotRight: 220, baseSlotValue: 100 });
+      fx.addIndependentBonus({ x: 184, y: 450, score: 300, highFever: true, delay: 0.34, color: '#5ceeff', glowColor: '#25c8ff', size: 21 });
+      assert(fx.hasPendingScoreSettlement() === true, '延遲 bonus 等待期間應保留 hasPendingScoreSettlement=true');
+      fx.update(0.2);
+      assert(fx.hasPendingScoreSettlement() === true, '0.2s 時延遲 bonus 應尚未出現');
+      fx.update(0.2);
+      const c = document.createElement('canvas');
+      c.width = 400; c.height = 560;
+      fx.draw(c.getContext('2d'));
+
+      // Steam bullet spin damping while jetting
+      const b = createBoard(CLASSIC_CABINET);
+      const w = new World(b, { seed: 4401 });
+      const sb = w.createBall('lead', 180, 200, 0, 0, {
+        base: 1, phase: 'field', spin: 18,
+        jet: { active: true, delay: 1.0, duration: 2.0, accel: 1350, followSpin: true },
+        meta: { bulletId: 'steam_bullet' }
+      });
+      sb.jet.age = 1.1;
+      w.stepFixed(2);
+      assert(Math.abs(sb.spin) <= 2.81, `蒸氣彈噴射期間轉速應阻尼限幅至 ±2.8，實得 ${sb.spin}`);
+      return `flintSpark=OK, delayedBonus=OK, steamSpin=${sb.spin.toFixed(2)}`;
+    });
+
+    // Test 45: FB-131 super_fuse, high_purity_alchemy, perfect_alchemy & debugDropSameSlotBalls
+    test('v0.1.6.2 / FB-131：超導保險絲(+0.5/耐久度)、高純度鍊成與完美鍊成公式及同槽 5 珠測試', () => {
+      const r = createRun({ seed: 4501 });
+      const sf = catalog.createInstance('super_fuse', 'sf-1');
+      const hp = catalog.createInstance('high_purity_alchemy', 'hp-1');
+      const pf = catalog.createInstance('perfect_alchemy', 'pf-1');
+      assert(getCardDynamicStat(sf)?.badgeText === '100%' && getCardDynamicStat(sf)?.label === '耐久度', '超導保險絲初始耐久度應為 100%');
+      sf.state.uses = 1;
+      assert(getCardDynamicStat(sf)?.badgeText === '75%', '使用 1 次後超導保險絲耐久度應為 75%');
+      sf.state.uses = 0;
+
+      r.equippedCards[0] = sf;
+      r.equippedCards[1] = hp;
+      r.equippedCards[2] = pf;
+      const evs = [];
+      const b = createBoard(CLASSIC_CABINET);
+      const w = new World(b, { seed: 4501 });
+      const st = createStageController({
+        world: w, run: r, stageDef: r.stages[0],
+        hookBus: createHookBus(() => r.equippedCards, () => false),
+        rng: createRng(4501),
+        onVisualEvent: (ev) => evs.push(ev)
+      });
+      assert(Math.abs(st.params.machineMult - 1.5) < 1e-6, `裝備超導保險絲後機台倍率應為 1.5，實得 ${st.params.machineMult}`);
+
+      st.debugJumpPhase('fever');
+      // Drop 5 balls into safe slot with flightAdd = 2 on ball #3..#5
+      const info = st.debugDropSameSlotBalls(5);
+      assert(info && info.count === 5, 'debugDropSameSlotBalls 應成功排入 5 顆爐心彈');
+      for (let i = 0; i < 60 * 6; i++) {
+        st.tick(1 / 60);
+        if (evs.some((e) => e.type === 'perfectAlchemyBonus')) break;
+      }
+      const hpEvs = evs.filter((e) => e.type === 'highPurityBonus');
+      const pfEvs = evs.filter((e) => e.type === 'perfectAlchemyBonus');
+      // On 5 balls: ball3 -> 2 hpEvs, ball4 -> 2 hpEvs, ball5 -> 1 hpEv + 1 pfEv (total hpEvs = 5, pfEvs = 1)
+      assert(hpEvs.length === 5 && pfEvs.length === 1, `同裝高純度+完美鍊成 5 球應發出 5 次高純度與 1 次完美，實得 hp=${hpEvs.length}, pf=${pfEvs.length}`);
+      assert(pfEvs[0].score === pfEvs[0].purityScore + pfEvs[0].flatScore && pfEvs[0].flatScore >= 15000, `完美鍊成總分應為 purity+flat (>=15000)，實得 ${JSON.stringify(pfEvs[0])}`);
+      return `superFuse=+0.5(100→75%), hp=${hpEvs.length}, pf=${pfEvs[0].score}`;
     });
 
     // Render report

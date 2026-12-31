@@ -154,6 +154,8 @@ export function createRun(options = {}) {
           const step = Number(c.params?.goldStep || 10);
           const per = Number(c.params?.multPerStep || 0.02);
           sum += Math.floor(Math.max(0, this.gold) / step) * per;
+        } else if (c.id === 'super_fuse') {
+          sum += Number(c.params?.multBonus ?? 0.5);
         }
       }
       return Number(sum.toFixed(4));
@@ -490,7 +492,6 @@ export function createRun(options = {}) {
       this.settlementRewards = null;
       this.macroMode = 'buy';
       this.sealedSlotIndex = -1;
-      this.stageSteamJets = Array(10).fill(false);
       return true;
     },
 
@@ -625,6 +626,7 @@ export function createRun(options = {}) {
 
     jumpToStage(stageIndex) {
       this.returnAlchemyCardsToBackpack();
+      this.stageSteamJets = Array(10).fill(false);
       const clamped = Math.max(0, Math.min(this.stages.length - 1, stageIndex | 0));
       this.currentStageIndex = clamped;
       this.shopGenerationId += 1;
@@ -635,6 +637,7 @@ export function createRun(options = {}) {
       this.hazardRerollCount = 0;
       this.openPack = null;
       this.settlementRewards = null;
+      this.macroMode = 'buy';
       this.completed = false;
       this.sealedSlotIndex = -1;
       return this.getCurrentStage();

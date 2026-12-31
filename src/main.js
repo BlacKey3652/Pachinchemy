@@ -272,9 +272,19 @@ const overlays = createOverlays({
     },
     jumpToStage(idx) {
       clearP1LockSnapshot();
+      resumeFrozen = false;
+      resumeReleasing = false;
+      launchControl.setFrozenPower(null);
       run.jumpToStage(idx);
-      enterPlayStage();
-      showToast(`已跳至 ${run.getCurrentStage().code}`);
+      enterBuyPhase();
+      showToast(`已跳至 ${run.getCurrentStage().code}（商店）`);
+    },
+    dropSameSlotTest() {
+      if (run.macroMode !== 'play') enterPlayStage();
+      overlays.clearBanners();
+      stage.debugDropSameSlotBalls(5);
+      syncUI();
+      showToast('已投放 5 顆同槽測試爐心彈');
     },
     jumpToPhase(phase) {
       clearP1LockSnapshot();
@@ -450,20 +460,33 @@ function applyPartToSlot(partCard, slot) {
   }
   if (partCard.id === 'steam_jet') {
     if (!Array.isArray(run.stageSteamJets)) run.stageSteamJets = Array(10).fill(false);
+    const installedCount = run.stageSteamJets.filter(Boolean).length;
+    if (installedCount >= TUNING.STEAM_JET_MAX_INSTALLS) {
+      showToast(`本關蒸氣噴射已達上限（最多 ${TUNING.STEAM_JET_MAX_INSTALLS} 個半槽）`);
+      finishPendingPart();
+      return;
+    }
     run.stageSteamJets[slot.index] = true;
     board.setSteamJets(run.stageSteamJets);
     synth.elementLit('air');
     haptics.tap();
-    showToast(`已安裝蒸氣噴射（半槽 #${slot.index + 1}，本關有效）`);
+    showToast(`已安裝蒸氣噴射（${installedCount + 1}/${TUNING.STEAM_JET_MAX_INSTALLS}，本關有效）`);
     finishPendingPart();
   }
 }
 
 function startPendingPart(cardInst, returnTab = 'shop') {
   if (isSlotTargetPart(cardInst.id)) {
-    const slots = getValidSlotsForPart(cardInst.id, board);
+    if (cardInst.id === 'steam_jet') {
+      const installed = Array.isArray(run.stageSteamJets) ? run.stageSteamJets.filter(Boolean).length : 0;
+      if (installed >= TUNING.STEAM_JET_MAX_INSTALLS) {
+        showToast(`本關蒸氣噴射已達上限（最多 ${TUNING.STEAM_JET_MAX_INSTALLS} 個半槽）`);
+        return false;
+      }
+    }
+    const slots = getValidSlotsForPart(cardInst.id, board, TUNING.STEAM_JET_MAX_INSTALLS);
     if (!slots.length) {
-      showToast(cardInst.id === 'split_divider' ? '所有化合槽皆已分流！' : '所有半槽皆已安裝蒸氣噴射！');
+      showToast(cardInst.id === 'split_divider' ? '所有化合槽皆已分流！' : '沒有可安裝蒸氣噴射的半槽！');
       return false;
     }
     pendingPart = { card: cardInst, returnTab };
@@ -1293,7 +1316,8 @@ function handleVisualEvent(ev) {
       effects.addIceSplitFx(ev.x, ev.y);
       break;
     case 'flintIgnite':
-      synth.elementLit('fire');
+      synth.flintSpark();
+      effects.addFlintIgniteFx(ev.x, ev.y);
       break;
     case 'compoundChamberTrigger':
       synth.resonance();
@@ -1306,8 +1330,6 @@ function handleVisualEvent(ev) {
       });
       break;
     case 'compoundBonus':
-      dock.pulseCardSlot(ev.slotIndex);
-      synth.jackpotHit(50, ev.highFever, ev.count || 3);
       effects.addIndependentBonus({
         x: ev.x,
         y: ev.y,
@@ -1315,14 +1337,90 @@ function handleVisualEvent(ev) {
         damage: ev.damage,
         isBoss: ev.isBoss,
         bossMaxHp: ev.bossMaxHp,
-        highFever: ev.highFever
+        highFever: ev.highFever,
+        delay: 0.34,
+        color: '#5ceeff',
+        glowColor: '#25c8ff',
+        size: 21,
+        onSpawn: () => {
+          dock.pulseCardSlot(ev.slotIndex);
+          synth.jackpotHit(50, ev.highFever, ev.count || 3);
+        }
       });
       break;
-    case 'deathAlchemyTrigger':
+    case 'highPurityBonus': {
+      const orderIdx = ev.orderIndex || 0;
+      const offsetX = orderIdx > 0 ? (orderIdx % 2 === 1 ? 16 : -16) : 0;
+      if (orderIdx === 0) {
+        overlays.enqueueBanner({
+          title: '高純度鍊成',
+          theme: 'catalyst',
+          tier: 'small',
+          durationMs: 1300
+        });
+      }
+      effects.addIndependentBonus({
+        x: ev.x + offsetX,
+        y: ev.y,
+        score: ev.score,
+        damage: ev.damage,
+        isBoss: ev.isBoss,
+        bossMaxHp: ev.bossMaxHp,
+        highFever: ev.highFever,
+        delay: 0.36 + orderIdx * 0.22,
+        color: '#7cf0ff',
+        glowColor: '#38d9ff',
+        size: 21,
+        onSpawn: () => {
+          dock.pulseCardSlot(ev.slotIndex);
+          synth.jackpotHit(20, ev.highFever, ev.count || 3);
+        }
+      });
+      break;
+    }
+    case 'perfectAlchemyBonus': {
+      const orderIdx = ev.orderIndex || 0;
+      const offsetX = orderIdx > 0 ? 18 : 0;
+      synth.highFeverAwaken();
+      synth.jackpotHit(100, true, 5);
+      haptics.heavy();
+      setTimeout(() => haptics.heavy(), 90);
+      dock.pulseCardSlot(ev.slotIndex);
+      effects.addJackpotEffect(ev.x, ev.y, true, { baseSlotValue: 100 });
+      overlays.enqueueBanner({
+        title: '完美鍊成',
+        theme: 'high_fever',
+        tier: 'major',
+        durationMs: 2500
+      });
+      effects.addIndependentBonus({
+        x: ev.x + offsetX,
+        y: ev.y,
+        score: ev.score,
+        jumpFromScore: ev.purityScore,
+        damage: ev.damage,
+        isBoss: ev.isBoss,
+        bossMaxHp: ev.bossMaxHp,
+        highFever: ev.highFever,
+        delay: 0.36 + orderIdx * 0.22,
+        color: '#ffe582',
+        glowColor: '#ffc83d',
+        size: 24
+      });
+      break;
+    }
+    case 'deathAlchemyTrigger': {
       synth.highFeverAwaken();
       haptics.heavy();
-      dock.pulseCardSlot(ev.slotIndex);
-      dock.syncCardDynamicBadge(ev.slotIndex, run.equippedCards[ev.slotIndex], ev.gained, { run, stage });
+      const triggers = Array.isArray(ev.triggers) && ev.triggers.length
+        ? ev.triggers
+        : [{ slotIndex: ev.slotIndex, gained: ev.gained }];
+      for (const t of triggers) {
+        if (t.slotIndex >= 0 && run.equippedCards[t.slotIndex]) {
+          dock.pulseCardSlot(t.slotIndex);
+          dock.syncCardDynamicBadge(t.slotIndex, run.equippedCards[t.slotIndex], t.gained, { run, stage });
+        }
+      }
       overlays.refreshLiveInspect();
       overlays.enqueueBanner({
         title: `死亡鍊成・復活 +${ev.gained}`,
@@ -1332,23 +1430,33 @@ function handleVisualEvent(ev) {
         holdFull: true
       });
       break;
+    }
     case 'fuseDamaged':
       synth.burstHit();
       haptics.heavy();
       effects.addBurstEffect(ev.x, ev.y);
+      showToast(ev.broken ? `${ev.cardName || '保險絲'}燒毀！` : `${ev.cardName || '高級保險絲'}扛下爆爐！`);
+      // FB-126: Run syncUI() BEFORE pulsing cards so DOM rebuild does not wipe .dock-pop
+      syncUI();
+      dock.syncMachineMult(stage?.params.machineMult ?? TUNING.MACHINE_MULT);
       if (!ev.broken && ev.slotIndex >= 0 && run.equippedCards[ev.slotIndex]) {
         dock.pulseCardSlot(ev.slotIndex);
         dock.syncCardDynamicBadge(ev.slotIndex, run.equippedCards[ev.slotIndex], 0, { run, stage });
       }
-      showToast(ev.broken ? `${ev.cardName || '保險絲'}燒毀！` : `${ev.cardName || '高級保險絲'}扛下爆爐！`);
-      syncUI();
       break;
-    case 'waveRevived':
+    case 'waveRevived': {
       synth.highFeverAwaken();
       haptics.heavy();
-      if (ev.slotIndex >= 0 && run.equippedCards[ev.slotIndex]) {
-        dock.pulseCardSlot(ev.slotIndex);
-        dock.syncCardDynamicBadge(ev.slotIndex, run.equippedCards[ev.slotIndex], 0, { run, stage });
+      // FB-126: Run syncUI() BEFORE pulsing responsible cards (including surviving fuses)
+      syncUI();
+      const idxs = Array.isArray(ev.slotIndices) && ev.slotIndices.length
+        ? ev.slotIndices
+        : (ev.slotIndex >= 0 ? [ev.slotIndex] : []);
+      for (const idx of idxs) {
+        if (idx >= 0 && run.equippedCards[idx]) {
+          dock.pulseCardSlot(idx);
+          dock.syncCardDynamicBadge(idx, run.equippedCards[idx], 0, { run, stage });
+        }
       }
       overlays.enqueueBanner({
         title: `${ev.label || '復活'}・復活`,
@@ -1358,8 +1466,8 @@ function handleVisualEvent(ev) {
         holdFull: true
       });
       overlays.refreshLiveInspect();
-      syncUI();
       break;
+    }
     case 'fuseBurned':
       synth.burstHit();
       haptics.heavy();
@@ -1601,7 +1709,12 @@ function enterPlayStage() {
       dock.pulseCardSlot(luckyIdx);
       statusBar.pulseStonePouch();
       synth.resonance();
-      showToast(`${luckyCard?.name || '幸運之石'}發動！開局持有 ${luckyStones} 顆賢者原石`);
+      overlays.enqueueBanner({
+        title: `${luckyCard?.name || '幸運之石'}・開局 ${luckyStones} 原石`,
+        theme: 'catalyst',
+        tier: 'small',
+        durationMs: 1400
+      });
     }, 320);
   }
 }

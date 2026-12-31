@@ -16,9 +16,9 @@
 
 ---
 
-## 待處理波次（目標版本：`v0.1.6` 續推 `v0.1.6.1` 或下一里程碑 `v0.1.7.0`｜待確認／排定清單）
+## 待處理波次（目標版本：`v0.1.6` 續推 `v0.1.6.3`｜待確認／排定清單）
 
-> **目前線上已發布版本**：`v0.1.6.1`（`v0.1.6` 續推，`tests/sim.test.html` `42 / 42 PASS`）。
+> **目前線上已發布版本**：`v0.1.6.2`（`v0.1.6` 續推，`tests/sim.test.html` `45 / 45 PASS`）。
 
 | 編號 | 類別 | 回饋現象／需求 | 預計修改方向 | 預計影響檔案 | 狀態 |
 | :--- | :--- | :--- | :--- | :--- | :---: |
@@ -49,6 +49,15 @@
 | **FB-120** | UI / 演出 | 大／小動態橫幅移除下方小字。 | `overlays.js`／`main.js`／`.agents/rules/presentation-tiers.md` 統一改為單行大字標題。 | `[已實裝 v0.1.6.1]` |
 | **FB-121** | 演出 / 震動 | 命中高額獎格（`50/100`）增加依槽寬往上冒光柱與額外震動。 | `effects.js` 新增 `jackpotPillars[]` 與亮點粒子，`main.js` 傳入實際槽寬與 `baseSlotValue`（`100` 強於 `50` 並播雙段重震）。補 Test 42。 | `[已實裝 v0.1.6.1]` |
 | **FB-122** | UI / 特效 / 音效 | 特殊彈視覺尺寸校正、方案 B 統一煙霧系統（含《蒸氣噴射》）與各彈專屬特效／音效。 | `board-painter.js` 內縮描邊對齊鉛彈體感大小並調深打火石；`effects.js` 新增複合雲團煙霧池（黑煙／冰霧／白蒸氣）與打鐵火花；`synth.js` 新增 `iceShatter()`、`steamJetWhoosh()`、`forgedClang()`。補 Test 42。 | `[已實裝 v0.1.6.1]` |
+| **FB-123** | 除錯 / 流程 | 除錯選單「跳轉關卡」預設回到購買階段商店。 | `run.js` `jumpToStage()` 設 `macroMode = 'buy'` 並清臨時噴射；`main.js` 改呼叫 `enterBuyPhase()`；更新 `overlays.js` 標籤。 | `[已實裝 v0.1.6.2]` |
+| **FB-124** | 演出 / 規則 | 《幸運之石》觸發提示改為小橫幅（`small`）。 | `main.js` 改以 `tier: 'small'` 橫幅演出並同步 `.agents/rules/presentation-tiers.md`。 | `[已實裝 v0.1.6.2]` |
+| **FB-125** | 規則 / Bug 修復 | 3 階《紅石口袋》搭《幸運之石》鎖死上限 3。 | `economy.js` 改 `options.stageRedStoneCap === undefined` 判斷，保留 `null` 無上限。補 Test 43。 | `[已實裝 v0.1.6.2]` |
+| **FB-126** | 演出 / 動態回饋 | 復活消耗負責卡跳動（含存活保險絲）與多張《死亡鍊成》合併單次大動態。 | `stage.js` 記錄 `waveFuseSlotIndices` 並合併單一 `deathAlchemyTrigger`；`main.js` 先 `syncUI()` 再執行 `dock.pulseCardSlot()`。補 Test 43。 | `[已實裝 v0.1.6.2]` |
+| **FB-127** | 演出 / 音效 | 高額獎格（`50/100`）整體光效與音效再加強。 | `effects.js` 增亮白金內柱、槽口爆閃與暖金閃屏；`synth.js` `jackpotHit()` 疊加低頻重擊、銅鐘和弦與高音灑落。補 Test 44。 | `[已實裝 v0.1.6.2]` |
+| **FB-128** | UI / 特效 / 物理 | 黑煙對比、打火石火花、蒸氣彈降轉速、《蒸氣噴射》底起算拉高／5 次遞增吹飛／安裝上限 6。 | `effects.js` 提亮煙緣＋火染＋`addFlintIgniteFx`；`synth.js` 新增 `flintSpark()`；`world.js` 噴射期轉速阻尼限幅 `±2.8`、5 次遞增 `[370,460,560,670,780]`；`board-painter.js` 噴柱從機台最底部拉高至 `dividerNormalTop-28`；`catalog.js`/`main.js` 限制本關最多 6 個半槽。補 Test 40/44。 | `[已實裝 v0.1.6.2]` |
+| **FB-129** | 規則 / 流程 | 臨時改造類（《蒸氣噴射》）消耗逆時發條重試本關保留。 | 移除 `stage.js` `enterSettle()` 與 `run.js` `consumeRewindSpringForCurrentStage()` 清空邏輯，僅於過關／跳關／新局清除。補 Test 40。 | `[已實裝 v0.1.6.2]` |
+| **FB-130** | UI / 演出 | 《大化合槽》額外分數延遲顯示、放大字體與專屬青藍色不被高級狂熱覆蓋。 | `effects.js` `addIndependentBonus()` 新增延遲佇列（`0.34s`）、字級 `21px` 與鎖色 `#5ceeff`（含 `glowColor`），`hasPendingScoreSettlement()` 納入等待。補 Test 44。 | `[已實裝 v0.1.6.2]` |
+| **FB-131** | 卡牌 / 數值 / UI | 同步 `cards.json` 文案、《元素鍊成陣》`+0.02`、《大化合槽》底分 `150`、保險絲耐久度顯示，並實裝 3 張新卡（總數 `40 → 43`）＋同槽 5 珠測試鈕。 | 實裝《超導保險絲》（`+0.5`／耐久度 `100→25%`）、《高純度鍊成》（`small` 橫幅／青藍字）、《完美鍊成》（`major` 橫幅／第 5 顆合併兩段跳分），更新 `advanced_fuse` 耐久度顯示、`core_rules.md` 與 `presentation-tiers.md`，新增 `☰` 選單 `🎯 同槽 5 珠測試`。補 Test 45。 | `[已實裝 v0.1.6.2]` |
 
 ### 波次 5：實裝於 [`v0.1.5`](../CHANGELOG.md#v015--2026-12-26)（`v0.1.5.0`｜第一波 20 張煉金卡、雙頁商店／背包、稀有度分級、禁忌賢者石環境與除錯選單強化）
 

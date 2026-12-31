@@ -73,6 +73,7 @@ export function createStageController({ world, run, stageDef, hookBus, rng, onVi
     let bestCap = TUNING.STAGE_RED_STONE_CAP;
     let elemMultBonus = 0;
     let goldReserveMult = 0;
+    let superFuseMult = 0;
     let valveExtraSeconds = 0;
     let valvePermanentOpen = false;
     for (let i = 0; i < (run.equippedCards?.length || 0); i++) {
@@ -90,6 +91,9 @@ export function createStageController({ world, run, stageDef, hookBus, rng, onVi
         const step = Number(c.params?.goldStep || 10);
         const per = Number(c.params?.multPerStep || 0.02);
         goldReserveMult += Math.floor(Math.max(0, run.gold) / step) * per;
+      }
+      if (c.id === 'super_fuse') {
+        superFuseMult += Number(c.params?.multBonus ?? 0.5);
       }
       if (c.id.startsWith('valve_artisan')) {
         if (c.params?.permanentOpen) valvePermanentOpen = true;
@@ -113,6 +117,7 @@ export function createStageController({ world, run, stageDef, hookBus, rng, onVi
       stoneCap,
       elemMultBonus: Number(elemMultBonus.toFixed(4)),
       goldReserveMult: Number(goldReserveMult.toFixed(4)),
+      superFuseMult: Number(superFuseMult.toFixed(4)),
       valveExtraSeconds,
       valvePermanentOpen
     };
@@ -137,7 +142,7 @@ export function createStageController({ world, run, stageDef, hookBus, rng, onVi
 
   const initialCardState = computeCardDerived();
   params.stageRedStoneCap = initialCardState.stoneCap;
-  params.machineMult = Number((TUNING.MACHINE_MULT + (run.machineMultBonus || 0) + initialCardState.elemMultBonus + initialCardState.goldReserveMult).toFixed(4));
+  params.machineMult = Number((TUNING.MACHINE_MULT + (run.machineMultBonus || 0) + initialCardState.elemMultBonus + initialCardState.goldReserveMult + initialCardState.superFuseMult).toFixed(4));
   params.base.forbidden_stone = TUNING.BASE_SCORES.forbidden_stone + (baseBonus.red_stone || 0);
 
   const economy = createStageEconomy({
@@ -165,6 +170,7 @@ export function createStageController({ world, run, stageDef, hookBus, rng, onVi
   // Reset board splits, apply permanentSlotSplits & stageSteamJets, and configure valves
   world.clearBalls();
   world.steamJetMaxBounces = TUNING.STEAM_JET_MAX_BOUNCES;
+  world.steamJetSpeeds = TUNING.STEAM_JET_SPEEDS;
   world.steamJetSpeed = TUNING.STEAM_JET_SPEED;
   world.board.setAllSplits(false);
   if (Array.isArray(run.permanentSlotSplits)) {
@@ -245,10 +251,14 @@ export function createStageController({ world, run, stageDef, hookBus, rng, onVi
     waveBallsPocketed: 0,
     waveDropCooldown: 0,
     waveCounts: Array(10).fill(0),
+    waveSlotCounts: {},
     waveBurstTriggered: false,
     waveFuseRevived: false,
+    waveFuseSlotIndices: [],
     waveReviveReason: '',
     pendingNextWave: false,
+    debugSameSlotQueue: [],
+    debugSameSlotCooldown: 0,
     luckyStoneSlotIndex: -1,
     fuseBurned: false,
     enteredFever: false,
@@ -364,7 +374,7 @@ export function createStageController({ world, run, stageDef, hookBus, rng, onVi
 
   function syncDynamicGoldMult() {
     const derived = computeCardDerived();
-    params.machineMult = Number((TUNING.MACHINE_MULT + (run.machineMultBonus || 0) + derived.elemMultBonus + derived.goldReserveMult).toFixed(4));
+    params.machineMult = Number((TUNING.MACHINE_MULT + (run.machineMultBonus || 0) + derived.elemMultBonus + derived.goldReserveMult + derived.superFuseMult).toFixed(4));
   }
 
   function refreshP0Cards() {
@@ -383,7 +393,7 @@ export function createStageController({ world, run, stageDef, hookBus, rng, onVi
     } else if (economy.state.stageRedStone < TUNING.STAGE_RED_STONE_BASE) {
       economy.state.stageRedStone = TUNING.STAGE_RED_STONE_BASE;
     }
-    params.machineMult = Number((TUNING.MACHINE_MULT + (run.machineMultBonus || 0) + derived.elemMultBonus + derived.goldReserveMult).toFixed(4));
+    params.machineMult = Number((TUNING.MACHINE_MULT + (run.machineMultBonus || 0) + derived.elemMultBonus + derived.goldReserveMult + derived.superFuseMult).toFixed(4));
     world.setValveConfig({
       rusty: params.rustyValve,
       permanentOpen: derived.valvePermanentOpen,
@@ -642,7 +652,11 @@ export function createStageController({ world, run, stageDef, hookBus, rng, onVi
     state.idleTimer = 0;
     state.waveBurstTriggered = false;
     state.waveFuseRevived = false;
+    state.waveFuseSlotIndices = [];
     state.waveCounts = Array(10).fill(0);
+    state.waveSlotCounts = {};
+    state.debugSameSlotQueue = [];
+    state.debugSameSlotCooldown = 0;
 
     if (params.resetComboEachWave) {
       combo.resetAll();
@@ -793,9 +807,12 @@ export function createStageController({ world, run, stageDef, hookBus, rng, onVi
   function finishWave() {
     // 《死亡鍊成》 (death_alchemy): wave completely avoided burst + balls hit both left & right neighbors
     // Each equipped unsealed death_alchemy card stores its own independent `card.state.savedRevives`.
+    // FB-126: Batch all triggered cards into ONE deathAlchemyTrigger event so all cards jump together with 1 major banner.
     let emittedWaveEndMajor = false;
     if (!state.waveBurstTriggered && state.slots?.burstHalves?.length) {
       const intervals = computeBurstIntervals(state.slots.burstHalves, state.slots.isSplit);
+      const deathTriggers = [];
+      let totalGained = 0;
       for (let i = 0; i < (run.equippedCards?.length || 0); i++) {
         if (i === state.sealedSlotIndex) continue;
         const c = run.equippedCards[i];
@@ -813,14 +830,20 @@ export function createStageController({ world, run, stageDef, hookBus, rng, onVi
           const gained = hitCount * perHit * mult;
           c.state = c.state || {};
           c.state.savedRevives = Math.max(0, Math.floor(Number(c.state.savedRevives || 0))) + gained;
-          emittedWaveEndMajor = true;
-          emitVisual('deathAlchemyTrigger', {
-            slotIndex: i,
-            gained,
-            totalSaved: c.state.savedRevives,
-            highFever: state.highFever
-          });
+          totalGained += gained;
+          deathTriggers.push({ slotIndex: i, gained, totalSaved: c.state.savedRevives });
         }
+      }
+      if (deathTriggers.length > 0) {
+        emittedWaveEndMajor = true;
+        emitVisual('deathAlchemyTrigger', {
+          slotIndices: deathTriggers.map((t) => t.slotIndex),
+          slotIndex: deathTriggers[0].slotIndex,
+          triggers: deathTriggers,
+          gained: totalGained,
+          totalSaved: deathTriggers[0].totalSaved,
+          highFever: state.highFever
+        });
       }
     }
 
@@ -881,10 +904,16 @@ export function createStageController({ world, run, stageDef, hookBus, rng, onVi
 
     if (continues && state.waveBurstTriggered) {
       emittedWaveEndMajor = true;
+      const reviveSlotIndices = reviveSource === 'fuse'
+        ? state.waveFuseSlotIndices.filter((idx) => Boolean(run.equippedCards?.[idx]))
+        : reviveSlotIdx >= 0
+          ? [reviveSlotIdx]
+          : [];
       emitVisual('waveRevived', {
         source: reviveSource,
         label: reviveLabel,
-        slotIndex: reviveSlotIdx,
+        slotIndex: reviveSlotIndices[0] ?? reviveSlotIdx,
+        slotIndices: reviveSlotIndices,
         wave: state.wave
       });
     }
@@ -907,10 +936,6 @@ export function createStageController({ world, run, stageDef, hookBus, rng, onVi
     state.idleTimer = 0;
     world.clearBalls();
     resetDeathAlchemyRevives();
-    if (Array.isArray(run.stageSteamJets)) {
-      run.stageSteamJets = Array(10).fill(false);
-    }
-    world.board.clearSteamJets();
 
     const failReasons = [];
     if (isBoss) {
@@ -1100,12 +1125,12 @@ export function createStageController({ world, run, stageDef, hookBus, rng, onVi
               emitVisual('elementLit', { element: ev.element, level: ev.elementLevel });
             }
             if (res.triggeredResonance) {
-              // 《元素鍊成陣》 (element_array): +0.01 machine mult per resonance while equipped
+              // 《元素鍊成陣》 (element_array): +0.02 machine mult per resonance while equipped
               for (let i = 0; i < (run.equippedCards?.length || 0); i++) {
                 if (i === state.sealedSlotIndex) continue;
                 const c = run.equippedCards[i];
                 if (!c || c.id !== 'element_array') continue;
-                const step = c.params?.multPerResonance ?? 0.01;
+                const step = c.params?.multPerResonance ?? 0.02;
                 c.state = c.state || {};
                 c.state.multBonus = Number(((c.state.multBonus || 0) + step).toFixed(4));
                 params.machineMult = Number((params.machineMult + step).toFixed(4));
@@ -1316,12 +1341,14 @@ export function createStageController({ world, run, stageDef, hookBus, rng, onVi
           highFever: state.highFever
         });
 
-        // 《大化合槽》 3rd+ ball independent bonus (fixed 300 * wave_mult * high_fever_slot_mult * machine_mult)
+        // 《大化合槽》 3rd+ ball independent bonus (fixed 150 * wave_mult * high_fever_slot_mult * machine_mult)
         if (inCompound && !half.isNullAlchemy) {
           state.compoundRange.ballCount += 1;
           if (state.compoundRange.ballCount >= TUNING.COMPOUND_CHAMBER_START_BALL) {
+            const ccCard = run.equippedCards?.[state.compoundRange.cardSlotIndex];
+            const baseScore = Number(ccCard?.params?.bonusBaseScore ?? TUNING.COMPOUND_CHAMBER_BASE_SCORE);
             const waveMult = params.cryoRun ? 1.0 : Math.pow(params.waveBase, Math.max(0, state.wave - 1));
-            const bonusRaw = TUNING.COMPOUND_CHAMBER_BASE_SCORE * waveMult * state.highFeverSlotMult * params.machineMult;
+            const bonusRaw = baseScore * waveMult * state.highFeverSlotMult * params.machineMult;
             const bonusScore = Math.max(1, Math.round(bonusRaw));
             const bDmg = applyScoreDelta(bonusScore, ev);
             emitVisual('compoundBonus', {
@@ -1338,6 +1365,76 @@ export function createStageController({ world, run, stageDef, hookBus, rng, onVi
           }
         }
 
+        // 《高純度鍊成》 / 《完美鍊成》: 3rd+ core ball in same safe slot (excludes burst & null_alchemy)
+        if (state.phase === 'fever' && ev.kind === 'core' && !half.isBurst && !half.isNullAlchemy) {
+          const k = (state.waveSlotCounts[ev.slotKey] || 0) + 1;
+          state.waveSlotCounts[ev.slotKey] = k;
+          if (k >= TUNING.HIGH_PURITY_START_BALL) {
+            const waveMult = params.cryoRun ? 1.0 : Math.pow(params.waveBase, Math.max(0, state.wave - 1));
+            const purityScore = Math.max(1, Math.round(res.effectiveSlotValue * res.effectiveBall * k * waveMult * params.machineMult));
+            let cardOrderIndex = 0;
+            for (let i = 0; i < (run.equippedCards?.length || 0); i++) {
+              if (i === state.sealedSlotIndex) continue;
+              const c = run.equippedCards[i];
+              if (!c) continue;
+              if (c.id === 'high_purity_alchemy') {
+                const pDmg = applyScoreDelta(purityScore, ev);
+                emitVisual('highPurityBonus', {
+                  x: ev.x,
+                  y: Math.max(438, ev.y - 28),
+                  score: purityScore,
+                  damage: pDmg.damage,
+                  count: k,
+                  slotIndex: i,
+                  cardName: c.name,
+                  highFever: state.highFever,
+                  isBoss: state.isBoss,
+                  bossMaxHp: state.boss?.maxHp || state.target,
+                  orderIndex: cardOrderIndex++
+                });
+              } else if (c.id === 'perfect_alchemy') {
+                const perfectIdx = Number(c.params?.perfectBallIndex ?? TUNING.PERFECT_ALCHEMY_BALL_INDEX);
+                if (k === perfectIdx) {
+                  const flatBase = Number(c.params?.flatBonus ?? TUNING.PERFECT_ALCHEMY_FLAT_BONUS);
+                  const flatScore = Math.max(1, Math.round(flatBase * waveMult * state.highFeverSlotMult * params.machineMult));
+                  const totalScore = purityScore + flatScore;
+                  const tDmg = applyScoreDelta(totalScore, ev);
+                  emitVisual('perfectAlchemyBonus', {
+                    x: ev.x,
+                    y: Math.max(438, ev.y - 28),
+                    purityScore,
+                    flatScore,
+                    score: totalScore,
+                    damage: tDmg.damage,
+                    count: k,
+                    slotIndex: i,
+                    cardName: c.name,
+                    highFever: state.highFever,
+                    isBoss: state.isBoss,
+                    bossMaxHp: state.boss?.maxHp || state.target,
+                    orderIndex: cardOrderIndex++
+                  });
+                } else {
+                  const pDmg = applyScoreDelta(purityScore, ev);
+                  emitVisual('highPurityBonus', {
+                    x: ev.x,
+                    y: Math.max(438, ev.y - 28),
+                    score: purityScore,
+                    damage: pDmg.damage,
+                    count: k,
+                    slotIndex: i,
+                    cardName: c.name,
+                    highFever: state.highFever,
+                    isBoss: state.isBoss,
+                    bossMaxHp: state.boss?.maxHp || state.target,
+                    orderIndex: cardOrderIndex++
+                  });
+                }
+              }
+            }
+          }
+        }
+
         // Burst slot hit during fever (core ball still scores normally above!)
         if (state.phase === 'fever' && half.isBurst && !half.isNullAlchemy) {
           state.waveBurstTriggered = true;
@@ -1346,7 +1443,7 @@ export function createStageController({ world, run, stageDef, hookBus, rng, onVi
             halfIndex: ev.halfIndex,
             group: ev.group
           });
-          // 《保險絲》 / 《高級保險絲》 immediate left-to-right durability absorption
+          // 《保險絲》 / 《高級保險絲》 / 《超導保險絲》 immediate left-to-right durability absorption
           // FB-114 Model A: mid-wave emits ONLY toast + slot flash/update (no major banner until wave end)
           let fuseIdx = -1;
           for (let i = 0; i < (run.equippedCards?.length || 0); i++) {
@@ -1356,11 +1453,17 @@ export function createStageController({ world, run, stageDef, hookBus, rng, onVi
           }
           if (fuseIdx >= 0) {
             const fuseCard = run.equippedCards[fuseIdx];
+            if (!state.waveFuseSlotIndices.includes(fuseIdx)) {
+              state.waveFuseSlotIndices.push(fuseIdx);
+            }
             let broken = true;
-            if (fuseCard.id === 'advanced_fuse') {
+            if (fuseCard.id === 'advanced_fuse' || fuseCard.id === 'super_fuse') {
+              const defChances = fuseCard.id === 'super_fuse'
+                ? [0.25, 0.5, 0.75, 1]
+                : [0.2, 0.4, 0.6, 0.8, 1];
               const chances = Array.isArray(fuseCard.params?.breakChances) && fuseCard.params.breakChances.length
                 ? fuseCard.params.breakChances
-                : [0.2, 0.4, 0.6, 0.8, 1];
+                : defChances;
               fuseCard.state = fuseCard.state || {};
               const uses = Math.max(0, Math.floor(Number(fuseCard.state.uses || 0))) + 1;
               fuseCard.state.uses = uses;
@@ -1370,6 +1473,7 @@ export function createStageController({ world, run, stageDef, hookBus, rng, onVi
             if (broken) {
               run.equippedCards[fuseIdx] = null;
               state.fuseBurned = true;
+              if (fuseCard.id === 'super_fuse') syncDynamicGoldMult();
             }
             const revivedNow = !state.waveFuseRevived;
             state.waveFuseRevived = true;
@@ -1439,6 +1543,17 @@ export function createStageController({ world, run, stageDef, hookBus, rng, onVi
           dropOneCoreBall();
         }
       }
+      if (state.debugSameSlotQueue.length > 0) {
+        state.debugSameSlotCooldown -= STEP;
+        if (state.debugSameSlotCooldown <= 1e-9 && world.getActiveCount() < TUNING.MAX_ACTIVE_BALLS) {
+          const item = state.debugSameSlotQueue.shift();
+          world.createBall('core', item.x, item.y, 0, 115, {
+            base: getBaseForKind('core', params),
+            phase: 'field'
+          });
+          state.debugSameSlotCooldown = 0.42;
+        }
+      }
     }
 
     // Drain splitQueue when active ball count is under cap
@@ -1493,7 +1608,7 @@ export function createStageController({ world, run, stageDef, hookBus, rng, onVi
         }
         return;
       }
-      const done = state.waveBallsRemaining === 0 && !world.hasActiveBalls();
+      const done = state.waveBallsRemaining === 0 && state.debugSameSlotQueue.length === 0 && !world.hasActiveBalls();
       if (done) {
         state.idleTimer += STEP;
         if (state.idleTimer + 1e-9 >= TUNING.SETTLE_GRACE_SECONDS && readyToAdvance) finishWave();
@@ -1581,6 +1696,46 @@ export function createStageController({ world, run, stageDef, hookBus, rng, onVi
     return state.highFever;
   }
 
+  function debugDropSameSlotBalls(count = 5) {
+    if (state.phase !== 'fever') {
+      state.catalystFurnaceHits = Math.max(1, state.catalystFurnaceHits);
+      enterFever();
+    }
+    world.clearBalls();
+    state.waveBallsRemaining = 0;
+    state.waveSlotCounts = {};
+    state.waveBallsTotal = Math.max(state.waveBallsTotal, count);
+    state.idleTimer = 0;
+    const jets = world.board.slots.steamJets || [];
+    let targetHalf = -1;
+    // Prefer a safe slot without steam jet
+    for (let h = 0; h < 10; h++) {
+      const half = state.slots.halves[h];
+      if (!half.isBurst && !half.isNullAlchemy && !jets[h]) {
+        targetHalf = h;
+        break;
+      }
+    }
+    if (targetHalf < 0) {
+      for (let h = 0; h < 10; h++) {
+        const half = state.slots.halves[h];
+        if (!half.isBurst && !half.isNullAlchemy) {
+          targetHalf = h;
+          break;
+        }
+      }
+    }
+    if (targetHalf < 0) targetHalf = 0;
+    const grp = Math.floor(targetHalf / 2);
+    const cx = state.slots.isSplit[grp]
+      ? world.board.slots.halfBounds[targetHalf].cx
+      : world.board.slots.groupBounds[grp].cx;
+    const dropY = world.board.slots.pocketTriggerY - 48;
+    state.debugSameSlotQueue = Array.from({ length: count }, () => ({ x: cx, y: dropY }));
+    state.debugSameSlotCooldown = 0.04;
+    return { halfIndex: targetHalf, x: cx, count };
+  }
+
   return {
     state,
     params,
@@ -1600,6 +1755,7 @@ export function createStageController({ world, run, stageDef, hookBus, rng, onVi
     makeHookContext,
     debugJumpPhase,
     debugToggleHighFever,
+    debugDropSameSlotBalls,
     getSnapshot: () => ({ ...state, elements: elements.getSnapshot() })
   };
 }

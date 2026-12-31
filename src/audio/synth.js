@@ -418,17 +418,30 @@ export function createSynth() {
       const step = Math.min(10, Math.max(0, combo - 1));
       const root = (isHighFever ? 293.66 : 230) * Math.pow(1.055, step);
       if (baseSlotValue >= 50) {
-        // High jackpot (50 / 100): warm sub-body thump + 4-step ascending pocket-drop arpeggio
-        tone({ type: 'sine', freq: root * 0.5, endFreq: root * 0.46, duration: 0.2, gain: 0.115, attack: 0.004 });
+        // FB-127: High jackpot (50 / 100) — heavy sub-bass/brass chord + coin chime fanfare rivaling burstHit
+        const isTop100 = baseSlotValue >= 100;
+        tone({ type: 'triangle', freq: 130, endFreq: 52, duration: 0.28, gain: isTop100 ? 0.22 : 0.17, attack: 0.003 });
+        tone({ type: 'sine', freq: 64, endFreq: 48, duration: 0.34, gain: isTop100 ? 0.21 : 0.15, attack: 0.004 });
+        // Warm brass/bell power chord
+        [root, root * 1.25, root * 1.5].forEach((freq, i) => {
+          tone({ type: 'triangle', freq, duration: isTop100 ? 0.56 : 0.42, gain: isTop100 ? 0.11 : 0.088, delay: 0.015 + i * 0.012, attack: 0.006 });
+        });
+        // Ascending pocket-drop coin arpeggio
         [1.0, 1.25, 1.5, 2.0].forEach((ratio, i) => {
           pocketDropVoice(root * ratio, {
-            delay: i * 0.062,
-            duration: i === 3 ? 0.24 : 0.13,
-            gain: i === 3 ? 0.11 : 0.105,
+            delay: i * 0.058,
+            duration: i === 3 ? 0.28 : 0.14,
+            gain: i === 3 ? 0.13 : 0.115,
             rich: true,
             scoop: i === 3 ? 1.12 : 1.14
           });
         });
+        if (isTop100) {
+          noiseBurst({ duration: 0.16, gain: 0.075, cutoff: 3600, delay: 0.01 });
+          [2.0, 2.5, 3.0, 4.0].forEach((ratio, i) => {
+            tone({ type: 'sine', freq: root * ratio, duration: 0.38, gain: 0.068, delay: 0.11 + i * 0.048, attack: 0.003 });
+          });
+        }
       } else {
         // Regular jackpot (15 / 20): 2-step ascending pocket-drop double bounce
         pocketDropVoice(root, { delay: 0, duration: 0.125, gain: 0.11, rich: isHighFever });
@@ -494,6 +507,13 @@ export function createSynth() {
         bandpassNoise({ startFreq: 1900, endFreq: 850, duration: 0.18, gain: 0.1, q: 2.6 });
         tone({ type: 'sine', freq: 520, endFreq: 340, duration: 0.11, gain: 0.035 });
       }
+    },
+    flintSpark() {
+      // FB-128: Crisp metallic flint-strike crackle + bright spark ping + warm ignition puff
+      bandpassNoise({ startFreq: 4200, endFreq: 1900, duration: 0.06, gain: 0.11, q: 3.6 });
+      tone({ type: 'triangle', freq: 2480, endFreq: 1480, duration: 0.055, gain: 0.07, attack: 0.001 });
+      tone({ type: 'sine', freq: 3320, endFreq: 2100, duration: 0.045, gain: 0.045, delay: 0.012, attack: 0.001 });
+      noiseBurst({ duration: 0.08, gain: 0.055, cutoff: 1350, delay: 0.015 });
     },
     forgedClang(impact = 160) {
       // FB-122: Metallic anvil hammer strike (throttled 55ms)

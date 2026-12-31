@@ -838,7 +838,7 @@ export function createOverlays({
         </div>
 
         <div class="dbg-section">
-          <div class="dbg-lbl">跳轉關卡（立即進入 P0 待機）</div>
+          <div class="dbg-lbl">跳轉關卡（預設進入購買階段商店）</div>
           <div class="dbg-row">
             <select class="dbg-select" id="dbgStageSelect">${stageOptions}</select>
             <button class="dbg-btn active" id="btnJumpStage" type="button">跳關</button>
@@ -853,6 +853,7 @@ export function createOverlays({
             <button class="dbg-btn" data-phase="catalyst" type="button">P2 催化</button>
             <button class="dbg-btn" data-phase="fever" type="button">P3 狂熱</button>
             <button class="dbg-btn" data-phase="settle" type="button">結算</button>
+            <button class="dbg-btn" id="btnDropSameSlot" type="button">🎯 同槽 5 珠測試</button>
             <button class="dbg-btn" id="btnToggleHighFever" type="button">切換高級狂熱</button>
             <button class="dbg-btn ${debugActions.isNudgeEnabled?.() ? 'active' : ''}" id="btnToggleNudge" type="button">
               ${debugActions.isNudgeEnabled?.() ? '👋 允許拍打：開（停用加速）' : '👋 允許拍打：關'}
@@ -988,6 +989,10 @@ export function createOverlays({
         closeMenu();
         debugActions.jumpToPhase(p);
       });
+    });
+    menuCard.querySelector('#btnDropSameSlot')?.addEventListener('click', () => {
+      closeMenu();
+      debugActions.dropSameSlotTest?.();
     });
     menuCard.querySelector('#btnToggleHighFever')?.addEventListener('click', () => {
       debugActions.toggleHighFever();

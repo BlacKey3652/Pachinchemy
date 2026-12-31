@@ -13,10 +13,10 @@ export function computeScoreFontPx(val, wave = 1, stepRatio = 1, isSignFlip = fa
   return Math.max(11, Math.min(34, 13 * f * g));
 }
 
-export function formatScoreText(val, combo = 1, isNull = false, showCombo = true) {
+export function formatScoreText(val, combo = 1, isNull = false, showCombo = true, prefix = '') {
   if (isNull || val === 0) return '0';
   const rounded = Math.round(val);
-  const base = rounded < 0 ? `-${Math.abs(rounded)}` : String(rounded);
+  const base = rounded < 0 ? `-${Math.abs(rounded)}` : `${prefix}${rounded}`;
   return showCombo && combo > 1 ? `${base} (${combo})` : base;
 }
 
@@ -34,6 +34,7 @@ export function createEffects({
   const beams = [];
   const bossSeqs = [];
   const cascades = [];
+  const delayedBonuses = [];
   const smokePuffs = [];
   const sparks = [];
   const jackpotPillars = [];
@@ -52,6 +53,7 @@ export function createEffects({
   let shakeAmp = 0;
   let shakeDuration = 0.28;
   let burstFlash = 0;
+  let jackpotFlash = 0;
   let nudgeShakeTime = 0;
   let nudgeShakeDuration = 0.14;
   let nudgeShakeX = 0;
@@ -72,15 +74,16 @@ export function createEffects({
     nudgeShakeY = ampY;
   }
 
-  function addScorePopup({ x, y, text, color = '#fff2d0', size = 14, combo = 1 }) {
+  function addScorePopup({ x, y, text, color = '#fff2d0', glowColor = null, size = 14, combo = 1 }) {
     popups.push({
       x,
       y: Math.min(502, y),
       text,
       color,
+      glowColor,
       size: size + Math.min(8, Math.max(0, combo - 1) * 1.4),
       age: 0,
-      duration: 0.78
+      duration: 0.84
     });
   }
 
@@ -247,6 +250,25 @@ export function createEffects({
     ripples.push({ x, y, r: 4, maxR: 26, color: '#9ee8ff', age: 0, duration: 0.24 });
   }
 
+  function addFlintIgniteFx(x, y) {
+    // FB-128: Crisp flint-strike sparks + ignition flash ripple
+    for (let i = 0; i < 8; i++) {
+      const a = (Math.PI * 2 * i) / 8 + (Math.random() - 0.5) * 0.45;
+      const spd = 75 + Math.random() * 85;
+      addSpark({
+        x, y,
+        vx: Math.cos(a) * spd,
+        vy: Math.sin(a) * spd - 18,
+        size: 2.2 + Math.random() * 1.4,
+        color: i % 2 === 0 ? '#fff6bd' : '#ff8c24',
+        duration: 0.22 + Math.random() * 0.14,
+        shape: 'ray',
+        gravity: 200
+      });
+    }
+    ripples.push({ x, y, r: 3, maxR: 22, color: '#ffae42', age: 0, duration: 0.24 });
+  }
+
   function addForgedSpark(x, y, impact = 160) {
     // FB-122: Orange-gold anvil spark rays + hot flash
     const v = Math.min(1, Math.max(0.3, impact / 340));
@@ -292,7 +314,7 @@ export function createEffects({
           r1: 8.6 + Math.random() * 3.2,
           duration: 0.48 + Math.random() * 0.2,
           palette: 'black',
-          alpha: 0.56,
+          alpha: 0.74,
           gravity: -28,
           drag: 1.8
         });
@@ -331,27 +353,27 @@ export function createEffects({
       }
     }
 
-    // 3. Installed steam_jet bottom half-slots emit subtle ambient upward steam puffs
+    // 3. Installed steam_jet bottom half-slots emit visible rising steam puffs from board bottom
     const jets = world.board?.slots?.steamJets;
     const halfBounds = world.board?.slots?.halfBounds;
-    const pTop = world.board?.slots?.pocketVisualTop ?? 503;
+    const pBot = Math.min(world.board?.slots?.pocketVisualBottom ?? 556, 558);
     if (Array.isArray(jets) && Array.isArray(halfBounds)) {
       for (let h = 0; h < jets.length; h++) {
-        if (!jets[h] || Math.random() > 0.34) continue;
+        if (!jets[h] || Math.random() > 0.45) continue;
         const hb = halfBounds[h];
         if (!hb) continue;
         addSmokePuff({
           x: hb.cx + (Math.random() - 0.5) * Math.max(8, (hb.right - hb.left) * 0.55),
-          y: pTop + 1,
-          vx: (Math.random() - 0.5) * 14,
-          vy: -(32 + Math.random() * 26),
-          r0: 3.2,
-          r1: 8.8 + Math.random() * 2.5,
-          duration: 0.52 + Math.random() * 0.2,
+          y: pBot - 6,
+          vx: (Math.random() - 0.5) * 16,
+          vy: -(54 + Math.random() * 34),
+          r0: 3.6,
+          r1: 9.6 + Math.random() * 3.0,
+          duration: 0.62 + Math.random() * 0.24,
           palette: 'steam',
-          alpha: 0.44,
-          gravity: -22,
-          drag: 1.5
+          alpha: 0.52,
+          gravity: -28,
+          drag: 1.35
         });
       }
     }
@@ -370,29 +392,30 @@ export function createEffects({
         left,
         right,
         bottomY: 556,
-        maxH: isTop100 ? 235 : 155,
+        maxH: isTop100 ? 295 : 195,
         isTop100,
         age: 0,
-        duration: isTop100 ? 0.78 : 0.62
+        duration: isTop100 ? 0.92 : 0.72
       });
+      jackpotFlash = Math.max(jackpotFlash, isTop100 ? 0.52 : 0.24);
       // Rising golden glitter sparks inside the pillar
-      const spCount = isTop100 ? 12 : 7;
+      const spCount = isTop100 ? 20 : 12;
       for (let i = 0; i < spCount; i++) {
         addSpark({
           x: left + Math.random() * Math.max(8, right - left),
           y: 536 - Math.random() * 18,
-          vx: (Math.random() - 0.5) * 26,
-          vy: -(110 + Math.random() * (isTop100 ? 165 : 105)),
-          size: isTop100 ? 2.8 : 2.2,
+          vx: (Math.random() - 0.5) * 34,
+          vy: -(130 + Math.random() * (isTop100 ? 195 : 125)),
+          size: isTop100 ? 3.2 : 2.5,
           color: i % 2 === 0 ? '#fff9d6' : '#f6c453',
-          duration: 0.45 + Math.random() * 0.28,
+          duration: 0.5 + Math.random() * 0.3,
           shape: 'diamond',
-          gravity: 35
+          gravity: 30
         });
       }
-      ripples.push({ x: px, y: py, r: 10, maxR: isTop100 ? 92 : 74, color: '#ffe582', age: 0, duration: 0.48 });
-      ripples.push({ x: px, y: py, r: 6, maxR: isTop100 ? 58 : 48, color: '#fff8de', age: 0, duration: 0.34 });
-      triggerShake(isTop100 ? 0.42 : 0.32, isTop100 ? 6.2 : 4.8);
+      ripples.push({ x: px, y: py, r: 10, maxR: isTop100 ? 108 : 84, color: '#ffe582', age: 0, duration: 0.52 });
+      ripples.push({ x: px, y: py, r: 6, maxR: isTop100 ? 68 : 54, color: '#fffdf0', age: 0, duration: 0.38 });
+      triggerShake(isTop100 ? 0.46 : 0.36, isTop100 ? 7.2 : 5.4);
     } else {
       ripples.push({ x: px, y: py, r: 8, maxR: 46, color: '#f5c84c', age: 0, duration: 0.36 });
       triggerShake(0.16, 2.2);
@@ -585,16 +608,94 @@ export function createEffects({
     cascades.push(item);
   }
 
-  function addIndependentBonus({ x, y, score, damage = 0, isBoss = false, bossMaxHp = 0, highFever = false }) {
+  function addIndependentBonus(opts = {}) {
+    const {
+      x, y, score, damage = 0, isBoss = false, bossMaxHp = 0, highFever = false,
+      delay = 0, color = null, glowColor = null, size = null, jumpFromScore = null, onSpawn = null
+    } = opts;
+    if (delay > 0) {
+      delayedBonuses.push({ remaining: delay, opts: { ...opts, delay: 0 } });
+      return;
+    }
+    onSpawn?.();
     const px = Math.max(36, Math.min(334, x ?? 184));
     const py = Math.min(468, y ?? 456);
+    // FB-130: When explicit color is passed (e.g. compound cyan #5ceeff), NEVER override with High Fever gold.
+    const finalColor = color || (highFever ? '#ffe582' : '#7ef7eb');
+    const finalSize = size ?? (isBoss ? 18 : 20);
+
+    // FB-131: Single Perfect Alchemy 5th ball merges purity -> total score in one 2-step upward jump
+    if (jumpFromScore && jumpFromScore > 0 && score > jumpFromScore) {
+      const targetY = Math.max(412, py - 28);
+      const ratio = bossMaxHp > 0 ? Math.abs(damage) / bossMaxHp : 0;
+      const tier = 3;
+      cascades.push({
+        phase: 'steps',
+        prefix: '+',
+        x: px,
+        y: py,
+        launchX: px,
+        launchY: py,
+        steps: [
+          {
+            wave: 2,
+            fromVal: jumpFromScore,
+            toVal: jumpFromScore,
+            fromX: px,
+            fromY: py,
+            toX: px,
+            toY: py - 6,
+            stepRatio: 1,
+            isSignFlip: false,
+            color: '#7cf0ff',
+            duration: 0.38,
+            dockPops: []
+          },
+          {
+            wave: 3,
+            fromVal: jumpFromScore,
+            toVal: score,
+            fromX: px,
+            fromY: py - 6,
+            toX: px,
+            toY: targetY,
+            stepRatio: Math.max(1.5, score / Math.max(1, jumpFromScore)),
+            isSignFlip: false,
+            color: finalColor || '#fff5a8',
+            duration: 0.52,
+            dockPops: []
+          }
+        ],
+        stepIdx: 0,
+        stepAge: 0,
+        fadeAge: 0,
+        fadeDuration: 0.48,
+        flyAge: 0,
+        flyDuration: 0.42,
+        combo: 1,
+        isNull: false,
+        isBoss,
+        highFever: Boolean(highFever),
+        score,
+        damage,
+        tier: ratio >= 0 ? tier : 1,
+        beamColor: glowColor || '#ffc83d',
+        x1: 200,
+        y1: -12,
+        arcOffset: (Math.random() < 0.5 ? -1 : 1) * (28 + Math.random() * 44)
+      });
+      return;
+    }
+
     if (isBoss && damage > 0) {
       addBossDamageSequence({
         x: px,
         y: py,
         text: `+${Math.round(score)}`,
-        color: highFever ? '#ffe582' : '#7ef7eb',
-        size: 16,
+        color: finalColor,
+        forceColor: Boolean(color),
+        beamColorOverride: glowColor,
+        size: finalSize,
         damage,
         bossMaxHp,
         highFever
@@ -605,9 +706,10 @@ export function createEffects({
       x: px,
       y: py,
       text: `+${Math.round(score)}`,
-      color: highFever ? '#ffe582' : '#7ef7eb',
-      size: 17,
-      combo: 2
+      color: finalColor,
+      glowColor,
+      size: finalSize,
+      combo: 1
     });
     if (!isBoss && score > 0) {
       onScoreSettle?.(score);
@@ -619,6 +721,8 @@ export function createEffects({
     y,
     text,
     color = '#fff2d0',
+    forceColor = false,
+    beamColorOverride = null,
     size = 14,
     combo = 1,
     damage = 0,
@@ -627,7 +731,7 @@ export function createEffects({
     targetHpRatio = 0.5
   }) {
     if (!damage || damage <= 0) {
-      addScorePopup({ x, y, text, color, size, combo });
+      addScorePopup({ x, y, text, color, glowColor: beamColorOverride, size, combo });
       return;
     }
 
@@ -640,11 +744,11 @@ export function createEffects({
 
     const holdDuration = tier === 3 ? 0.42 : tier === 2 ? 0.34 : 0.28;
     const flyDuration = tier === 3 ? 0.42 : tier === 2 ? 0.36 : 0.32;
-    const beamColor = tier === 3
+    const beamColor = beamColorOverride || (tier === 3
       ? '#ff6b4a'
       : tier === 2
         ? (highFever ? '#ffe582' : '#ffad42')
-        : (highFever ? '#ffe582' : '#ff9166');
+        : (highFever ? '#ffe582' : '#ff9166'));
 
     const hpFrac = Math.max(0.03, Math.min(0.98, Number.isFinite(targetHpRatio) ? targetHpRatio : 0.5));
     const targetX = 14 + hpFrac * 372 + (Math.random() - 0.5) * 8;
@@ -660,7 +764,7 @@ export function createEffects({
       y1: -12,
       arcOffset,
       text: text || `-${Math.round(damage)}`,
-      color: tier === 3 ? '#fff3b8' : color,
+      color: (!forceColor && tier === 3) ? '#fff3b8' : color,
       beamColor,
       size: size + Math.min(8, Math.max(0, combo - 1) * 1.4) + (tier - 1) * 2.2,
       damage,
@@ -687,6 +791,14 @@ export function createEffects({
     furnacePulse = Math.max(0, furnacePulse - dt * 4.2);
     if (heavyFurnaceHold > 0) heavyFurnaceHold = Math.max(0, heavyFurnaceHold - dt);
     burstFlash = Math.max(0, burstFlash - dt * 2.2);
+    jackpotFlash = Math.max(0, jackpotFlash - dt * 2.1);
+    for (let i = delayedBonuses.length - 1; i >= 0; i--) {
+      delayedBonuses[i].remaining -= dt;
+      if (delayedBonuses[i].remaining <= 0) {
+        const { opts } = delayedBonuses.splice(i, 1)[0];
+        addIndependentBonus(opts);
+      }
+    }
     if (shakeTime > 0) {
       shakeTime = Math.max(0, shakeTime - dt);
       if (shakeTime === 0) shakeAmp = 0;
@@ -923,6 +1035,12 @@ export function createEffects({
       c.fillRect(0, 0, 400, 560);
       c.restore();
     }
+    if (jackpotFlash > 0) {
+      c.save();
+      c.fillStyle = `rgba(255, 224, 118, ${(jackpotFlash * 0.34).toFixed(3)})`;
+      c.fillRect(0, 0, 400, 560);
+      c.restore();
+    }
 
     // FB-121: Slot-width upward golden light pillars for 50 / 100 jackpots
     for (const jp of jackpotPillars) {
@@ -948,6 +1066,23 @@ export function createEffects({
       c.fillStyle = pg;
       c.fillRect(jp.left + 1, topY, w - 2, h);
 
+      // Bright inner white-gold core column (FB-127)
+      const coreW = Math.max(4, (w - 4) * 0.56);
+      const coreX = jp.left + (w - coreW) * 0.5;
+      const cg = c.createLinearGradient(0, jp.bottomY, 0, topY + h * 0.22);
+      cg.addColorStop(0, jp.isTop100 ? 'rgba(255, 255, 245, 0.96)' : 'rgba(255, 252, 225, 0.80)');
+      cg.addColorStop(0.55, jp.isTop100 ? 'rgba(255, 232, 138, 0.45)' : 'rgba(255, 224, 128, 0.26)');
+      cg.addColorStop(1, 'rgba(255, 248, 200, 0)');
+      c.fillStyle = cg;
+      c.fillRect(coreX, topY + h * 0.22, coreW, h * 0.78);
+
+      // Brief white slot-mouth flash burst
+      if (u < 0.32) {
+        const fu = 1 - u / 0.32;
+        c.fillStyle = `rgba(255, 255, 240, ${(fu * (jp.isTop100 ? 0.92 : 0.7)).toFixed(3)})`;
+        c.fillRect(jp.left + 1, jp.bottomY - 56, w - 2, 56);
+      }
+
       // Bright side edge beams
       const eg = c.createLinearGradient(0, jp.bottomY, 0, topY);
       eg.addColorStop(0, jp.isTop100 ? 'rgba(255, 255, 235, 0.95)' : 'rgba(255, 244, 188, 0.78)');
@@ -958,9 +1093,9 @@ export function createEffects({
       c.restore();
     }
 
-    // Option B: Unified composite cloud smoke puffs
+    // Option B: Unified composite cloud smoke puffs (FB-128 higher-contrast black smoke + warm ember tint)
     const SMOKE_PALETTES = {
-      black: { core: '24, 20, 18', rim: '74, 62, 56' },
+      black: { core: '42, 36, 34', rim: '142, 130, 122' },
       steam: { core: '240, 250, 255', rim: '156, 200, 220' },
       ice: { core: '216, 247, 255', rim: '128, 220, 255' }
     };
@@ -976,13 +1111,20 @@ export function createEffects({
       for (let i = 0; i < sp.lobes.length; i++) {
         const lb = sp.lobes[i];
         const lr = r * lb.sr;
-        c.fillStyle = `rgba(${pal.rim}, ${(a * 0.55).toFixed(3)})`;
+        c.fillStyle = `rgba(${pal.rim}, ${(a * 0.58).toFixed(3)})`;
         c.beginPath();
-        c.arc(lb.ox * r, lb.oy * r, lr * 1.12, 0, Math.PI * 2);
+        c.arc(lb.ox * r, lb.oy * r, lr * 1.15, 0, Math.PI * 2);
         c.fill();
-        c.fillStyle = `rgba(${pal.core}, ${(a * 0.78).toFixed(3)})`;
+        c.fillStyle = `rgba(${pal.core}, ${(a * 0.82).toFixed(3)})`;
         c.beginPath();
-        c.arc(lb.ox * r, lb.oy * r, lr * 0.85, 0, Math.PI * 2);
+        c.arc(lb.ox * r, lb.oy * r, lr * 0.84, 0, Math.PI * 2);
+        c.fill();
+      }
+      if (sp.palette === 'black' && u < 0.32) {
+        const ea = (1 - u / 0.32) * 0.32;
+        c.fillStyle = `rgba(255, 138, 48, ${ea.toFixed(3)})`;
+        c.beginPath();
+        c.arc(0, 0, r * 0.42, 0, Math.PI * 2);
         c.fill();
       }
       c.restore();
@@ -1176,7 +1318,7 @@ export function createEffects({
           ? 0.85 + Math.sin((uStep / 0.32) * Math.PI * 0.72) * 0.33
           : 1.0;
         const alpha = cs.phase === 'fade' ? Math.max(0, 1 - cs.fadeAge / cs.fadeDuration) : 1;
-        const label = formatScoreText(dispVal, cs.combo, cs.isNull, step.wave === 1);
+        const label = formatScoreText(dispVal, cs.combo, cs.isNull, step.wave === 1, cs.prefix || '');
 
         c.save();
         c.globalAlpha = alpha;
@@ -1201,7 +1343,7 @@ export function createEffects({
         if (u < 0.35) {
           const nu = u / 0.35;
           const fontPx = computeScoreFontPx(step.toVal, step.wave, step.stepRatio, step.isSignFlip);
-          const label = formatScoreText(step.toVal, cs.combo, cs.isNull, step.wave === 1);
+          const label = formatScoreText(step.toVal, cs.combo, cs.isNull, step.wave === 1, cs.prefix || '');
           c.save();
           c.globalAlpha = 1 - nu;
           c.translate(cs.launchX, cs.launchY);
@@ -1226,6 +1368,10 @@ export function createEffects({
       c.font = `900 ${p.size.toFixed(1)}px "Segoe UI", "Noto Sans TC", sans-serif`;
       c.textAlign = 'center';
       c.textBaseline = 'middle';
+      if (p.glowColor) {
+        c.shadowColor = p.glowColor;
+        c.shadowBlur = 11;
+      }
       c.lineWidth = 3.5;
       c.strokeStyle = '#18100a';
       c.strokeText(p.text, p.x, p.y);
@@ -1243,6 +1389,7 @@ export function createEffects({
     beams.length = 0;
     bossSeqs.length = 0;
     cascades.length = 0;
+    delayedBonuses.length = 0;
     smokePuffs.length = 0;
     sparks.length = 0;
     jackpotPillars.length = 0;
@@ -1253,6 +1400,7 @@ export function createEffects({
     shakeAmp = 0;
     nudgeShakeTime = 0;
     burstFlash = 0;
+    jackpotFlash = 0;
   }
 
   return {
@@ -1264,6 +1412,7 @@ export function createEffects({
     addSteamJetPuff,
     addIceSplitFx,
     addSmokePuff,
+    addFlintIgniteFx,
     addForgedSpark,
     emitAmbientSmoke,
     addJackpotEffect,
@@ -1278,6 +1427,7 @@ export function createEffects({
     getActiveEffectCounts: () => ({ suctions: suctions.length, pinBursts: pinBursts.length }),
     hasPendingScoreSettlement: () =>
       cascades.some((c) => c.phase === 'steps' || c.phase === 'fly') ||
+      delayedBonuses.length > 0 ||
       bossSeqs.length > 0 ||
       beams.length > 0 ||
       heavyFurnaceHold > 0,

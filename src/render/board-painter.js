@@ -365,7 +365,9 @@ export function createBoardPainter(canvas, board) {
     if (!Array.isArray(jets)) return;
     const pTop = board.slots.pocketVisualTop;
     const pBot = Math.min(board.slots.pocketVisualBottom, BOARD_VIEW.y + BOARD_VIEW.h - 2);
-    const pulse = 0.5 + 0.5 * Math.sin(simTime * 9);
+    const divTop = board.slots.dividerNormalTop;
+    const topY = divTop - 28; // FB-128: rise from board bottom past divider top (~423)
+    const pulse = 0.5 + 0.5 * Math.sin(simTime * 9.5);
     for (let h = 0; h < jets.length; h++) {
       if (!jets[h]) continue;
       const hb = board.slots.halfBounds[h];
@@ -373,29 +375,49 @@ export function createBoardPainter(canvas, board) {
       const cx = hb.cx;
       const w = hb.right - hb.left;
       c.save();
-      const grad = c.createLinearGradient(0, pTop, 0, pTop - 32);
-      grad.addColorStop(0, `rgba(198, 240, 255, ${(0.28 + pulse * 0.18).toFixed(2)})`);
-      grad.addColorStop(1, 'rgba(198, 240, 255, 0)');
-      c.fillStyle = grad;
-      c.fillRect(hb.left + 2, pTop - 32, w - 4, 32);
 
-      // Nozzle bar + upward chevrons
-      c.strokeStyle = '#9fe8ff';
-      c.lineWidth = 2.4;
+      // Translucent vertical airflow column from board bottom (pBot) to past divider top (topY)
+      const colGrad = c.createLinearGradient(0, pBot, 0, topY);
+      colGrad.addColorStop(0, `rgba(170, 236, 255, ${(0.34 + pulse * 0.16).toFixed(2)})`);
+      colGrad.addColorStop(0.26, `rgba(196, 242, 255, ${(0.18 + pulse * 0.08).toFixed(2)})`);
+      colGrad.addColorStop(0.55, `rgba(216, 248, 255, ${(0.30 + pulse * 0.14).toFixed(2)})`);
+      colGrad.addColorStop(1, 'rgba(216, 248, 255, 0)');
+      c.fillStyle = colGrad;
+      c.fillRect(hb.left + 2, topY, w - 4, pBot - topY);
+
+      // Subtle side airflow streak lines
+      c.strokeStyle = `rgba(218, 248, 255, ${(0.28 + pulse * 0.2).toFixed(2)})`;
+      c.lineWidth = 1.1;
       c.beginPath();
-      c.moveTo(hb.left + 4, pTop + 3);
-      c.lineTo(hb.right - 4, pTop + 3);
+      c.moveTo(hb.left + 4.5, pTop + 4);
+      c.lineTo(hb.left + 4.5, topY + 12);
+      c.moveTo(hb.right - 4.5, pTop + 4);
+      c.lineTo(hb.right - 4.5, topY + 12);
       c.stroke();
 
-      c.strokeStyle = `rgba(232, 250, 255, ${(0.65 + pulse * 0.3).toFixed(2)})`;
-      c.lineWidth = 1.6;
-      const yOff = pulse * 5;
-      for (let k = 0; k < 2; k++) {
-        const cy = pTop - 7 - k * 9 - yOff;
+      // Bottom nozzle glow bar anchored at board bottom (pBot - 3)
+      c.strokeStyle = '#9fe8ff';
+      c.shadowColor = '#7ce2ff';
+      c.shadowBlur = 7;
+      c.lineWidth = 2.8;
+      c.beginPath();
+      c.moveTo(hb.left + 3, pBot - 3);
+      c.lineTo(hb.right - 3, pBot - 3);
+      c.stroke();
+      c.shadowBlur = 0;
+
+      // 3 animated rising upward chevrons climbing from pTop-2 past divTop
+      const span = Math.max(44, (pTop - 2) - (topY + 6));
+      for (let k = 0; k < 3; k++) {
+        const u = ((simTime * 1.15) + k / 3) % 1;
+        const cy = (pTop - 2) - u * span;
+        const alpha = Math.sin(u * Math.PI) * (0.72 + pulse * 0.22);
+        c.strokeStyle = `rgba(232, 250, 255, ${alpha.toFixed(2)})`;
+        c.lineWidth = 1.7;
         c.beginPath();
-        c.moveTo(cx - 6, cy + 4);
+        c.moveTo(cx - 6.5, cy + 4.5);
         c.lineTo(cx, cy);
-        c.lineTo(cx + 6, cy + 4);
+        c.lineTo(cx + 6.5, cy + 4.5);
         c.stroke();
       }
       c.restore();

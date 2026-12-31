@@ -6,7 +6,7 @@ import { TUNING } from './tuning.js';
 
 export function createStageEconomy(options = {}) {
   const goldPerRedStone = options.goldPerRedStone ?? TUNING.GOLD_PER_RED_STONE;
-  const stageRedStoneCap = options.stageRedStoneCap ?? TUNING.STAGE_RED_STONE_CAP; // null = unlimited
+  const stageRedStoneCap = options.stageRedStoneCap === undefined ? TUNING.STAGE_RED_STONE_CAP : options.stageRedStoneCap; // null = unlimited
   const suppressStoneProduction = Boolean(options.suppressStoneProduction);
   const initialStageStones = suppressStoneProduction
     ? 0

@@ -691,6 +691,9 @@ export class World {
             const accel = Number(b.jet.accel ?? 1350);
             ax += Math.cos(b.angle) * accel;
             ay += Math.sin(b.angle) * accel;
+            // FB-128: Dampen steam_bullet spin during active jetting for a readable propulsion arc
+            b.spin *= Math.exp(-6.5 * STEP);
+            b.spin = clamp(b.spin, -2.8, 2.8);
           } else {
             ax += Number(b.jet.ax ?? 0);
             ay += Number(b.jet.ay ?? 0);
@@ -836,16 +839,18 @@ export class World {
       const halfIndex = group * 2 + (isRightHalf ? 1 : 0);
       const slotKey = slots.isSplit[group] ? `h-${halfIndex}` : `g-${group}`;
 
-      // Steam jet part: bounce upward with random non-zero angle before pocket scoring (max 3 bounces)
-      const maxJetBounces = this.steamJetMaxBounces ?? 3;
-      const jetSpeed = this.steamJetSpeed ?? 740;
+      // Steam jet part: bounce upward with random non-zero angle before pocket scoring (escalating speed, capped per ball)
+      const maxJetBounces = this.steamJetMaxBounces ?? 5;
+      const jetSpeeds = this.steamJetSpeeds;
       if (slots.steamJets && slots.steamJets[halfIndex] && (b.meta?.steamJetBounces || 0) < maxJetBounces) {
         if (b.valveRoute) this.releaseValveRoute(b);
         b.meta = b.meta || {};
         b.meta.steamJetBounces = (b.meta.steamJetBounces || 0) + 1;
         const sign = this.rng.next() < 0.5 ? -1 : 1;
         const offsetAngle = sign * this.rng.range(0.14, 0.42);
-        const speed = jetSpeed;
+        const speed = Array.isArray(jetSpeeds) && jetSpeeds.length
+          ? jetSpeeds[Math.min(b.meta.steamJetBounces - 1, jetSpeeds.length - 1)]
+          : (this.steamJetSpeed ?? 370);
         b.y = triggerY - 2;
         b.vx = Math.sin(offsetAngle) * speed;
         b.vy = -Math.cos(offsetAngle) * speed;
@@ -858,6 +863,7 @@ export class World {
           halfIndex,
           group,
           bounceCount: b.meta.steamJetBounces,
+          speed,
           x: b.x,
           y: triggerY
         });
